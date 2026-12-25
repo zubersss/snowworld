@@ -34,8 +34,16 @@ The only limit is the phone itself: 30 frames a second, still steady after 15 mi
 
 Darks end in plum `#615763`, half tones in lavender grey `#8d8793`, lights in soft cream `#d3cdc8`. The season is the first heavy snow of late autumn: snow on the ground, roofs and limbs as in the paintings, frosted bare crowns, and a few russet leaves still falling.
 
+## How he works (stage 3)
+
+- **Movement**: 111 motion-capture clips (13,587 frames) are searched while playing for the frame that best carries on from his pose towards where the thumb points (motion matching); feet are planted by two-bone legs, sliding stays under 2 mm a frame.
+- **Clothes**: gown, coat, sleeves, mantle, hood and beard are nets of cloth points solved on the processor (about 2 ms here), drawn as smooth surfaces with the folds Blender's cloth solver left on them.
+- **Casting**: the arm is thrown by hand over the captured gesture so that the air moves within a tenth of a second. A blast bends branches, grass, flakes and leaves, combs the snow, raises powder and ripples the picture.
+- **Marks**: boots, hem and blasts are drawn into one map of the snow around him that the ground reads. It is the first piece of the shared ground map the powers need.
+- **Camera**: springs, never through trunks, stones, houses or ground; branches between it and him fade; the eye gets used to the shade of the woods.
+
 ## Speed test
 
-Six minutes: the chip is warmed up first, then each row is measured flat out (frames sent back to back, so the chip never rests): the view as shown, four picture sizes, three detail distances, and the view without one part at a time. Five steady minutes at 30 frames a second follow, with the governor free to trade picture size and detail. The view is about 1,370,000 triangles in 154 draw calls.
+About seven minutes: the chip is warmed up first, then each row is measured flat out (frames sent back to back, so the chip never rests): the view as shown, the magus running and casting, four picture sizes, three detail distances, and the view without one part at a time. Five steady minutes of him running and casting at 30 frames a second follow, with the governor free to trade picture size and detail. The opening view is about 1,450,000 triangles in 159 draw calls (his nearest level has 87,000 for the clothes).
 
-Developer switches in the address: `?webgl` (fallback), `?scale=.6&lod=1` (fixed picture size and detail), `?walk` (move about), `?quick=60&warm=1&min=.2` (short run on a slow computer).
+Developer switches in the address: `?webgl` (fallback), `?scale=.6&lod=1` (fixed picture size and detail), `?quick=60&warm=1&min=.2` (short run on a slow computer).

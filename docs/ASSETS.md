@@ -41,6 +41,10 @@ python tools/blender/land.py             # light land meshes
 python tools/sky.py sunset
 python tools/blender/bake.py sunset near # then ground, air, sun: about 12 minutes in all on 4 cores
 python tools/light.py sunset
+python tools/motion/skeleton.py          # his bones
+python tools/motion/build.py             # the motion capture put on them, one file the game searches while playing
+python tools/blender/magus.py drape <gown|sleeve_l|sleeve_r|coat|mantle|hood .6>   # his clothes, cut and let fall layer over layer
+python tools/blender/magus_build.py cloth && python tools/blender/magus_build.py body && node tools/pack.mjs magus && python tools/blender/magus_build.py write
 node tools/pack.mjs --list | xargs -P4 -n1 node tools/pack.mjs
 npm run build                            # then `npm run textcopies` only for hosts that refuse binary files
 ```

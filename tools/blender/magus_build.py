@@ -8,6 +8,7 @@ import json
 from magus import *
 from mathutils.bvhtree import BVHTree
 import mathutils
+from PIL import Image
 NB = len(NAMES); rs = np.random.default_rng(7)
 # sheets: points across and down, closed all round or not, place in the shared picture of points
 SHEETS = {'coat': (32, 15, False, 0, 0), 'gown': (28, 13, True, 34, 0), 'sleeve_l': (12, 10, True, 0, 17), 'sleeve_r': (12, 10, True, 15, 17), 'mantle': (30, 9, False, 30, 17), 'hood': (17, 9, False, 0, 29), 'beard': (5, 8, False, 19, 29)}
@@ -248,7 +249,7 @@ def build_body():
         if k == 'colour': bpy.ops.object.bake(type='DIFFUSE', pass_filter={'COLOR'})
         elif k == 'rough': bpy.ops.object.bake(type='ROUGHNESS')
         else: bpy.ops.object.bake(type='NORMAL')
-        px = np.empty(1024 * 1024 * 4, 'f4'); im.pixels.foreach_get(px); np.save(OUT + f'atlas_{k}.npy', px.reshape(1024, 1024, 4)[::-1].astype('f2'))
+        px = np.empty(1024 * 1024 * 4, 'f4'); im.pixels.foreach_get(px); np.save(OUT + f'atlas_{k}.npy', px.reshape(1024, 1024, 4)[::-1].astype('f2')); Image.fromarray((np.clip(px.reshape(1024, 1024, 4)[::-1, :, :3], 0, 1) * 255 + .5).astype('u1')).save(OUT + f'atlas_{k}.png')
     print('painted', round(time.time() - t0), 's', flush=True); C = {k: np.load(f'{OUT}cloth_{k}.npz')['P'].astype('f8') for k in MESH}; sv, sf, n0 = [D[:13380]], [F[(F < 13380).all(1)]], 13380
     for k, A in C.items(): h, w_ = A.shape[:2]; sv.append(A.reshape(-1, 3)); sf.append(grid(w_, h, k in LOOP) + n0); n0 += w_ * h
     solids = BVHTree.FromPolygons(np.concatenate(sv).tolist(), np.concatenate(sf).tolist()); out = {}

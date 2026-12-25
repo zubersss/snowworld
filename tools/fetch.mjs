@@ -33,6 +33,10 @@ for (const t of list.land.tiles) add(`https://prd-tnm.s3.amazonaws.com/StagedPro
 for (const s of list.scans.items) add(`https://huggingface.co/datasets/allenai/objaverse/resolve/main/${s.path}`, `${raw}/${s.to}.glb`);
 for (const id of list.leaves?.sets ?? []) add(`https://ambientcg.com/get?file=LeafSet${id}_1K-JPG.zip`, `${raw}/leaves/LeafSet${id}.zip`);
 
+// the magus: base bodies and hair (CC0), and Carnegie Mellon's motion capture
+for (const [to, url] of Object.entries(list.human?.zips ?? {})) if (!fs.existsSync(`${raw}/${to.slice(0, -4)}`)) add(url, `${raw}/${to}`);
+for (const f of list.motion?.files ?? []) add(list.motion.base + f, `${raw}/mocap/${path.basename(f)}`);
+
 let n = 0;
 await Promise.all(Array.from({ length: 6 }, async () => {
   for (let j; (j = jobs.shift());) {

@@ -1,6 +1,6 @@
 """Real motion capture put on the magus's bones: every clip is turned to our skeleton, the feet are set to our leg length and floor, and the path is split into where
 the body goes (the root) and how it moves. Written as one file the game searches while playing (motion matching), plus the arm gestures for casting.
-Sources: CMU Graphics Lab motion capture database (free for all uses, credit asked) and the 100STYLE set by Ian Mason (CC BY 4.0).
+Sources: CMU Graphics Lab motion capture database (free for all uses, credit asked).
 Run: python tools/motion/build.py   (numpy)"""
 import sys, os, json, glob as g_, numpy as np
 R = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); sys.path.insert(0, R + '/tools/motion')
