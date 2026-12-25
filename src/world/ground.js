@@ -2,9 +2,11 @@
 import * as THREE from 'three/webgpu';
 import { Fn, vec2, vec3, vec4, float, int, uniform, uniformArray, texture, mix, max, min, positionGeometry, normalGeometry, cameraPosition, normalize, smoothstep, abs, clamp, sin, cos, dot, reflect, exp, time, Loop, If, Break, select, varying, step, dFdx, dFdy } from 'three/tsl';
 
+import { SPAN } from '../magus/marks.js';
+
 export const HALF = 176, LAYERS = ['snow', 'patchy', 'trodden', 'leaves', 'pebbles', 'rock'], LEVEL = .06;
 const MEANS = [[0.8548, 0.8621, 0.9130], [0.6170, 0.5713, 0.6039], [0.8225, 0.8395, 0.9046], [0.2541, 0.1274, 0.0976], [0.4341, 0.4125, 0.4564], [0.3050, 0.2346, 0.2270]];
-export async function createGround(g, scene, sky, light) {
+export async function createGround(g, scene, sky, light, marks) {
   const [tracks, meta, buf, meshes, kinds, slopes, macro, hills, far2, A, N] = await Promise.all([g.tex('land_tracks', { repeat: false }), g.json('assets/land/height.json'), g.bin('assets/land/height.bin'), g.mesh('land'), g.tex('land_kinds', { repeat: false }), g.tex('land_normal', { repeat: false }), g.tex('land_colour', { srgb: true, repeat: false }), g.tex('hills', { srgb: true }), g.tex('hills_wide', { srgb: true, repeat: false }), g.stack(LAYERS.map(n => `g_${n}_a`), { srgb: true, aniso: 8 }), g.stack(LAYERS.map(n => `g_${n}_n`), { aniso: 4 })]);
   const n = meta.size, q = new Uint16Array(buf), H = new Float32Array(n * n), R = new Float32Array(n * n), hf = new Uint16Array(n * n * 2);
   for (let i = 0; i < n * n; i++) { H[i] = q[i * 2] / 65535 * (meta.hi - meta.lo) + meta.lo; R[i] = (q[i * 2 + 1] - 16000) / 1000; hf[i * 2] = THREE.DataUtils.toHalfFloat(H[i]); hf[i * 2 + 1] = THREE.DataUtils.toHalfFloat(R[i]); }
@@ -49,6 +51,8 @@ export async function createGround(g, scene, sky, light) {
       col.mulAssign(mix(vec3(1), strokes(p), white.mul(smoothstep(45, 130, dist))));
       const pressed = float(0).toVar(), box = p.xz.sub(vec2(-120, -2.5)).div(vec2(26, 13)).toVar();      // boot prints: too deep for the low sun, so they fill with blue
       if (fine) If(worn0.greaterThan(.02).and(box.x.greaterThan(0)).and(box.x.lessThan(1)).and(box.y.greaterThan(0)).and(box.y.lessThan(1)), () => { const t = texture(tracks, box).grad(gx.xz.div(vec2(26, 13)).mul(light.u.fine), gy.xz.div(vec2(26, 13)).mul(light.u.fine)).toVar(); pressed.assign(t.b); nn.assign(normalize(nn.add(vec3(t.x.mul(2).sub(1), 0, t.y.mul(2).sub(1)).mul(1.25)))); col.mulAssign(vec3(1).sub(vec3(.54, .40, .17).mul(t.b))); ao.mulAssign(t.b.mul(-.34).add(1)); });
+      const w = p.xz.sub(marks.u.centre), mine = smoothstep(SPAN * .49, SPAN * .43, max(abs(w.x), abs(w.y))).mul(marks.u.on).mul(white).toVar();                        // his own steps, pressed as he makes them
+      If(mine.greaterThan(.01), () => { const t = texture(marks.texture, vec2(p.x, p.z.negate()).div(SPAN)).level(0).toVar(), k = t.b.mul(mine); pressed.assign(max(pressed, k)); nn.assign(normalize(nn.add(vec3(t.x.mul(2).sub(1), 0, t.y.mul(2).sub(1)).mul(mine).mul(1.35)))); col.mulAssign(vec3(1).sub(vec3(.62, .47, .20).mul(k))); ao.mulAssign(k.mul(-.42).add(1)); });
       col.mulAssign(mix(float(1), float(.45), wet)); rough.assign(mix(rough, float(.35), wet));
       const sun = lit.mul(pressed.mul(-.85).add(1));
       return light.shade({ albedo: col, n: nn, v, sun, soft: lamp.rgb.mul(float(.72).add(nn.y.mul(.28))).mul(light.contact(p, base)), rough, ao });

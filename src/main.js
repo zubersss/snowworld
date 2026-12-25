@@ -8,7 +8,11 @@ import { createAir } from './world/air.js';
 import { createFilm } from './film.js';
 import { createGovernor } from './governor.js';
 import { createMagus } from './magus/magus.js';
-import { createControls } from './controls.js';
+import { createPlay } from './play.js';
+import { createSolids } from './magus/solids.js';
+import { createMarks } from './magus/marks.js';
+import { createGusts, createPowder } from './world/gusts.js';
+import { createSound } from './sound.js';
 import { createBench, PLAN } from './test/bench.js';
 import { show, asText } from './test/report.js';
 
@@ -23,8 +27,8 @@ let writing = false, queued = null, savedOk = false;
 async function push(r) { if (!db) return; queued = r; if (writing) return; writing = true; while (queued) { const x = JSON.parse(JSON.stringify(queued)); queued = null; try { await db.doc('runs/' + x.id).set(x); savedOk = true; } catch (e) { savedOk = false; note('save: ' + (e?.message ?? e)); } } writing = false; }
 const save = (r, small) => { r.errors = errors; try { localStorage.setItem(KEY, JSON.stringify(r)); } catch { /* full or off */ } if (!small) push(r); };
 
-let g, scene, camera, sky, light, ground, things, air, film, magus, view, governor, bench, controls, facts, mode = 'load', loadSeconds;
-const setView = () => { const [x, z] = view.eye; camera.position.set(x, view.y, z); camera.lookAt(view.at[0], view.atY, view.at[1]); camera.updateMatrixWorld(true); };
+let g, scene, camera, sky, light, ground, things, air, film, magus, view, governor, bench, play, gusts, powder, marks, facts, mode = 'load', loadSeconds;
+const sound = createSound(), setView = () => { const [x, z] = view.eye; camera.position.set(x, view.y, z); camera.lookAt(view.at[0], view.atY, view.at[1]); camera.updateMatrixWorld(true); };
 // a wide phone sees what the painting sees; a narrow one keeps the oak, the path and the hamlet
 const size = () => { const w = innerWidth, h = innerHeight; if (!w || !h) return; g.renderer.setPixelRatio(Math.min(devicePixelRatio * (q.has('ss') ? +q.get('ss') : 1), 1080 / Math.min(w, h))); g.renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w > h ? view.fov : 58; camera.updateProjectionMatrix(); film.cut(); };
 const D = new THREE.Vector3(), P = new THREE.Vector3();
@@ -38,12 +42,12 @@ async function boot() {
   g.onprogress = v => { $('load').firstElementChild.style.width = v * 100 + '%'; };
   scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(40, 1, .12, 18000);
   if (g.gpu) { const d = g.renderer.backend.device; d.lost.then(i => { note('device lost: ' + i.message); $('hud').hidden = false; $('hud').firstElementChild.textContent = 'The graphics chip stopped. Reload the page to go on.'; }); d.addEventListener('uncapturederror', e => note(e.error.message)); }
-  sky = await createSky(g, scene); light = await createLight(g, sky); sky.u.sunDir.value.copy(light.dir); ground = await createGround(g, scene, sky, light); things = await createThings(g, scene, sky, light, ground);
-  view = things.place.view; film = createFilm(g, scene, camera, sky, light, ground); magus = await createMagus(g, scene, sky, light, ground, film); magus.set(-110.4, 3.9, 1.70); air = createAir(g, scene, sky, light, things, things.texOf.leaf[0], film, ground); governor = createGovernor({ g, film, things }); let t; addEventListener('resize', () => { clearTimeout(t); t = setTimeout(size, 120); }); size(); setView();
+  sky = await createSky(g, scene); light = await createLight(g, sky); sky.u.sunDir.value.copy(light.dir); marks = createMarks(g); gusts = createGusts(); ground = await createGround(g, scene, sky, light, marks); things = await createThings(g, scene, sky, light, ground, gusts);
+  view = things.place.view; film = createFilm(g, scene, camera, sky, light, ground, gusts); magus = await createMagus(g, scene, sky, light, ground, film); air = createAir(g, scene, sky, light, things, things.texOf.leaf[0], film, ground, gusts); powder = createPowder(scene, sky, light, ground, film, gusts); governor = createGovernor({ g, film, things }); let t; addEventListener('resize', () => { clearTimeout(t); t = setTimeout(size, 120); }); play = createPlay({ root: $('pad'), camera, ground, things, magus, solids: createSolids(things, ground), gusts, powder, marks, sound, film, view }); size(); play.home(); setView();
   if (q.has('scale')) { film.scale = +q.get('scale'); things.u.lod = +(q.get('lod') ?? 1); governor.step = () => {}; } if (q.has('quick')) g.quickMs = +q.get('quick') || 60;
-  controls = createControls($('pad'), camera, ground); bench = createBench({ g, film, things, governor, camera, draw }); facts = await g.facts(); draw();
-  Object.assign(self, { dbg: { g, scene, camera, sky, light, ground, things, air, film, magus, governor, bench, controls, THREE, errors, frame: draw, setView, asText } }); loadSeconds = (performance.now() - began) / 1000; mode = 'idle'; let was = 0;
-  const tick = now => { requestAnimationFrame(tick); if (self.pause || mode === 'test' || mode === 'load' || !governor.due(now)) return; const dt = Math.min(.05, (now - was) / 1000); was = now; if (controls.on) controls.update(dt); g.renderer.info.reset(); draw(); governor.sent(); governor.step(); self.drawn = (self.drawn ?? 0) + 1; };
+  bench = createBench({ g, film, things, governor, camera, draw, play }); facts = await g.facts(); draw();
+  Object.assign(self, { dbg: { g, scene, camera, sky, light, ground, things, air, film, magus, governor, bench, play, gusts, powder, marks, sound, THREE, errors, frame: draw, setView, asText } }); loadSeconds = (performance.now() - began) / 1000; mode = 'idle'; let was = 0;
+  const tick = now => { requestAnimationFrame(tick); if (self.pause || mode === 'test' || mode === 'load' || !governor.due(now)) return; const dt = Math.min(.05, (now - was) / 1000); was = now; play.update(dt); g.renderer.info.reset(); draw(); governor.sent(); governor.step(); self.drawn = (self.drawn ?? 0) + 1; };
   requestAnimationFrame(tick); intro();
 }
 function intro() {
@@ -57,7 +61,7 @@ const hud = (text, part) => { const h = $('hud'); h.firstElementChild.textConten
 let fade; const corner = (label, fn) => { const c = $('corner'); c.hidden = !label; clearTimeout(fade); if (!label) return; c.textContent = label; c.onclick = fn; c.classList.remove('gone'); fade = setTimeout(() => c.classList.add('gone'), 2500); };
 $('pad').addEventListener('pointerdown', () => { const c = $('corner'); if (c.hidden) return; c.classList.remove('gone'); clearTimeout(fade); fade = setTimeout(() => c.classList.add('gone'), 2500); });
 
-function openView() { $('start').hidden = $('out').hidden = true; full(); awake(true); setView(); mode = 'view'; if (q.has('walk')) controls.on = true; corner('Menu', () => { controls.on = false; mode = 'idle'; awake(false); corner(null); setView(); $('start').hidden = false; intro(); }); }
+function openView() { $('start').hidden = $('out').hidden = true; full(); awake(true); sound.start(); play.home(); play.on = true; mode = 'view'; corner('Menu', () => { play.on = false; play.home(); sound.quiet(true); mode = 'idle'; awake(false); corner(null); $('start').hidden = false; intro(); }); }
 async function test() {
   $('start').hidden = $('out').hidden = true; $('hud').hidden = false; hud('Getting ready', 0); full(); mode = 'test'; const kept = await awake(true); await new Promise(r => setTimeout(r, 900)); size(); setView(); bench.reset();
   const r = { v: 2, stage: 2, id: new Date().toISOString().replace(/[:.]/g, '-'), facts, loadSeconds, canvas: `${canvas.width}x${canvas.height}`, awake: kept, tests: [], skip: last?.now ? [...(last.skip ?? []), last.now] : [] }; last = null; corner('Stop', () => { bench.halt(); hud('Stopping', 0); });

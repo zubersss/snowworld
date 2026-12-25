@@ -23,16 +23,16 @@ const KINDS = {
 };
 const LACED = ['hero', 'oak', 'ash', 'maple'], LAYER = ['oak', 'ash', 'maple', 'fir', 'fir2'];
 
-export async function createThings(g, scene, sky, light, ground) {
+export async function createThings(g, scene, sky, light, ground, gusts) {
   const [place, spots, pictures, picA, picN] = await Promise.all([g.json('assets/scene/place.json'), g.bin('assets/scene/place.bin'), g.json('assets/scene/pictures.json'), g.tex('pic_a', { srgb: true, repeat: false }), g.tex('pic_n', { repeat: false })]);
   const S = new Float32Array(spots), files = [...new Set(Object.values(KINDS).map(k => k.file).concat('houses'))], M = Object.fromEntries(await Promise.all(files.map(async f => [f, await g.mesh(f)]))), texOf = {};
   await Promise.all([...new Set(Object.values(KINDS).map(k => k.tex).filter(Boolean).concat('leaf', 'house', 'needles', 'lace'))].map(async t => { const n = !['leaf', 'needles', 'lace', 'house', 'tussock', 'tuft', 'fern'].includes(t); texOf[t] = [await g.tex(['leaf', 'needles', 'lace'].includes(t) ? t : t + '_a', { srgb: true }), n ? await g.tex(t + '_n') : null]; }));
-  const u = { wind: uniform(1), gust: uniform(new THREE.Vector2(.9, .35)), leafWarm: uniform(1), lace: uniform(.15), hair: uniform(.42), lod: 1 }, stuck = uniform(.62);   // stuck: snow the wind has pressed against the stems
+  const u = { wind: uniform(1), gust: uniform(new THREE.Vector2(.9, .35)), leafWarm: uniform(1), lace: uniform(.15), hair: uniform(.42), lod: 1, man: uniform(new THREE.Vector4(1e6, 0, 0, .7)) }, stuck = uniform(.62);   // stuck: snow the wind has pressed against the stems
 
   // --- shared vertex work --------------------------------------------------------------------------
   const iA = attribute('spot', 'vec4'), iB = attribute('look', 'vec4');
   const turn = (v, a) => { const c = cos(a), s = sin(a); return vec3(v.x.mul(c).add(v.z.mul(s)), v.y, v.z.mul(c).sub(v.x.mul(s))); };
-  const swayed = (p, k, base) => { const t = time.mul(1.1), w = sin(p.x.mul(.09).add(p.z.mul(.06)).sub(t)).mul(.5).add(.6), f = sin(p.x.mul(1.7).add(p.y.mul(2.1)).add(t.mul(4.1))).mul(.35).add(sin(p.z.mul(2.3).sub(t.mul(3.1))).mul(.25)); return p.add(vec3(u.gust.x, float(0), u.gust.y).mul(w.add(f.mul(.6))).mul(k).mul(u.wind).mul(base)); };
+  const swayed = (p, k, base) => { const t = time.mul(1.1), w = sin(p.x.mul(.09).add(p.z.mul(.06)).sub(t)).mul(.5).add(.6), f = sin(p.x.mul(1.7).add(p.y.mul(2.1)).add(t.mul(4.1))).mul(.35).add(sin(p.z.mul(2.3).sub(t.mul(3.1))).mul(.25)); const b = gusts.felt(p).toVar(), shudder = sin(p.x.mul(5.1).add(p.y.mul(7.3)).add(time.mul(31))).mul(.32).add(1), hard = b.mul(shudder).mul(k).mul(base).mul(1.15).toVar(), d = p.xz.sub(u.man.xz), l = d.length().max(.05), low = smoothstep(u.man.w, u.man.w.mul(.25), l).mul(smoothstep(1.3, .5, p.y.sub(u.man.y))).mul(k).mul(base).mul(3.2), by = hard.add(d.div(l).mul(low)); return p.add(vec3(u.gust.x, float(0), u.gust.y).mul(w.add(f.mul(.6))).mul(k).mul(u.wind).mul(base)).add(vec3(by.x, by.length().mul(-.38), by.y)); };      // the wind, a blast passing through, and his own knees pushing the grass aside
   const fit = uniform(new THREE.Vector4()).onObjectUpdate(({ object }) => object.userData.fit);
   // a twig thinner than a pixel is drawn one pixel wide, so it stays a clean line at any distance (c.a: the twig's own radius, 1 = 5 cm)
   const vertex = (bend, bare = 0, stem = false) => { const c = attribute('color', 'vec4'), l0 = positionGeometry.mul(fit.w).add(fit.xyz).mul(iB.x), slim = c.a.mul(.05).mul(iB.x), l = stem ? l0.add(normalGeometry.mul(max(length(turn(l0, iA.w).add(iA.xyz).sub(cameraPosition)).mul(light.u.pixel).mul(u.hair).sub(slim), 0).mul(step(c.a, .5)))) : l0, p = turn(l, iA.w).add(iA.xyz); return { pos: bare ? mix(iA.xyz, swayed(p, c.g, bend), step(bare, fract(c.b.mul(13.7).add(iB.y)))) : bend ? swayed(p, c.g, bend) : p, nor: turn(normalGeometry, iA.w), c }; };

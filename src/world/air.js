@@ -2,7 +2,7 @@
 import * as THREE from 'three/webgpu';
 import { Fn, vec2, vec3, vec4, float, uniform, attribute, texture, mix, max, positionGeometry, cameraPosition, normalize, smoothstep, clamp, sin, cos, dot, cross, time, varying, hash, instanceIndex, fract, select, uv, length, abs } from 'three/tsl';
 
-export function createAir(g, scene, sky, light, things, leafSheet, film, ground) {
+export function createAir(g, scene, sky, light, things, leafSheet, film, ground, gusts) {
   const u = { leaves: uniform(1), motes: uniform(1), mist: uniform(1), eyes: uniform(1), watch: uniform(0), look: uniform(new THREE.Vector3(0, 0, -1)), wind: uniform(new THREE.Vector3(1.0, -.42, .55)), centre: uniform(new THREE.Vector3()) };
   const box = vec3(24, 11, 24), quad = () => { const e = new THREE.InstancedBufferGeometry(); e.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-.5, -.5, 0, .5, -.5, 0, .5, .5, 0, -.5, .5, 0]), 3)); e.setAttribute('uv', new THREE.BufferAttribute(new Float32Array([0, 1, 1, 1, 1, 0, 0, 0]), 2)); e.setIndex([0, 1, 2, 0, 2, 3]); return e; };
   const h = k => hash(instanceIndex.mul(7).add(k)), wrap = (seed, speed, size) => { const p = seed.mul(size).add(u.wind.mul(time).mul(speed)); return fract(p.sub(u.centre).div(size)).sub(.5).mul(size).add(u.centre); };
@@ -14,7 +14,7 @@ export function createAir(g, scene, sky, light, things, leafSheet, film, ground)
     const o = new THREE.Mesh(e, m); o.frustumCulled = false; o.renderOrder = 1; film.overlay.add(o); things.leavesInAir = o; }
   { // snow: a light, slow fall, brightest against the light
     const n = 4600, e = quad(); e.instanceCount = n; const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthTest: false, depthWrite: false, fog: false }), big = vec3(38, 17, 38), c = wrap(vec3(h(1), h(2), h(3)), h(6).mul(.4).add(.35), big).add(vec3(sin(time.mul(.9).add(h(4).mul(6.3))).mul(.3), 0, cos(time.mul(.7).add(h(5).mul(6.3))).mul(.3)));
-    const d = c.sub(cameraPosition), far = d.length(), v = d.div(far), r = normalize(vec3(v.z.negate(), 0, v.x)), up = cross(r, v), s = max(h(7).pow(5).mul(.060).add(.015), far.mul(h(9).pow(3).mul(.0060).add(.0019))), pos = c.add(r.mul(positionGeometry.x.mul(s))).add(up.mul(positionGeometry.y.mul(s))), glow = varying(max(dot(v, light.u.sunDir), 0).pow(3).mul(.6).add(.9).mul(smoothstep(2.5, 5, far)).mul(smoothstep(34, 24, far)).mul(h(8).mul(.45).add(.55))), p = varying(c); m.positionNode = pos;
+    const torn = gusts.felt(c).toVar(), blown = c.add(vec3(torn.x, sin(time.mul(9).add(h(4).mul(6.3))).mul(torn.length()).mul(.25), torn.y).mul(.42)), d = blown.sub(cameraPosition), far = d.length(), v = d.div(far), r = normalize(vec3(v.z.negate(), 0, v.x)), up = cross(r, v), s = max(h(7).pow(5).mul(.060).add(.015), far.mul(h(9).pow(3).mul(.0060).add(.0019))), pos = blown.add(r.mul(positionGeometry.x.mul(s))).add(up.mul(positionGeometry.y.mul(s))), glow = varying(max(dot(v, light.u.sunDir), 0).pow(3).mul(.6).add(.9).mul(smoothstep(2.5, 5, far)).mul(smoothstep(34, 24, far)).mul(h(8).mul(.45).add(.55))), p = varying(blown); m.positionNode = pos;
     m.colorNode = Fn(() => { const a = smoothstep(1, .3, length(uv().sub(.5).mul(2))); return vec4(film.film(mix(vec3(1.7, 1.75, 1.9), vec3(4.2, 4.1, 3.6), light.sunAt(p, float(1), float(2), float(1)))), a.mul(glow).mul(u.motes).min(1).mul(film.whole(p))); })();
     const o = new THREE.Mesh(e, m); o.frustumCulled = false; o.renderOrder = 2; film.overlay.add(o); things.motes = o; }
   { // smoke: soft puffs that rise, lean with the wind and fade

@@ -1,0 +1,91 @@
+// Playing him: the left thumb walks, the right thumb looks, a tap on the right pushes the air, a held thumb gathers it first.
+// Also the camera: it hangs behind his shoulder with a weight of its own, and starts in the painting.
+import * as THREE from 'three/webgpu';
+import { wrap, smooth } from './magus/quat.js';
+
+const LN = Math.LN2 * 4, WALK = 1.45, RUN = 3.8;
+export function createPlay({ root, camera, ground, things, magus, solids, gusts, powder, marks, sound, film, view }) {
+  const stick = document.createElement('div'); stick.className = 'stick'; stick.innerHTML = '<i></i>'; root.append(stick); const knob = stick.firstChild, keys = new Set();
+  let on = false, move = null, look = null, used = 0, wx = 0, wz = 0, faceFor = 0, swap = 0, t = 0, auto = null, coil = 0;
+  // camera: heading (0 = south, as his own), tilt, and the springs behind them
+  const cam = { a: 1.427, p: -.10, va: 0, vp: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, far: 4.5, room: 1, mix: 0, shake: 0, kick: 0, vk: 0, fov: 0, idle: 9, jolt: 0 }, still = { p: new THREE.Vector3(view.eye[0], view.y, view.eye[1]), q: new THREE.Quaternion() }, Q = new THREE.Quaternion(), V = new THREE.Vector3(), E = new THREE.Euler(0, 0, 0, 'YXZ'); { const o = new THREE.PerspectiveCamera(); o.position.copy(still.p); o.lookAt(view.at[0], view.atY, view.at[1]); still.q.copy(o.quaternion); }
+  const buzz = p => { try { navigator.vibrate?.(p); } catch { /* not on this phone */ } };
+
+  // --- thumbs ---------------------------------------------------------------------------------------
+  const down = e => { if (!on) return; e.preventDefault?.(); used++; if (e.clientX < innerWidth * .45 && !move) { move = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0 }; stick.style.transform = `translate(${e.clientX}px,${e.clientY}px)`; stick.classList.add('on'); knob.style.transform = ''; } else if (!look) look = { id: e.pointerId, x: e.clientX, y: e.clientY, far: 0, t: 0, raised: false }; };
+  const drag = e => {
+    if (move?.id === e.pointerId) { let x = e.clientX - move.x, y = e.clientY - move.y, l = Math.hypot(x, y), m = 52; if (l > m) { x *= m / l; y *= m / l; } move.dx = x / m; move.dy = y / m; knob.style.transform = `translate(${x}px,${y}px)`; }
+    else if (look?.id === e.pointerId) { const x = e.clientX - look.x, y = e.clientY - look.y; look.far += Math.hypot(x, y); look.x = e.clientX; look.y = e.clientY; if (look.far > 10 || look.raised) { cam.va -= x * .0052; cam.vp -= y * .0040; cam.idle = 0; } }
+  };
+  const up = e => { if (move?.id === e.pointerId) { move = null; stick.classList.remove('on'); } if (look?.id === e.pointerId) { const l = look; look = null; if (e.type !== 'pointercancel') { if (l.raised) cast(2); else if (l.far < 14 && l.t < .45) cast(1); } else if (l.raised) lower(); } };
+  root.addEventListener('pointerdown', down); addEventListener('pointermove', drag); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+  addEventListener('keydown', e => { if (!e.repeat && on) { used++; if (e.code === 'Space') cast(1); if (e.code === 'KeyF') raise(); } keys.add(e.code); }); addEventListener('keyup', e => { keys.delete(e.code); if (on && e.code === 'KeyF' && act?.kind === 'raise') cast(2); });
+
+  // --- casting --------------------------------------------------------------------------------------
+  const { db, body, walker } = magus, FLING = db.gesture('fling'), RAISE = db.gesture('raise_'), g = { frame: 0, part: 0, weight: 0 }, aim = { yaw: 0, pitch: 0, weight: 0, look: 0 }; let act = null;
+  const dirOf = () => [Math.sin(cam.a), Math.cos(cam.a)];
+  function raise() { if (act?.kind === 'raise') return; act = { kind: 'raise', t: 0 }; body.hold([0, 1], 'claw'); sound.gather(true); buzz(12); }
+  function lower() { sound.gather(false); if (act?.kind === 'raise') { act = { kind: 'lower', t: 0, w: g.weight }; body.hold([0, 1], 'rest'); } }
+  function cast(power) {
+    const s = walker.s, [dx, dz] = dirOf(); if (act?.kind === 'cast' && act.t < .28) return false; const strong = power > 1 ? 1 + Math.min(1, coil) : 1; swap ^= 1; act = { kind: 'cast', t: 0, power: strong, both: power > 1, side: swap, dx, dz, w: g.weight }; sound.gather(false); body.hold(power > 1 ? [0, 1] : [swap], 'open'); faceFor = .9; coil = 0;
+    gusts.cast(s.x + dx * .55, s.z + dz * .55, dx, dz, strong); sound.blast(strong); buzz(power > 1 ? [28, 30, 70, 40, 24] : [16, 24, 34]); cam.vk += 2.1 + strong * 1.3; cam.shake = Math.min(1, cam.shake + .28 + strong * .22); magus.u.glow.value = 1; faceYaw = Math.atan2(dx, dz); return true;
+  }
+  let faceYaw = 0; const arm = body.arms;
+  function gestures(dt) {
+    coil = act?.kind === 'raise' ? Math.min(1, coil + dt / 1.1) : coil; aim.pitch = cam.p + .17; aim.yaw = act?.kind === 'cast' ? faceYaw : cam.a; for (const a of arm) a.k = 0; let W = 0;
+    if (act) {
+      const a = act; a.t += dt;
+      if (a.kind === 'cast') { // the arm is thrown forward within a tenth of a second, held against the air, and let fall
+        const w = smooth(0, .06, a.t) * smooth(.95, .50, a.t), out = a.t < .05 ? .42 : .42 + .56 * smooth(.05, .15, a.t) - .16 * smooth(.32, .8, a.t); for (let i = 0; i < 2; i++) if (a.both || i === a.side) { const c = arm[i]; c.k = w; c.out = out; c.yaw = faceYaw + (i ? -1 : 1) * (a.both ? .16 : -.05); c.pitch = Math.max(-.35, Math.min(.5, cam.p + .20)); }
+        g.frame = FLING.from + Math.min(FLING.n - 2, 6 + Math.floor(a.t * 30)); g.part = (a.t * 30) % 1; W = smooth(0, .09, a.t) * smooth(.98, .45, a.t) * .85; if (a.t > .55) body.hold([0, 1], 'rest'); if (a.t > 1) act = null;
+      } else if (a.kind === 'raise') { const f = 9 + a.t * 26, top = 20 + Math.abs(((a.t * 14) % 20) - 10); const x = f < 20 ? f : top; g.frame = RAISE.from + Math.min(RAISE.n - 2, Math.floor(x)); g.part = x % 1; W = smooth(0, .22, a.t); }
+      else { W = a.w * smooth(.4, 0, a.t); if (a.t > .4) act = null; }
+    }
+    g.weight = W; aim.weight = Math.max(act?.kind === 'cast' ? smooth(0, .08, act.t) * smooth(1, .6, act.t) : act?.kind === 'raise' ? .7 : 0, 0); magus.gesture = W > 0 ? g : null; aim.look = Math.max(-.7, Math.min(.7, wrap(cam.a - walker.s.yaw))) * (walker.s.speed < .3 ? .55 : .35) * cam.mix; magus.aim = aim;
+    const u = magus.u.glow; u.value = act?.kind === 'raise' ? Math.max(u.value, coil * .8) : u.value * Math.exp(-dt * 3.2);
+  }
+
+  // --- his own marks in the snow ---------------------------------------------------------------------
+  const trail = [1e9, 0]; magus.onstep = (i, x, z, s) => { const y = ground.height(x, z); marks.step(x, z, s.yaw + (i ? -.09 : .09), i, .95); const k = Math.min(1, s.speed / 3); powder.kick(x, y, z, s.vx, s.vz, 3 + Math.round(k * 5)); sound.step(s.speed, i); cam.jolt -= .006 + k * .02; if (s.speed > 2.6) buzz(6); };
+
+  const springTo = (x, v, goal, dt, half) => { const y = LN / half / 2, j0 = x - goal, j1 = v + j0 * y, e = Math.exp(-y * dt); return [e * (j0 + j1 * dt) + goal, e * (v - j1 * y * dt)]; };
+  const air = [0, 0];
+  function world(dt) { // wind and blasts on his clothes; the marks and the flying snow
+    const s = walker.s; gusts.update(dt); gusts.at(s.x, s.z, air); const sway = 1 + .35 * Math.sin(t * .7) + .2 * Math.sin(t * 1.9); magus.air[0] = things.u.gust.value.x * 1.2 * sway + air[0] * 2.4; magus.air[2] = things.u.gust.value.y * 1.2 * sway + air[1] * 2.4; magus.air[1] = coil * (act?.kind === 'raise' ? 2.2 : 0) + Math.hypot(air[0], air[1]) * .35;
+    if (Math.hypot(s.x - trail[0], s.z - trail[1]) > .22) { if (trail[0] < 1e8) marks.hem(s.x - Math.sin(s.yaw) * .22, s.z - Math.cos(s.yaw) * .22, .26); trail[0] = s.x; trail[1] = s.z; } for (const b of gusts.live) if (b && b.t < 2.2 && b.front < 15) { b.laid ??= .8; while (b.laid < b.front) { const w = (b.width + b.laid * .42) * 1.5; marks.comb(b.x + b.dx * b.laid, b.z + b.dz * b.laid, Math.atan2(b.dx, b.dz), w, 1.8, .62 * Math.max(.15, 1 - b.laid / 15), b.laid); b.laid += .9; } }
+    things.u.man.value.set(s.x, ground.height(s.x, s.z), s.z, .75); marks.update(s.x, s.z); powder.update(dt);
+  }
+  function follow(dt) {
+    const s = walker.s, moving = s.speed > .4; cam.idle += dt; const calm = Math.exp(-dt * 17); cam.a += cam.va * (1 - calm); cam.p += cam.vp * (1 - calm); cam.va *= calm; cam.vp *= calm; cam.p = Math.max(-1.05, Math.min(.55, cam.p));
+    if (moving && cam.idle > 1.1 && !look) { const d = wrap(Math.atan2(s.vx, s.vz) - cam.a), k = Math.sin(d) * smooth(2.9, 2.0, Math.abs(d)); cam.a += k * dt * .62 * Math.min(1, s.speed / 2) * smooth(1.1, 2, cam.idle); cam.p += (-.17 - cam.p) * dt * .25; }      // left alone, the view comes round behind him
+    const h = LN / 9; [cam.x, cam.vx] = springTo(cam.x, cam.vx, s.x, dt, h * .62); [cam.z, cam.vz] = springTo(cam.z, cam.vz, s.z, dt, h * .62); [cam.y, cam.vy] = springTo(cam.y, cam.vy, ground.height(s.x, s.z) + 1.52, dt, h * 1.1);
+    const run = smooth(1.6, 3.6, s.speed); cam.far += (4.5 + run * .9 + coil * .5 - cam.far) * (1 - Math.exp(-dt * 2.2)); cam.fov += (run * 4 + (act?.kind === 'raise' ? -2.5 * coil : 0) - cam.fov) * (1 - Math.exp(-dt * 3)); const ka = -170 * cam.kick - 17 * cam.vk; cam.vk += ka * dt; cam.kick += cam.vk * dt; cam.shake *= Math.exp(-dt * 5.5); cam.jolt *= Math.exp(-dt * 13);
+    const cp = Math.cos(cam.p), fx = Math.sin(cam.a) * cp, fy = Math.sin(cam.p), fz = Math.cos(cam.a) * cp, rx = -Math.cos(cam.a), rz = Math.sin(cam.a), side = .52, px = cam.x + rx * side, py = cam.y + .10, pz = cam.z + rz * side, D = cam.far + cam.kick * 1.6; const open = solids.clear(cam.x, cam.y + .1, cam.z, px - fx * (D + .3), py - fy * (D + .3), pz - fz * (D + .3)); cam.room += (open - cam.room) * (1 - Math.exp(-dt * (open < cam.room ? 16 : 2.6))); const k = D * cam.room, w = Math.min(1, k / 1.6), q = t * 27, sh = cam.shake * cam.shake;
+    V.set(cam.x + rx * side * w - fx * k, py - fy * k + cam.jolt, cam.z + rz * side * w - fz * k); V.y = Math.max(V.y, ground.height(V.x, V.z) + .30);
+    E.set(cam.p + (Math.sin(q * 1.31) * .014 + Math.sin(q * .53) * .010) * sh + Math.sin(t * .63) * .0016, cam.a + Math.PI + (Math.sin(q) * .012 + Math.sin(q * .61 + 1) * .010) * sh + Math.sin(t * .47 + 1) * .0018, Math.sin(q * .83 + 2) * .014 * sh); Q.setFromEuler(E);
+    if (cam.mix < 1) { if (used) cam.mix = Math.min(1, cam.mix + dt / 1.7); const m = smooth(0, 1, cam.mix); camera.position.copy(still.p).lerp(V, m); camera.quaternion.copy(still.q).slerp(Q, m); } else { camera.position.copy(V); camera.quaternion.copy(Q); }
+    const fov = view.fov + cam.fov * cam.mix; if (camera.aspect > 1 && Math.abs(camera.fov - fov) > .01) { camera.fov = fov; camera.updateProjectionMatrix(); } camera.updateMatrixWorld(true);
+  }
+  const settle = () => { const s = walker.s; Object.assign(cam, { x: s.x, z: s.z, y: ground.height(s.x, s.z) + 1.52, vx: 0, vy: 0, vz: 0, va: 0, vp: 0, kick: 0, vk: 0, shake: 0, jolt: 0, far: 4.5, room: 1, fov: 0, idle: 9 }); };
+  const HOME = [-110.4, 3.9, 1.70];
+  // the walk used by the speed test: down the trodden path and back, running, with a blast now and then
+  const ROUTE = [[-104, 6], [-97, 9], [-90, 12], [-97, 9], [-106, 3], [-113, 1]]; let leg = 0, beat = 0;
+  const pilot = dt => { const s = walker.s, p = ROUTE[leg % ROUTE.length], x = p[0] - s.x, z = p[1] - s.z, l = Math.hypot(x, z); if (l < 1.6) leg++; beat += dt; if (beat > 2.6) { beat = 0; cast(leg % 3 ? 1 : 2); } return [x / l * RUN, z / l * RUN]; };
+  settle();
+  return {
+    cam, solids, get act() { return act; }, cast, raise, lower, ROUTE,
+    set on(v) { on = v; if (!v) { move = look = null; stick.classList.remove('on'); lower(); } }, get on() { return on; }, set auto(v) { auto = v; if (v) { used++; cam.mix = 1; } }, get auto() { return auto; },
+    /** back to the painting: he stands on the path, the camera in the painter's place */
+    home() { act = null; coil = 0; used = 0; leg = 0; beat = 0; cam.mix = 0; cam.a = 1.427; cam.p = -.17; move = look = null; magus.gesture = magus.aim = null; for (const a of arm) a.k = 0; magus.set(...HOME); settle(); trail[0] = 1e9; marks.clear(); for (const x of gusts.live) if (x) x.t = 9; follow(1 / 30); film.cut(); },
+    update(dt) {
+      t += dt; let gx = 0, gz = 0;
+      if (auto) [gx, gz] = pilot(dt); else if (on) {
+        let dx = move?.dx ?? 0, dy = move?.dy ?? 0, fast = false; if (keys.size) { const k = c => keys.has(c) ? 1 : 0, X = k('KeyD') - k('KeyA'), Y = k('KeyS') - k('KeyW'), l = Math.hypot(X, Y); if (l) { dx = X / l * .85; dy = Y / l * .85; fast = keys.has('ShiftLeft'); } }
+        const l = Math.hypot(dx, dy), v = l < .12 ? 0 : fast || l > .93 ? RUN : WALK * smooth(.05, .6, l); if (v) { const x = dx / l, y = -dy / l, fx = Math.sin(cam.a), fz = Math.cos(cam.a); wx = (fx * y - fz * x) * v; wz = (fz * y + fx * x) * v; } else wx = wz = 0; gx = wx; gz = wz;
+        if (look) { look.t += dt; if (!look.raised && look.t > .30 && look.far < 14) { look.raised = true; raise(); } }
+      }
+      if (act?.kind === 'raise') { gx *= .35; gz *= .35; } faceFor = Math.max(0, faceFor - dt); const face = faceFor > 0 || act?.kind === 'raise' ? (act?.kind === 'cast' ? faceYaw : cam.a) : null;
+      gestures(dt); magus.update(dt, gx, gz, face, solids.block); world(dt); follow(dt);
+    },
+  };
+}
