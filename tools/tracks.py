@@ -1,4 +1,4 @@
-"""Boot prints on the frosted path: one walker, up the slope to the old idol, dragging the left foot, and no prints leading away.
+"""Boot prints in the snow on the path: one walker, up the slope to the old idol, dragging the left foot, and no prints leading away.
 Run: python tools/tracks.py   -> assets/work/land/tracks.png (slope x, slope z, depth)"""
 import json, os, numpy as np
 from PIL import Image
@@ -21,5 +21,8 @@ while d < L - .45:
     p, q = C(d), C(d, 1); a = np.arctan2(q[1], q[0]); side = np.array([np.sin(a), -np.cos(a)]) * (1 if left else -1) * (.085 + rng.normal() * .012); p = p + side; stamp(*p, a + (-.13 if left else .13) + rng.normal() * .04, left, left); d += (.56 if left else .70) + rng.normal() * .025; left = not left
 q = C(L, 1); a = np.arctan2(q[1], q[0])
 for l in (True, False): stamp(*(C(L) + np.array([np.sin(a), -np.cos(a)]) * (.11 if l else -.11)), a + (-.1 if l else .1), l, False)
-rough = nd.gaussian_filter(rng.standard_normal(deep.shape, 'f4'), 2.2); deep = np.clip(deep * (1 + rough / rough.std() * .10), 0, 1); soft = nd.gaussian_filter(deep, .9); rim = np.clip(nd.gaussian_filter(deep, 3.2) - soft, 0, 1); high = -soft * .034 + rim * .02; gz, gx = np.gradient(high, 1 / k)
+old = np.zeros_like(deep)                                # older steps, half filled by new snow: soft hollows down the middle of the path
+for u in np.arange(.2, L + 3, .21):
+    p, q = C(min(u, L)), C(min(u, L), 1); a = np.arctan2(q[1], q[0]) + rng.normal() * .35; p = p + np.array([np.sin(a), -np.cos(a)]) * rng.normal() * .42 + rng.normal(size=2) * .1; m = (((xx - p[0]) * np.cos(a) + (zz - p[1]) * np.sin(a)) / rng.uniform(.13, .20)) ** 2 + ((-(xx - p[0]) * np.sin(a) + (zz - p[1]) * np.cos(a)) / rng.uniform(.08, .13)) ** 2; old = np.maximum(old, np.exp(-m ** 1.4) * rng.uniform(.3, .75))
+old = nd.gaussian_filter(old, k * .02) * (1 - nd.gaussian_filter(deep, 5)); rough = nd.gaussian_filter(rng.standard_normal(deep.shape, 'f4'), 2.2); deep = np.clip(deep * (1 + rough / rough.std() * .10), 0, 1); soft = nd.gaussian_filter(deep, 1.7); rim = np.clip(nd.gaussian_filter(deep, 5) - soft, 0, 1); high = -soft * .062 + rim * .05 - old * .050; soft = np.maximum(soft, old * .55); gz, gx = np.gradient(high, 1 / k)
 u8 = lambda a: np.clip(a * 255 + .5, 0, 255).astype('u1'); Image.fromarray(np.dstack([u8(-gx * .5 + .5), u8(-gz * .5 + .5), u8(soft)])).save(ROOT + '/assets/work/land/tracks.png'); print('prints', deep.shape, round(L, 1), 'm')

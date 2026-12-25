@@ -32,7 +32,7 @@ KINDS.update({f'rockB{i}': ('stones', f'rockB{i}_{{l}}', TEX('rock_moss_set_02',
 KINDS.update({f'stick{i}': ('deadwood', f'stick{i}_{{l}}', TEX('dry_branches_medium_01', 'dry_branches_medium_01_diff_2k'), .0, (10, 25, 50, 90), 0) for i in range(3)})
 KINDS.update({f'root{i}': ('deadwood', f'root{i}_{{l}}', TEX('root_cluster_02', 'root_cluster_02_diff_2k'), .05, (12, 40, 110, 400), 0) for i in range(2)})
 KINDS.update(idol=('relics', 'idol_{l}', ROOT + '/assets/work/relics/idol_a.png', .3, (14, 34, 90, 400), 0), raven=('relics', 'raven_{l}', ROOT + '/assets/work/relics/raven_a.png', .0, (9, 26, 60, 200), 0))
-KINDS.update(log=('deadwood', 'log0_{l}', TEX('dead_tree_trunk_02', 'dead_tree_trunk_02_diff_2k'), .05, (12, 40, 110, 400), 0), stump=('deadwood', 'stump0_{l}', TEX('tree_stump_01', 'tree_stump_01_diff_2k'), .05, (12, 40, 110, 400), 0),
+KINDS.update(stump=('deadwood', 'stump0_{l}', TEX('tree_stump_01', 'tree_stump_01_diff_2k'), .05, (12, 40, 110, 400), 0),
     tussock=('grass', 'tussock{l}', TEX('grass_medium_02', 'dry_diff'), .02, (9, 22, 50, 130), .4), tuft=('grass', 'tuft{l}', TEX('grass_medium_01', 'dry_diff'), .02, (9, 20, 40, 70), .4))
 
 def camera(w, h):
@@ -46,21 +46,22 @@ def sun(az, el, power=4.5, color=(1, .72, .45)):
 PLACE = json.load(open(ROOT + '/public/assets/scene/place.json')); SPOTS = np.fromfile(ROOT + '/public/assets/scene/place.bin', '<f4').reshape(-1, 6)
 def build(small=True, grow=1.0):
     """small: also the undergrowth. grow > 1 keeps finer detail further out."""
-    fresh(); sheet = ROOT + '/assets/work/leaves/sheet.png'; leaf = material('leaf', diff=sheet, translucent=.45); twig = material('twig', color=(.09, .06, .055)); water = material('water', rough=.08, color=(.03, .04, .045)); meadow = material('far', color=(.17, .115, .085))
-    ground = material('ground', diff=LAND + 'colour.png'); nt = ground.node_tree; t = next(n for n in nt.nodes if n.type == 'TEX_IMAGE'); t.extension = 'EXTEND'; g = nt.nodes.new('ShaderNodeNewGeometry'); m = nt.nodes.new('ShaderNodeMapping'); m.inputs['Location'].default_value = (176.5 / 353, 176.5 / 353, 0); m.inputs['Scale'].default_value = (1 / 353, 1 / 353, 1); nt.links.new(g.outputs['Position'], m.inputs[0]); nt.links.new(m.outputs[0], t.inputs[0]); fx = nt.nodes.new('ShaderNodeMix'); fx.data_type = 'RGBA'; fx.inputs['Factor'].default_value = .3; fx.inputs[7].default_value = (.74, .765, .84, 1); nt.links.new(t.outputs[0], fx.inputs[6]); nt.links.new(fx.outputs[2], nt.nodes['Principled BSDF'].inputs['Base Color'])        # a third of the ground is frost
+    fresh(); sheet = ROOT + '/assets/work/leaves/sheet.png'; leaf = material('leaf', diff=sheet, translucent=.45); twig = material('twig', color=(.09, .06, .055)); water = material('water', rough=.08, color=(.03, .04, .045)); meadow = material('far', color=(.46, .43, .52))
+    ground = material('ground', diff=LAND + 'colour.png'); nt = ground.node_tree; t = next(n for n in nt.nodes if n.type == 'TEX_IMAGE'); t.extension = 'EXTEND'; g = nt.nodes.new('ShaderNodeNewGeometry'); m = nt.nodes.new('ShaderNodeMapping'); m.inputs['Location'].default_value = (176.5 / 353, 176.5 / 353, 0); m.inputs['Scale'].default_value = (1 / 353, 1 / 353, 1); nt.links.new(g.outputs['Position'], m.inputs[0]); nt.links.new(m.outputs[0], t.inputs[0]); fx = nt.nodes.new('ShaderNodeMix'); fx.data_type = 'RGBA'; fx.inputs['Factor'].default_value = .0; fx.inputs[7].default_value = (.74, .765, .84, 1); nt.links.new(t.outputs[0], fx.inputs[6]); nt.links.new(fx.outputs[2], nt.nodes['Principled BSDF'].inputs['Base Color'])
     core = np.load(LAND + 'core.npy').copy(); NB = SC['near']; near = np.load(LAND + 'near.npy'); hole = core.copy(); hole[NB[1] + 177:NB[3] + 176, NB[0] + 177:NB[2] + 176] -= .6
     grid('core', hole, -176, -176, 1).data.materials.append(ground); grid('near', near, NB[0], NB[1], .25).data.materials.append(ground); grid('far', np.load(LAND + 'far.npy'), -1600, -1600, 8, .6, 172).data.materials.append(meadow)
     w = np.maximum(np.load(ROOT + '/assets/raw/land/hills.npy'), 1.7); grid('wide', w[::2, ::2], -14000, -14000, 50, 4, 1560).data.materials.append(meadow)
     obj('water', np.array([[-900, .06, -900], [900, .06, -900], [900, .06, 900], [-900, .06, 900]], 'f4'), None, np.array([[0, 2, 1], [0, 3, 2]])).data.materials.append(water)
-    needles = material('needles', diff=ROOT + '/assets/work/firs/needles.png', translucent=.15); nt = needles.node_tree; im = next(n for n in nt.nodes if n.type == 'TEX_IMAGE'); mix = nt.nodes.new('ShaderNodeMixShader'); clear = nt.nodes.new('ShaderNodeBsdfTransparent'); gt = nt.nodes.new('ShaderNodeMath'); gt.operation = 'GREATER_THAN'; gt.inputs[1].default_value = .45; O = nt.nodes['Material Output']; last = O.inputs[0].links[0].from_socket; nt.links.new(im.outputs[1], gt.inputs[0]); nt.links.new(gt.outputs[0], mix.inputs[0]); nt.links.new(clear.outputs[0], mix.inputs[1]); nt.links.new(last, mix.inputs[2]); nt.links.new(mix.outputs[0], O.inputs[0])
-    e = LAY['eye']; pics = {}
+    def cut(name, pic, limit, thin):                     # branch pictures: see-through where empty
+        q = material(name, diff=pic, translucent=thin); nt = q.node_tree; im = next(n for n in nt.nodes if n.type == 'TEX_IMAGE'); mix = nt.nodes.new('ShaderNodeMixShader'); clear = nt.nodes.new('ShaderNodeBsdfTransparent'); gt = nt.nodes.new('ShaderNodeMath'); gt.operation = 'GREATER_THAN'; gt.inputs[1].default_value = limit; O = nt.nodes['Material Output']; last = O.inputs[0].links[0].from_socket; nt.links.new(im.outputs[1], gt.inputs[0]); nt.links.new(gt.outputs[0], mix.inputs[0]); nt.links.new(clear.outputs[0], mix.inputs[1]); nt.links.new(last, mix.inputs[2]); nt.links.new(mix.outputs[0], O.inputs[0]); return q
+    needles, lace = cut('needles', ROOT + '/assets/work/firs/needles.png', .45, .15), cut('lace', ROOT + '/assets/work/lace/lace.png', .3, .3); e = LAY['eye']; pics = {}
     for k, (at, n) in PLACE['items'].items():
         if k not in KINDS or (not small and k in ('tussock', 'tuft', 'fern_a', 'fern_b', 'litter0', 'litter1', 'litter2', 'stick0', 'stick1', 'stick2')): continue
         file, names, pic, sink, steps, thin = KINDS[k]; Q = SPOTS[at:at + n]; dist = np.hypot(Q[:, 0] - e[0], Q[:, 2] - e[2]); key = (pic, thin)
         if key not in pics: pics[key] = material(k, diff=pic, translucent=thin, tint=(1.0, .62, .42) if 'fern' in k else None) if pic else twig
         for l in range(4):
             q = Q[(dist < steps[l] * grow) & (dist >= (steps[l - 1] * grow if l else 0))]
-            if len(q): instances(k, template(file, [names.format(p=p, l=l) for p in ('wood', 'leaf')], dict(leaf=needles if k.startswith('fir') else leaf, wood=pics[key])), q, sink)
+            if len(q): instances(k, template(file, [names.format(p=p, l=l) for p in ('wood', 'leaf')], dict(leaf=needles if k.startswith('fir') else lace if k in ('hero', 'oak', 'ash', 'maple') else leaf, wood=pics[key])), q, sink)
     hm = material('house', diff=ROOT + '/assets/work/houses/house_a.png')
     for h in PLACE['houses']:
         o = template('houses', [h['kind'] + '0'], dict(wood=hm, leaf=hm))[0]; o.location = (h['at'][0], -h['at'][1], h['y'] - .08); o.rotation_euler = (0, 0, math.radians(-h['turn'])); a, b, c = h['scale']; o.scale = (a, c, b); bpy.context.collection.objects.link(o)

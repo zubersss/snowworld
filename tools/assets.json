@@ -1,11 +1,8 @@
 {
  "textures": {
   "leaves_forest_ground": "2k",
-  "withered_grass": "2k",
   "ganges_river_pebbles": "2k",
   "cliff_side": "2k",
-  "stony_dirt_path": "2k",
-  "dry_decay_leaves": "2k",
   "forest_leaves_02": "2k",
   "forest_leaves_03": "2k",
   "brown_mud_leaves_01": "2k",
@@ -13,7 +10,10 @@
   "bark_willow": "2k",
   "jolcham_oak_bark_01": "2k",
   "reed_roof_04": "2k",
-  "weathered_brown_planks": "2k"
+  "weathered_brown_planks": "2k",
+  "snow_01": "2k",
+  "snow_02": "2k",
+  "snow_03": "2k"
  },
  "hdris": {
   "qwantani_dusk_2_puresky": "4k",
@@ -104,30 +104,30 @@
  "scans": {
   "note": "Museum scans by the Virtual Museums of Malopolska project, CC0, from the Objaverse collection on Hugging Face.",
   "items": [
-    {
-      "name": "Kraków Bronowice cottage",
-      "by": "WirtualneMuzeaMalopolski",
-      "path": "glbs/000-005/d052ced61340496890eda53122c02d67.glb",
-      "to": "houses/farmhouse"
-    },
-    {
-      "name": "Clock shaped as a highlander’s cottage",
-      "by": "WirtualneMuzeaMalopolski",
-      "path": "glbs/000-056/ff9472f821a24a1d876ec7dd0de386a9.glb",
-      "to": "houses/granary"
-    },
-    {
-      "name": "Svetovid – Zbruch Idol",
-      "by": "WirtualneMuzeaMalopolski",
-      "path": "glbs/000-105/60676fdca61245dc819045312c08b199.glb",
-      "to": "relics/idol"
-    },
-    {
-      "name": "Common raven",
-      "by": "WirtualneMuzeaMalopolski",
-      "path": "glbs/000-116/ec9c0ac738fd4495af334ea2092e8d89.glb",
-      "to": "relics/raven"
-    }
+   {
+    "name": "Krak\u00f3w Bronowice cottage",
+    "by": "WirtualneMuzeaMalopolski",
+    "path": "glbs/000-005/d052ced61340496890eda53122c02d67.glb",
+    "to": "houses/farmhouse"
+   },
+   {
+    "name": "Clock shaped as a highlander\u2019s cottage",
+    "by": "WirtualneMuzeaMalopolski",
+    "path": "glbs/000-056/ff9472f821a24a1d876ec7dd0de386a9.glb",
+    "to": "houses/granary"
+   },
+   {
+    "name": "Svetovid \u2013 Zbruch Idol",
+    "by": "WirtualneMuzeaMalopolski",
+    "path": "glbs/000-105/60676fdca61245dc819045312c08b199.glb",
+    "to": "relics/idol"
+   },
+   {
+    "name": "Common raven",
+    "by": "WirtualneMuzeaMalopolski",
+    "path": "glbs/000-116/ec9c0ac738fd4495af334ea2092e8d89.glb",
+    "to": "relics/raven"
+   }
   ]
  }
 }

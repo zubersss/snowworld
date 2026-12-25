@@ -1,9 +1,9 @@
-// The ground: lidar hills, a worn path, six scanned surfaces, frost, and a calm river.
+// The ground: lidar hills under the first heavy snow, a trodden path, six scanned surfaces, and a calm river.
 import * as THREE from 'three/webgpu';
 import { Fn, vec2, vec3, vec4, float, int, uniform, uniformArray, texture, mix, max, min, positionGeometry, normalGeometry, cameraPosition, normalize, smoothstep, abs, clamp, sin, cos, dot, reflect, exp, time, Loop, If, Break, select, varying, step, dFdx, dFdy } from 'three/tsl';
 
-export const HALF = 176, LAYERS = ['leaves', 'russet', 'straw', 'dirt', 'pebbles', 'rock'], LEVEL = .06;
-const MEANS = [[0.2918, 0.1878, 0.1529], [0.3325, 0.1621, 0.1119], [0.3663, 0.2705, 0.2270], [0.3050, 0.2270, 0.2086], [0.3050, 0.2789, 0.2874], [0.3050, 0.2307, 0.2086]];
+export const HALF = 176, LAYERS = ['snow', 'patchy', 'trodden', 'leaves', 'pebbles', 'rock'], LEVEL = .06;
+const MEANS = [[0.8548, 0.8621, 0.9130], [0.6170, 0.5713, 0.6039], [0.8225, 0.8395, 0.9046], [0.2541, 0.1274, 0.0976], [0.4341, 0.4125, 0.4564], [0.3050, 0.2346, 0.2270]];
 export async function createGround(g, scene, sky, light) {
   const [tracks, meta, buf, meshes, kinds, slopes, macro, hills, far2, A, N] = await Promise.all([g.tex('land_tracks', { repeat: false }), g.json('assets/land/height.json'), g.bin('assets/land/height.bin'), g.mesh('land'), g.tex('land_kinds', { repeat: false }), g.tex('land_normal', { repeat: false }), g.tex('land_colour', { srgb: true, repeat: false }), g.tex('hills', { srgb: true }), g.tex('hills_wide', { srgb: true, repeat: false }), g.stack(LAYERS.map(n => `g_${n}_a`), { srgb: true, aniso: 8 }), g.stack(LAYERS.map(n => `g_${n}_n`), { aniso: 4 })]);
   const n = meta.size, q = new Uint16Array(buf), H = new Float32Array(n * n), R = new Float32Array(n * n), hf = new Uint16Array(n * n * 2);
@@ -25,8 +25,8 @@ export async function createGround(g, scene, sky, light) {
       const near = float(1).sub(smoothstep(u.reach.mul(.45), u.reach, dist)).toVar(), gx = dFdx(p).toVar(), gy = dFdy(p).toVar();
       const lamp = light.ground(p.xz, fine).toVar();
       If(near.greaterThan(0), () => {
-        const k = texture(kinds, uvM).toVar(), rock = smoothstep(.72, .56, base.y), rest = max(float(1).sub(k.y).sub(k.z).sub(k.w).sub(rock), 0);
-        const w = [rest.mul(k.x.oneMinus()), rest.mul(k.x), k.y, k.z, k.w, rock.mul(1.5)].map(x => x.toVar());
+        const k = texture(kinds, uvM).toVar(), rock = smoothstep(.72, .56, base.y), rest = max(float(1).sub(k.x).sub(k.y).sub(k.z).sub(k.w).sub(rock), 0);
+        const w = [rest, k.x, k.z, k.y, k.w, rock.mul(1.5)].map(x => x.toVar());
         const i1 = int(0).toVar(), w1 = w[0].toVar(), i2 = int(0).toVar(), w2 = float(-1).toVar();
         for (let i = 1; i < 6; i++) If(w[i].greaterThan(w1), () => { i2.assign(i1); w2.assign(w1); i1.assign(int(i)); w1.assign(w[i]); }).ElseIf(w[i].greaterThan(w2), () => { i2.assign(int(i)); w2.assign(w[i]); });
         const flat = p.xz.div(u.size), side = vec2(select(abs(base.x).greaterThan(abs(base.z)), p.z, p.x), p.y.negate()).div(5), steep = rock.greaterThan(.4), uv1 = select(steep, side, flat).toVar(), uv2 = flat.yx.mul(.87).add(.31).toVar();
@@ -36,10 +36,11 @@ export async function createGround(g, scene, sky, light) {
         const c = mix(a1.rgb.div(means.element(i1)), a2.rgb.div(means.element(i2)), t); col.assign(big.mul(mix(vec3(1), c, near.mul(u.detail)))); high.assign(mix(float(.5), mix(a1.a, a2.a, t), near)); ao.assign(mix(float(1), mix(n1s.a, n2s.a, t), near)); rough.assign(mix(float(.92), mix(n1s.b, n2s.b, t), near));
         nn.assign(normalize(base.add(select(steep, vec3(s.x.mul(.7), s.y.mul(.7), s.x.mul(.7)), vec3(s.x, 0, s.y.negate())))));
       });
-      col.assign(mix(col, big.mul(high.mul(.5).add(.75)), worn.mul(.82))); nn.assign(normalize(mix(nn, base, worn.mul(.6)))); col.mulAssign(float(1).sub(smoothstep(.0, .10, worn0).mul(smoothstep(.42, .12, worn0)).mul(n2.mul(.35).add(.18))));   // trodden smooth, with leaves drifted dark along its edges
-      const open = smoothstep(.10, .30, lamp.g), f = max(rime(base.y, high, lamp.a, n1.mul(.6).add(n2.mul(.4)).mul(open.mul(.55).add(.45))).mul(float(.90).sub(smoothstep(0, .06, worn0).mul(.20))), worn.mul(high.mul(.16).add(n2.mul(.20)).add(.80)).mul(u.frost.mul(1.2)).min(.96)).toVar(); col.assign(mix(col, RIME, f)); rough.assign(mix(rough, float(.55), f));
-      const pressed = float(0).toVar(), box = p.xz.sub(vec2(-120, -2.5)).div(vec2(26, 13)).toVar();      // boot prints: pressed through the frost to the dark leaves, and too deep for the low sun
-      if (fine) If(worn0.greaterThan(.02).and(box.x.greaterThan(0)).and(box.x.lessThan(1)).and(box.y.greaterThan(0)).and(box.y.lessThan(1)), () => { const t = texture(tracks, box).grad(gx.xz.div(vec2(26, 13)).mul(light.u.fine), gy.xz.div(vec2(26, 13)).mul(light.u.fine)).toVar(); pressed.assign(t.b); nn.assign(normalize(nn.add(vec3(t.x.mul(2).sub(1), 0, t.y.mul(2).sub(1)).mul(.9)))); col.mulAssign(t.b.mul(-.42).add(1)); ao.mulAssign(t.b.mul(-.30).add(1)); });
+      // what is not snow keeps a dusting on whatever stands up
+      const bare = smoothstep(.62, .30, col.b), f = bare.mul(smoothstep(.45, .95, high.add(n1.mul(.35)).add(base.y.sub(.8).mul(.6)))).mul(.55).mul(u.frost).toVar(); col.assign(mix(col, RIME, f));
+      const white = smoothstep(.45, .70, col.b).toVar(); rough.assign(mix(rough, float(.62), white)); nn.assign(normalize(mix(nn, base, white.mul(.35)))); col.mulAssign(mix(vec3(1), mix(vec3(.93, .97, 1.03), vec3(1.02, 1.0, .985), n1.mul(.6).add(n2.mul(.4))), white));
+      const pressed = float(0).toVar(), box = p.xz.sub(vec2(-120, -2.5)).div(vec2(26, 13)).toVar();      // boot prints: too deep for the low sun, so they fill with blue
+      if (fine) If(worn0.greaterThan(.02).and(box.x.greaterThan(0)).and(box.x.lessThan(1)).and(box.y.greaterThan(0)).and(box.y.lessThan(1)), () => { const t = texture(tracks, box).grad(gx.xz.div(vec2(26, 13)).mul(light.u.fine), gy.xz.div(vec2(26, 13)).mul(light.u.fine)).toVar(); pressed.assign(t.b); nn.assign(normalize(nn.add(vec3(t.x.mul(2).sub(1), 0, t.y.mul(2).sub(1)).mul(1.25)))); col.mulAssign(vec3(1).sub(vec3(.20, .13, .04).mul(t.b))); ao.mulAssign(t.b.mul(-.26).add(1)); });
       col.mulAssign(mix(float(1), float(.45), wet)); rough.assign(mix(rough, float(.35), wet));
       const nl = max(dot(base, light.u.sunDir), 0), sun = light.sunAt(p, nl, float(1), lamp.a).mul(pressed.mul(-.85).add(1));
       return light.shade({ albedo: col, n: nn, v, sun, soft: lamp.rgb.mul(float(.72).add(nn.y.mul(.28))), rough, ao });
@@ -72,7 +73,7 @@ export async function createGround(g, scene, sky, light) {
     const p = wp, deepness = max(float(LEVEL).sub(ground(p.xz)), 0), eye = p.sub(cameraPosition), far = eye.length(), d = eye.div(far), s = wave(p.xz).mul(float(1).sub(smoothstep(25, 130, far)).mul(.92).add(.08)), nn = normalize(vec3(s.x.negate(), 1, s.y.negate())), r = reflect(d, nn).toVar(); r.y.assign(max(r.y, .02));
     const deep = float(-1).toVar(), at = float(60).toVar();             // banks and trees in the mirror: a short march over the height map
     Loop(12, ({ i }) => { const t = float(i).add(.6).pow(1.8).mul(1.2), q = p.add(r.mul(t)), over = ground(q.xz).add(5).sub(q.y).div(t.mul(.05).add(2)); If(over.greaterThan(deep), () => { deep.assign(over); at.assign(t); }); If(over.greaterThan(1), () => { Break(); }); });
-    const hit = smoothstep(-.2, 1, deep), lands = mix(vec3(.10, .07, .075), sky.colour(p.add(r.mul(400))), float(1).sub(exp(at.add(far).mul(-.004)))), refl = mix(sky.at(r), lands, hit.mul(.85)), fres = float(.04).add(float(.96).mul(float(1).sub(max(dot(d.negate(), nn), 0)).pow(5)));
+    const hit = smoothstep(-.2, 1, deep), lands = mix(vec3(.10, .07, .075), sky.colour(p.add(r.mul(400))), float(1).sub(exp(at.add(far).mul(-.004)))), refl = mix(sky.at(r).mul(.66), lands, hit.mul(.85)), fres = float(.04).add(float(.96).mul(float(1).sub(max(dot(d.negate(), nn), 0)).pow(5)));
     const body = mix(vec3(.10, .085, .07), vec3(.03, .045, .06), smoothstep(0, 1.3, deepness)).mul(.8), c = mix(body, refl, max(fres, .12)); return vec4(mix(c, sky.colour(p), sky.amount(p)), max(smoothstep(0, .5, deepness).mul(.94), fres).mul(smoothstep(0, .05, deepness)));
   })();
   const river = new THREE.Mesh(new THREE.PlaneGeometry(HALF * 2, HALF * 2, 24, 24).rotateX(-Math.PI / 2), wm); river.frustumCulled = false; river.renderOrder = 80; river.matrixAutoUpdate = false; scene.add(river);

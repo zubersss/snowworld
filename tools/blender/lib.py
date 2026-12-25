@@ -107,7 +107,7 @@ def material(name, diff=None, rough=.85, color=(.5, .5, .5), alpha=None, tint=No
 def look(out, obs=None, azs=(30,), el=8, size=(560, 560), samples=16, threads=0, dist=2.6, lens=50, sun=(3.5, (.9, 0, .6)), at=None, r=None):
     """Quick test pictures of some objects."""
     s = bpy.context.scene; obs = obs or [o for o in s.objects if o.type == 'MESH' and not o.hide_render]
-    s.render.engine = 'CYCLES'; s.cycles.samples = samples; s.cycles.use_denoising = True; s.render.resolution_x, s.render.resolution_y = size; s.view_settings.view_transform = 'AgX'
+    s.render.engine = 'CYCLES'; s.cycles.samples = samples; s.cycles.use_denoising = True; s.cycles.transparent_max_bounces = 96; s.render.resolution_x, s.render.resolution_y = size; s.view_settings.view_transform = 'AgX'
     if threads: s.render.threads_mode = 'FIXED'; s.render.threads = threads
     bpy.context.view_layer.update(); pts = [o.matrix_world @ mathutils.Vector(c) for o in obs for c in o.bound_box]; lo = mathutils.Vector([min(p[i] for p in pts) for i in range(3)]); hi = mathutils.Vector([max(p[i] for p in pts) for i in range(3)])
     c = mathutils.Vector(at) if at else (lo + hi) / 2; r = r or (hi - lo).length / 2

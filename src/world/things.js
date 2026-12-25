@@ -20,13 +20,13 @@ const KINDS = {
   stump: small('deadwood', 'stump0_{l}', 'stump', [10, 24, 60, 190], { cast: true, stone: true, sink: .05, r: 2 }),
   tussock: small('grass', 'tussock{l}', 'tussock', [6, 13, 28, 75], { cast: true, thin: .5, grass: true }), tuft: small('grass', 'tuft{l}', 'tuft', [5, 10, 20, 42], { thin: .5, grass: true }),
 };
-const LAYER = ['oak', 'ash', 'maple', 'fir', 'fir2'];
+const LACED = ['hero', 'oak', 'ash', 'maple'], LAYER = ['oak', 'ash', 'maple', 'fir', 'fir2'];
 
 export async function createThings(g, scene, sky, light, ground) {
   const [place, spots, pictures, picA, picN] = await Promise.all([g.json('assets/scene/place.json'), g.bin('assets/scene/place.bin'), g.json('assets/scene/pictures.json'), g.tex('pic_a', { srgb: true, repeat: false }), g.tex('pic_n', { repeat: false })]);
   const S = new Float32Array(spots), files = [...new Set(Object.values(KINDS).map(k => k.file).concat('houses'))], M = Object.fromEntries(await Promise.all(files.map(async f => [f, await g.mesh(f)]))), texOf = {};
-  await Promise.all([...new Set(Object.values(KINDS).map(k => k.tex).filter(Boolean).concat('leaf', 'house', 'needles'))].map(async t => { const n = !['leaf', 'needles', 'house', 'tussock', 'tuft', 'fern'].includes(t); texOf[t] = [await g.tex(['leaf', 'needles'].includes(t) ? t : t + '_a', { srgb: true }), n ? await g.tex(t + '_n') : null]; }));
-  const u = { wind: uniform(1), gust: uniform(new THREE.Vector2(.9, .35)), leafWarm: uniform(1), lod: 1 };
+  await Promise.all([...new Set(Object.values(KINDS).map(k => k.tex).filter(Boolean).concat('leaf', 'house', 'needles', 'lace'))].map(async t => { const n = !['leaf', 'needles', 'lace', 'house', 'tussock', 'tuft', 'fern'].includes(t); texOf[t] = [await g.tex(['leaf', 'needles', 'lace'].includes(t) ? t : t + '_a', { srgb: true }), n ? await g.tex(t + '_n') : null]; }));
+  const u = { wind: uniform(1), gust: uniform(new THREE.Vector2(.9, .35)), leafWarm: uniform(1), lace: uniform(.15), lod: 1 }, stuck = uniform(.75);   // stuck: snow the wind has pressed against the stems
 
   // --- shared vertex work --------------------------------------------------------------------------
   const iA = attribute('spot', 'vec4'), iB = attribute('look', 'vec4');
@@ -45,28 +45,31 @@ export async function createThings(g, scene, sky, light, ground) {
   // --- materials: one recipe per surface, used by every level --------------------------------------
   const made = new Map();
   const material = (kind, part) => {
-    const k = KINDS[kind], key = [part === 'leaf' ? (k.tex === 'fir' ? 'needle' : 'leaf') : k.tex ?? 'twig', k.file === 'bush', k.flat, kind === 'hero'].join(); if (made.has(key)) return made.get(key);
+    const k = KINDS[kind], lace = part === 'leaf' && LACED.includes(k.tex), key = [part === 'leaf' ? (k.tex === 'fir' ? 'needle' : lace ? 'lace' : 'leaf') : k.tex ?? 'twig', k.file === 'bush', k.flat].join(); if (made.has(key)) return made.get(key);
     const leaf = part === 'leaf' || k.tex === 'leaf', fir = part === 'leaf' && k.tex === 'fir', m = new THREE.MeshBasicNodeMaterial({ fog: false, side: leaf || k.grass || k.thin ? THREE.DoubleSide : THREE.FrontSide });
-    const bend = leaf || part === 'wood' ? (k.file === 'bush' ? .07 : .12) : k.grass ? .10 : k.tex === 'fern' ? .06 : 0, V = vertex(bend, leaf && !fir && !k.flat ? (kind === 'hero' ? .22 : .38) : 0), p = varying(V.pos), nv = varying(V.nor), cv = varying(V.c), E = lamps(V.pos, iA.y), tone = varying(iB.y); m.positionNode = V.pos;
+    const bend = leaf || part === 'wood' ? (k.file === 'bush' ? .07 : .12) : k.grass ? .10 : k.tex === 'fern' ? .06 : 0, V = vertex(bend, leaf && !fir && !lace && !k.flat ? .3 : 0), p = varying(V.pos), nv = varying(V.nor), cv = varying(V.c), E = lamps(V.pos, iA.y), tone = varying(iB.y); m.positionNode = V.pos;
     m.colorNode = Fn(() => {
       const eye = cameraPosition.sub(p), v = normalize(eye); let n = normalize(nv).toVar(), albedo, ao = cv.r, rough = float(.8), thin = null, spec = float(.04), high = float(.5), cover = float(1);
-      if (leaf) {
+      if (lace) { // frosted branch ends: thin lines keep their strength when the picture shrinks
+        const q = tex(texOf.lace[0]), s = vec2(2048, 1024), far = max(dFdx(uv()).mul(s).length(), dFdy(uv()).mul(s).length()).max(1); cover = crisp(q.a.mul(far.pow(u.lace)).min(1)); n.assign(n.mul(select(dot(n, v).lessThan(-.35), float(-1), float(1))));
+        const white = dot(q.rgb, vec3(.333)); albedo = mix(vec3(.070, .040, .060), mix(vec3(.150, .108, .150), ground.RIME.mul(1.03), smoothstep(.30, .95, cv.b).mul(ground.u.frost.mul(1.25)).mul(smoothstep(.0, .9, tone).mul(.75).add(.25)).min(1)), smoothstep(.08, .55, white)); albedo = mix(albedo, q.rgb.mul(vec3(1.0, .82, .86)), smoothstep(.05, .22, q.r.sub(q.b))).mul(tone.mul(.16).add(.92)); thin = float(.55); rough = float(.8); ao = cv.r.mul(.75).add(.25);
+      } else if (leaf) {
         const q = fir ? tex(texOf.needles[0]) : null, t = fir ? q.rgb : tex(texOf.leaf[0]).rgb; if (fir) cover = crisp(q.a); else n.assign(n.mul(select(dot(n, v).lessThan(-.25), float(-1), float(1))));
         albedo = fir ? tint(t, .35, vec3(1.05, 1.22, 1.45)).mul(tone.mul(.3).add(.85)) : tint(t, .42, mix(vec3(1.0, .82, .93), vec3(1.12, .95, .99), cv.b)).mul(tone.mul(.3).add(.85)); if (fir) high = dot(t, vec3(3.2)).add(cv.b.mul(.3)).clamp(0, 1); thin = fir ? float(.25) : float(k.flat ? .3 : 1.0); rough = float(.62); ao = cv.r.mul(.8).add(.2);
       } else if (k.grass || k.tex === 'fern') {
         const q = tex(texOf[k.tex][0]), t = q.rgb; if (k.tex === 'fern') cover = crisp(q.a); n.assign(n.mul(select(n.y.lessThan(0), float(-1), float(1)))); albedo = k.grass ? tint(t, .7, mix(vec3(1.0, .88, .8), vec3(1.32, 1.18, 1.0), cv.b.mul(.5).add(tone.mul(.5)))) : tint(t, .25, vec3(1.75, .98, .72)); thin = float(k.thin); rough = float(.75); high = cv.g;
       } else if (k.tex) {
         const [a, b] = texOf[k.tex], t = tex(a), s = tex(b), q0 = dFdx(p), q1 = dFdy(p), s0 = dFdx(uv()), s1 = dFdy(uv()), T = normalize(q0.mul(s1.y).sub(q1.mul(s0.y)).mul(sign(s0.x.mul(s1.y).sub(s1.x.mul(s0.y))))), B = normalize(cross(n, T)), w = s.xy.mul(2).sub(1).mul(k.stone ? 1 : 1.2);
-        n.assign(normalize(n.add(T.mul(w.x)).add(B.mul(w.y).mul(-1)))); albedo = k.bare ? t.rgb.mul(vec3(.62, .62, .72)) : k.tex === 'idol' ? tint(t.rgb, .45, vec3(1.0, .95, .98)) : k.stone ? tint(t.rgb, .45, k.tex.startsWith('rock') ? vec3(1.1, 1.04, 1.08) : vec3(1.05, .96, .96)) : tint(t.rgb, .55, vec3(1.34, 1.14, 1.28)); rough = t.a.mul(.8).add(.15); if (!k.stone) ao = ao.mul(s.b); high = dot(t.rgb, vec3(1.1));
+        n.assign(normalize(n.add(T.mul(w.x)).add(B.mul(w.y).mul(-1)))); albedo = k.bare ? t.rgb.mul(vec3(.62, .62, .72)) : k.tex === 'idol' ? tint(t.rgb, .45, vec3(1.0, .95, .98)) : k.stone ? tint(t.rgb, .45, k.tex.startsWith('rock') ? vec3(1.1, 1.04, 1.08) : vec3(1.05, .96, .96)) : tint(t.rgb, .75, vec3(1.75, 1.36, 1.42)); rough = t.a.mul(.8).add(.15); if (!k.stone) ao = ao.mul(s.b); n.assign(normalize(mix(n, normalize(nv), cv.b.mul(.85)))); high = dot(t.rgb, vec3(1.1));
       } else { albedo = vec3(.085, .058, .058); }
       // frost: caps on stones, a pale line along the top of every branch, a dusting on leaves and needles
-      const f = (fir ? smoothstep(.35, 1.05, high.add(n.y.mul(.35))).mul(.62) : k.flat ? smoothstep(.35, 1, fract(cv.b.mul(5.7).add(tone))).mul(.5) : leaf ? smoothstep(kind === 'hero' ? .3 : .1, 1, fract(cv.b.mul(5.7).add(tone.mul(3)))).mul(kind === 'hero' ? .62 : fract(tone.mul(7.7)).mul(.55).add(.45)) : k.tex === 'fern' ? high.mul(.22) : k.grass ? high.mul(.5).add(.12) : k.bare ? float(0) : k.stone ? smoothstep(.42, .86, n.y.add(high.sub(.4).mul(.35))).mul(.92) : smoothstep(.25, .75, n.y).mul(.85).add(cv.g.mul(kind === 'hero' ? .2 : .45)).min(1)).mul(ground.u.frost).mul(E.sun.mul(-.2).add(1)); albedo = mix(albedo, ground.RIME, f); rough = mix(rough, float(.6), f);
+      const f = (fir ? smoothstep(.35, 1.05, high.add(n.y.mul(.42))).mul(.82) : k.flat ? smoothstep(.35, 1, fract(cv.b.mul(5.7).add(tone))).mul(.5) : lace ? float(0) : leaf ? smoothstep(.1, 1, fract(cv.b.mul(5.7).add(tone.mul(3)))).mul(.8) : k.tex === 'fern' ? high.mul(.22) : k.grass ? high.mul(.5).add(.12) : k.bare ? float(0) : k.tex === 'stick' ? smoothstep(.15, .6, n.y) : k.stone ? max(smoothstep(.55, .95, n.y.add(high.sub(.4).mul(.35))).mul(.80), cv.b) : max(max(smoothstep(.18, .62, n.y.add(high.sub(.3).mul(.25))), stuck.mul(smoothstep(.38, .70, dot(n, vec3(-.62, .10, -.78)).add(high.sub(.35).mul(.9))))), cv.b)).mul(ground.u.frost).mul(E.sun.mul(-.2).add(1)); albedo = mix(albedo, ground.RIME, f); rough = mix(rough, float(.6), f);
       const nl = dot(n, light.u.sunDir), sun = light.sunAt(p, leaf || k.grass || k.thin ? max(abs(nl), .1) : max(nl, 0), float(leaf || k.grass ? 1.3 : 1), E.sun), soft = light.ambient(E, n);
       return vec4(light.shade({ albedo, n, v, sun, soft, rough, spec, thin, ao }), cover);
     })();
-    const c = m.colorNode; m.colorNode = vec4(ground.hazed(V.pos, c.rgb), c.a); if (fir || k.tex === 'fern') m.alphaTest = .5; m.name = key; made.set(key, m); return m;
+    const c = m.colorNode; m.colorNode = vec4(ground.hazed(V.pos, c.rgb), c.a); if (fir || lace || k.tex === 'fern') m.alphaTest = .5; m.name = key; made.set(key, m); return m;
   };
-  const caster = new THREE.MeshBasicNodeMaterial({ colorWrite: false, side: THREE.DoubleSide }); caster.positionNode = turn(positionGeometry.mul(fit.w).add(fit.xyz).mul(iB.x), iA.w).add(iA.xyz); const cutCaster = t => { const m = new THREE.MeshBasicNodeMaterial({ colorWrite: false, side: THREE.DoubleSide, alphaTest: .4 }); m.positionNode = caster.positionNode; m.colorNode = vec4(0, 0, 0, texture(texOf[t][0], uv()).a); return m; }, casterNeedle = cutCaster('needles'), casterFern = cutCaster('fern');
+  const caster = new THREE.MeshBasicNodeMaterial({ colorWrite: false, side: THREE.DoubleSide }); caster.positionNode = turn(positionGeometry.mul(fit.w).add(fit.xyz).mul(iB.x), iA.w).add(iA.xyz); const cutCaster = (t, k = 1) => { const m = new THREE.MeshBasicNodeMaterial({ colorWrite: false, side: THREE.DoubleSide, alphaTest: .4 }); m.positionNode = caster.positionNode; m.colorNode = vec4(0, 0, 0, texture(texOf[t][0], uv()).a.mul(k)); return m; }, casterNeedle = cutCaster('needles'), casterLace = cutCaster('lace', 2.6), casterFern = cutCaster('fern');
 
   const out = {};
   // --- lists ---------------------------------------------------------------------------------------
@@ -78,7 +81,7 @@ export async function createThings(g, scene, sky, light, ground) {
     const at = place.items[kind]; if (!at) continue; const [from, n] = at, L = { kind, k, from, n, level: [], shade: [] };
     for (let l = 0; l < 4; l++) {
       const s = slot(n), c = k.cast ? slot(n) : null;
-      for (const p of k.parts) { const o = M[k.file][k.name.replace('{p}', p).replace('{l}', l)]; if (!o) throw new Error(kind + ' ' + p + l); const q = attach(s, o, material(kind, p), scene, l * 10 + (k.parts.length > 1 ? 1 : 0)); q.name = kind + p + l; if (c) attach(c, o, p === 'leaf' && k.tex === 'fir' ? casterNeedle : k.tex === 'fern' ? casterFern : caster, light.shadow.casters, 0); }
+      for (const p of k.parts) { const o = M[k.file][k.name.replace('{p}', p).replace('{l}', l)]; if (!o) throw new Error(kind + ' ' + p + l); const q = attach(s, o, material(kind, p), scene, l * 10 + (k.parts.length > 1 ? 1 : 0)); q.name = kind + p + l; if (c) attach(c, o, p === 'leaf' && k.tex === 'fir' ? casterNeedle : p === 'leaf' && LACED.includes(k.tex) ? casterLace : k.tex === 'fern' ? casterFern : caster, light.shadow.casters, 0); }
       L.level.push(s); L.shade.push(c);
     }
     lists.push(L);
@@ -95,8 +98,8 @@ export async function createThings(g, scene, sky, light, ground) {
     m.colorNode = Fn(() => {
       const t = texture(picA, q).bias(light.u.fine.log2()).toVar(), s = texture(picN, q), nx = s.r.mul(2).sub(1), ny = s.g.mul(2).sub(1), n = normalize(r2.mul(nx).add(vec3(0, ny, 0)).add(f2.mul(max(float(1).sub(nx.mul(nx)).sub(ny.mul(ny)), .02).sqrt()))), v = f2, thin = s.a, fir = smoothstep(.0, .02, t.g.sub(t.r.mul(1.12)));
       // s.b: how open to the sky. Frost lies there; what is covered sinks into plum shade
-      const open = s.b, albedo = mix(tint(t.rgb, .42, vec3(1.08, .88, .98)), tint(t.rgb, .30, vec3(.92, 1.12, 1.40)), fir).mul(tone.mul(.35).add(.82)), nl = dot(n, light.u.sunDir);
-      const rm = smoothstep(.34, .80, open.add(fract(tone.mul(5.1).add(q.x.mul(37))).sub(.5).mul(.16))).mul(mix(thin.mul(.25).add(.50), float(.58), fir)).mul(ground.u.frost);
+      const open = s.b, albedo = mix(mix(t.rgb, vec3(.150, .108, .150), smoothstep(.18, .62, t.g).mul(smoothstep(.95, .15, tone)).mul(.80)), tint(t.rgb, .30, vec3(.92, 1.12, 1.40)), fir).mul(tone.mul(.30).add(.84)), nl = dot(n, light.u.sunDir);
+      const rm = smoothstep(.34, .80, open.add(fract(tone.mul(5.1).add(q.x.mul(37))).sub(.5).mul(.16))).mul(fir).mul(.75).mul(ground.u.frost);
       return vec4(light.shade({ albedo: mix(albedo, ground.RIME, rm), n, v, sun: E.sun.mul(smoothstep(.05, .45, open)), soft: light.ambient(E, n), rough: float(.9), thin: thin.mul(fir.mul(-.7).add(.9)), ao: open.mul(.85).add(.12) }), t.a.mul(smoothstep(.99, .975, top)));
     })();
     const c = m.colorNode; m.colorNode = vec4(ground.hazed(pos, c.rgb), c.a); const o = new THREE.Mesh(e, m); o.frustumCulled = false; o.matrixAutoUpdate = false; o.renderOrder = 50; scene.add(o); s.meshes.push(o); pics.s = s; pics.o = o; }
@@ -108,7 +111,7 @@ export async function createThings(g, scene, sky, light, ground) {
     for (let l = 0; l < 4; l++) {
       const o = M.houses[h.kind + l], pos = turn(positionGeometry.mul(fit.w).add(fit.xyz).mul(sc), a.w).add(a.xyz), nor = varying(turn(normalGeometry.div(sc), a.w)), p = varying(pos), c = varying(attribute('color', 'vec4')), E = lamps(pos, a.y), m = new THREE.MeshBasicNodeMaterial({ fog: false, side: THREE.DoubleSide }); m.positionNode = pos;
       m.colorNode = Fn(() => {
-        const n = normalize(nor), v = normalize(cameraPosition.sub(p)), t = tex(texOf.house[0]).rgb, thatch = c.g, wall = float(1).sub(thatch), l = dot(t, vec3(.3, .59, .11)); let al = mix(tint(t, .72, vec3(1.0, .95, .95)), tint(t, .85, vec3(1.08, .92, .80)), thatch); const f = ground.rime(max(n.y, 0), l.mul(1.6).clamp(0, 1), E.sun, float(.6)).mul(thatch).mul(.42); al = mix(al, ground.RIME, f);
+        const n = normalize(nor), v = normalize(cameraPosition.sub(p)), t = tex(texOf.house[0]).rgb, thatch = c.g, wall = float(1).sub(thatch), l = dot(t, vec3(.3, .59, .11)); let al = mix(tint(t, .72, vec3(1.0, .95, .95)), tint(t, .85, vec3(1.08, .92, .80)), thatch); const f = smoothstep(.16, .42, n.y.add(l.sub(.3).mul(.25))).mul(.95); al = mix(al, ground.RIME, f);
         const nl = max(dot(n, light.u.sunDir), 0), body = light.shade({ albedo: al, n, v, sun: light.sunAt(p, nl, float(1), E.sun), soft: light.ambient(E, n), rough: float(.9), ao: c.r });
         return body.add(vec3(1.0, .52, .20).mul(u.leafWarm).mul(h === place.houses[0] ? 1 : 0).mul(wall).mul(smoothstep(.055, .02, l)).mul(smoothstep(.6, 1.0, p.y.sub(a.y))).mul(smoothstep(2.6, 2.2, p.y.sub(a.y))).mul(2.6));                                    // lamps behind the small windows
       })();

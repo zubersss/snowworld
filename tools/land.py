@@ -20,9 +20,10 @@ def read(half, res):
 
 z = read(CORE + 0.5, 1)                  # one sample per metre, on whole metres
 n = z.shape[0]; assert n == 2 * CORE + 1, z.shape
-far = read(FAR + FSTEP / 2, FSTEP)
+scene = json.load(open(ROOT + '/tools/scene.json')); up = lambda h: h + scene['lift'] * (lambda t: t * t * (3 - 2 * t))(np.clip((h - WATER - 7) / 19, 0, 1)); z = up(z)      # the valley sides stand higher, their tops and the floor keep their shape
+far = up(read(FAR + FSTEP / 2, FSTEP))
 # beyond the valley the scan gives way to hills that stand like the painted ones (tools/hills.py)
-G = np.load(RAW + 'hills.npy'); a = np.arange(-FAR, FAR + 1, FSTEP).astype('f4'); fx_, fz_ = np.meshgrid(a, a); r_ = np.hypot(fx_ + 20, fz_); k_ = np.clip((r_ - 230) / 330, 0, 1); k_ = k_ * k_ * (3 - 2 * k_)
+G = np.load(RAW + 'hills.npy'); a = np.arange(-FAR, FAR + 1, FSTEP).astype('f4'); fx_, fz_ = np.meshgrid(a, a); r_ = np.hypot(fx_ + 20, fz_); k_ = np.clip((r_ - 200) / 190, 0, 1); k_ = k_ * k_ * (3 - 2 * k_)
 far = far * (1 - k_) + (np.maximum(nd.map_coordinates(G, [(fz_ + 14000) / 25, (fx_ + 14000) / 25], order=1), 1.7) + WATER) * k_
 
 # --- river: the flat connected surface at water level, then a carved bed ---------------------
@@ -38,7 +39,7 @@ z = np.where(outside < 6, nd.gaussian_filter(bed, .8), bed)
 z = nd.gaussian_filter(z, .45)
 
 # --- by hand: a footpath worn into the slope and level ground under each house ----------------
-scene = json.load(open(ROOT + '/tools/scene.json')); yy, xx = np.mgrid[-CORE:CORE + 1, -CORE:CORE + 1].astype('f4')
+yy, xx = np.mgrid[-CORE:CORE + 1, -CORE:CORE + 1].astype('f4')
 def spline(p, step=.5):
     p = np.array(p, 'f8'); p = np.r_[[2 * p[0] - p[1]], p, [2 * p[-1] - p[-2]]]; out = []
     for i in range(1, len(p) - 2):
@@ -48,6 +49,8 @@ path = spline(scene['path']['points']); hp = nd.map_coordinates(z, [path[:, 1] +
 from scipy.spatial import cKDTree
 d, i = cKDTree(path).query(np.c_[xx.ravel(), yy.ravel()], distance_upper_bound=9); d = np.where(np.isinf(d), 9, d).reshape(z.shape); i = np.where(i == len(path), 0, i).reshape(z.shape); w = scene['path']['width'] / 2
 k = np.clip(1 - (d - w) / 2.6, 0, 1); k = k * k * (3 - 2 * k); z = z * (1 - k) + (hp[i] - .16 * np.clip(1 - d / (w + .4), 0, 1)) * k + np.where(d < 9, .10 * np.exp(-((d - w - 1.1) / .7) ** 2), 0); path_d = d
+b = scene['brow']; dd, ii = cKDTree(path).query(np.c_[xx.ravel(), yy.ravel()]); dd = dd.reshape(z.shape); ii = np.clip(ii, 1, len(path) - 2).reshape(z.shape); t = path[ii + 1] - path[ii - 1]; side = np.sign(t[..., 0] * (yy - path[ii][..., 1]) - t[..., 1] * (xx - path[ii][..., 0]))
+s1 = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1)); drop = b['drop'] * s1(b['from'], b['from'] + b['over'], dd * side) * s1(b['x'][0], b['x'][0] + 5, xx) * (1 - s1(b['x'][1] - 16, b['x'][1], xx)) * (1 - s1(34, 60, dd)); z = z - drop                 # past the stones the ground falls away
 for m in scene['mounds']: z = z + m['h'] * np.exp(-((xx - m['at'][0]) ** 2 + (yy - m['at'][1]) ** 2) / (m['r'] / 1.6) ** 2) * np.clip((path_d - w - .3) / 1.6, 0, 1)
 for h in scene['houses']:
     a = np.radians(h['turn']); u, v = xx - h['at'][0], yy - h['at'][1]; e = np.maximum(abs(u * np.cos(a) + v * np.sin(a)) - h['size'][0] / 2, abs(-u * np.sin(a) + v * np.cos(a)) - h['size'][1] / 2); lv = float(np.median(z[e < 0])); k = np.clip(1 - (e - .8) / 5, 0, 1); k = k * k * (3 - 2 * k); z = z * (1 - k) + lv * k
@@ -57,9 +60,11 @@ np.save(WORK + 'path.npy', path_d); np.save(WORK + 'core.npy', z - WATER); np.sa
 NB = scene['near']; nx, nz = np.arange(NB[0], NB[2] + .01, .25), np.arange(NB[1], NB[3] + .01, .25); X, Z = np.meshgrid(nx, nz); near = nd.map_coordinates(z - WATER, [Z + CORE, X + CORE], order=3); rs = np.random.default_rng(9)
 def lumps(m, seed): a = nd.gaussian_filter(np.random.default_rng(seed).standard_normal(near.shape), m * 4); return a / a.std()
 dp, ip = cKDTree(path).query(np.c_[X.ravel(), Z.ravel()], distance_upper_bound=9); dp = np.where(np.isinf(dp), 9, dp).reshape(X.shape); on = np.clip(1 - (dp - w + .25) / .7, 0, 1); on = on * on * (3 - 2 * on)
-near += (lumps(.55, 1) * .045 + lumps(.22, 2) * .014) * (1 - on * .75) - on * .035 * np.exp(-(dp / .55) ** 2)
-i = np.arange(6, len(path) - 6); t = path[i + 1] - path[i - 1]; t /= np.linalg.norm(t, axis=1, keepdims=True); st = i[::2]           # footfalls: left, right, left
-for j, q in enumerate(st): side = (-1) ** j * rs.uniform(.12, .45); c = path[q] + np.array([-t[q - 6, 1], t[q - 6, 0]]) * side + rs.normal(size=2) * .08; u, v = X - c[0], Z - c[1]; a = u * t[q - 6, 0] + v * t[q - 6, 1]; b = -u * t[q - 6, 1] + v * t[q - 6, 0]; e = (a / .24) ** 2 + (b / .15) ** 2; near += np.where(e < 9, -.028 * np.exp(-e) + .012 * np.exp(-(np.sqrt(e) - 1.6) ** 2 * 3), 0)
+blown = nd.gaussian_filter(np.random.default_rng(3).standard_normal(near.shape), (2.6, 8)); blown /= blown.std()                 # snow: long soft drifts laid by a west wind, no small lumps
+near += (blown * .050 + lumps(1.3, 1) * .045 + lumps(.5, 2) * .012) * (1 - on * .7) - on * .10 * np.exp(-(dp / .75) ** 2) + .07 * np.exp(-((dp - w - .35) / .45) ** 2)
+for k, px, pz, _, s, *y in scene['put']:                 # it banks up against stones, stump and stem, deeper on the lee side
+    if k[:4] in ('rock', 'stum') and not y: q = np.hypot(X - px - .35 * s, Z - pz); near += .20 * s * np.exp(-(np.clip(q - .75 * s, 0, None) / (.55 * s + .2)) ** 2) * (1 - on * .8)
+hx, hz = scene['hero']['at']; q = np.hypot(X - hx - .3, Z - hz); near += .22 * np.exp(-((q - 1.0) / .8) ** 2) * (1 - on)
 rim = np.minimum.reduce([X - NB[0], NB[2] - X, Z - NB[1], NB[3] - Z]); k = np.clip(rim / 3, 0, 1); near = near * k + nd.map_coordinates(z - WATER, [Z + CORE, X + CORE], order=1) * (1 - k); np.save(WORK + 'near.npy', near.astype('f4')); np.save(WORK + 'near_path.npy', dp.astype('f4'))
 
 # --- sky visibility: how much sky each square metre sees (32 directions, 160 m) ---------------
