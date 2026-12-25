@@ -94,7 +94,7 @@ def pillow(P, T, depth, tris):
             q = b.ray_cast(mathutils.Vector((x, hi[1] + 1, z)), mathutils.Vector((0, -1, 0)))
             if q[0] is not None: h[i, j] = q[0].y; up[i, j] = abs(q[1].y)
     hit = ~np.isnan(h); ix = nd.distance_transform_edt(~hit, return_distances=False, return_indices=True); f = h[ix[0], ix[1]]; g = lambda a, s: nd.gaussian_filter(a, s / st)
-    w = g(np.where(hit, up, 0), .035); sm = g(f, .09); gy, gx = np.gradient(sm, st); steep = np.hypot(gx, gy); on = hit & (w > .36) & (steep < 1.55) & (f > lo[1] + .12 + (hi[1] - lo[1]) * .34); on = nd.binary_fill_holes(nd.binary_closing(on, iterations=3)) & hit; on = (g(on.astype('f4'), .06) > .46) & hit; lab, n = nd.label(on)
+    w = g(np.where(hit, up, 0), .035); sm = g(f, .09); gy, gx = np.gradient(sm, st); steep = np.hypot(gx, gy); on = hit & (w > .36) & (steep < 1.15) & (f > lo[1] + .12 + (hi[1] - lo[1]) * .50); on = nd.binary_fill_holes(nd.binary_closing(on, iterations=3)) & hit; on = (g(on.astype('f4'), .06) > .46) & hit; lab, n = nd.label(on)
     if n: s = nd.sum(on, lab, range(1, n + 1)) * st * st; on = np.isin(lab, 1 + np.flatnonzero(s > .03))
     if not on.any(): return None
     d = nd.distance_transform_edt(on) * st; o = nd.distance_transform_edt(~on) * st; rs = np.random.default_rng(len(P)); lump = nd.gaussian_filter(rs.standard_normal(h.shape), .16 / st); lump /= lump.std(); body = depth * np.sqrt(1 - np.clip(1 - d / (depth * 1.15), 0, 1) ** 2) * (1 + .16 * lump); body = g(body, .018)

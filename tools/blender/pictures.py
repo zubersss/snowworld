@@ -62,7 +62,7 @@ for r, k in enumerate(KINDS):
     for c in range(8): put(k, 0, c * 10 + 5, 70 - r * 10 + .4, -c * math.pi / 4, sc)
 rs = np.random.default_rng(6); G = []                    # groves: 40 m wide strips, 2 tiles x 1 tile, 4 to a row, 3 rows
 for i in range(12):
-    row = 5 + i // 4; x0 = (i % 4) * 20; mix = [(.5, .3, .12, .05, .03), (.3, .2, .45, .03, .02), (.10, .08, .06, .46, .30), (.35, .35, .2, .05, .05)][i % 4]; w = 50.; sc = 20 / w; n = 26
+    row = 5 + i // 4; x0 = (i % 4) * 20; mix = [(.12, .34, .16, .21, .17), (.08, .24, .30, .21, .17), (.02, .07, .05, .49, .37), (.06, .28, .14, .29, .23)][i % 4]; w = 50.; sc = 20 / w; n = 34
     for j in range(n): d = rs.uniform(-1, 1); k = KINDS[rs.choice(5, p=mix)]; t = rs.uniform(.7, 1.1); e = max(0, 1 - (abs(j / (n - 1) * 2 - 1)) ** 4); put(k, 1, x0 + 2.2 + (j + rs.uniform(-.4, .4)) / (n - 1) * 15.6, 70 - row * 10 + .4 + (d + 1) * .4, rs.uniform(0, 6.28), sc * t * (.55 + .45 * e), y=d * 3 + 4)
 cam = bpy.data.objects.new('c', bpy.data.cameras.new('c')); cam.data.type = 'ORTHO'; cam.data.ortho_scale = 80; cam.location = (40, -60, 40); cam.rotation_euler = (math.pi / 2, 0, 0); cam.data.clip_end = 200; s.collection.objects.link(cam); s.camera = cam
 s.render.engine = 'CYCLES'; s.cycles.samples = 24; s.cycles.use_denoising = False; s.cycles.max_bounces = 0; s.cycles.transparent_max_bounces = 200; s.render.film_transparent = True; s.render.resolution_x = s.render.resolution_y = 8 * TILE; s.cycles.filter_width = 1.2; s.render.image_settings.color_mode = 'RGBA'; s.render.image_settings.color_depth = '16'

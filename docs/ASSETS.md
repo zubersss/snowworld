@@ -6,10 +6,11 @@ Everything is public domain or CC0. `tools/assets.json` is the list, `tools/fetc
 |---|---|---|
 | The valley, 352 x 352 m plus its near hills | USGS 3DEP 1 m laser scan, Kickapoo River, Wisconsin | Public domain |
 | The hills beyond, to 14 km | USGS 3DEP 1/3 arc-second survey, tile n43w075, New York; turned and scaled so its ridges stand like the painted ones | Public domain |
-| Ground: fallen leaves, russet leaves, dry grass, dirt path, river pebbles, cliff rock | Poly Haven textures | CC0 |
+| Ground: fresh snow, thin snow, trodden snow, fallen leaves, river pebbles, cliff rock | Poly Haven textures | CC0 |
 | Dusk sky (`qwantani_dusk_2_puresky`) and cloud pattern (`rocky_ridge_puresky`) | Poly Haven | CC0 |
 | Hero oak, oaks, ashes, maples (`island_tree_01/02`, `tree_small_02`, `jacaranda_tree` skeletons), spruces (`fir_tree_01`), ferns, shrubs, grasses, stones, stumps, roots, branches | Poly Haven models | CC0 |
-| Single leaves for the crowns and the litter | ambientCG leaf sets | CC0 |
+| Single leaves for the litter | ambientCG leaf sets | CC0 |
+| Frosted branch ends for the crowns: the scanned trees' own twigs, photographed in Blender (`tools/blender/lace.py`) | made from the Poly Haven models above | CC0 |
 | Thatched farmhouse (Kraków Bronowice cottage), shingled granary (highlander's cottage clock), the Zbruch idol, common raven | Virtual Museums of Malopolska scans, through the Objaverse collection | CC0 |
 
 ## Rebuilding
@@ -22,8 +23,9 @@ python tools/hills.py                    # the hills beyond the valley, turned i
 python tools/land.py                     # laser scan -> height map, river, footpath, close ground
 python tools/blender/firs.py sheet       # the scanned fir's boughs, photographed
 python tools/blender/firs.py trees
-python tools/blender/trees.py <kind>     # hero, oak, ash, maple
-python tools/blender/plants.py <kind>    # grass, fern, bush, stones, deadwood, litter
+python tools/blender/lace.py             # the bare trees' branch ends, photographed with frost on them
+python tools/blender/trees.py <kind>     # hero, oak, ash, maple: snow on every limb, frosted branch ends
+python tools/blender/plants.py <kind>    # grass, fern, bush, stones, deadwood, litter; snow is let fall on the stones
 python tools/blender/houses.py
 python tools/blender/relics.py           # idol and raven
 python tools/blender/pictures.py         # far-away pictures of trees and groves

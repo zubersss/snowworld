@@ -11,9 +11,9 @@ export function createFilm(g, scene, camera, sky, light, ground) {
   const rt = (depth, type = THREE.HalfFloatType, format = THREE.RGBAFormat) => { const t = new THREE.RenderTarget(4, 4, { type, format, depthBuffer: depth, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false }); if (depth) { t.depthTexture = new THREE.DepthTexture(4, 4, THREE.FloatType); } return t; };
   const shot = rt(true); if (small) shot.texture.internalFormat = 'rg11b10ufloat'; const rays = rt(false), past = [rt(false), rt(false)];
   const u = {
-    exposure: uniform(1 / .23), shafts: uniform(.0011), bloom: uniform(.07), contrast: uniform(1), sat: uniform(1.02), vignette: uniform(.20), sharpen: uniform(.45), hold: uniform(1),
+    exposure: uniform(1 / .23), shafts: uniform(.0005), bloom: uniform(.07), contrast: uniform(1), sat: uniform(1.10), vignette: uniform(.20), sharpen: uniform(.45), hold: uniform(1),
     shadow: uniform(new THREE.Vector3(.194, .172, .232)), light: uniform(new THREE.Vector3(1.0, .99, .97)),
-    size: uniform(new THREE.Vector2(4, 4)), out: uniform(new THREE.Vector2(4, 4)), jitter: uniform(new THREE.Vector2()), invProj: uniform(new THREE.Matrix4()), proj: uniform(new THREE.Matrix4()), world: uniform(new THREE.Matrix4()), prevView: uniform(new THREE.Matrix4()), prevProj: uniform(new THREE.Matrix4()), view: uniform(new THREE.Matrix4()), eye: uniform(new THREE.Vector3()), fresh: uniform(1),
+    size: uniform(new THREE.Vector2(4, 4)), out: uniform(new THREE.Vector2(4, 4)), jitter: uniform(new THREE.Vector2()), invProj: uniform(new THREE.Matrix4()), proj: uniform(new THREE.Matrix4()), world: uniform(new THREE.Matrix4()), prevView: uniform(new THREE.Matrix4()), prevProj: uniform(new THREE.Matrix4()), view: uniform(new THREE.Matrix4()), eye: uniform(new THREE.Vector3()), fresh: uniform(1), young: uniform(1),
   };
   const colour = texture(shot.texture), depth = texture(shot.depthTexture), beam = texture(rays.texture), old = texture(past[0].texture), done = texture(past[1].texture);
   const pass = node => { const m = new THREE.NodeMaterial(); m.depthTest = m.depthWrite = false; m.fragmentNode = node; return new THREE.QuadMesh(m); };
@@ -40,7 +40,7 @@ export function createFilm(g, scene, camera, sky, light, ground) {
     for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) { const o = vec2(x, y), c = weigh(load(o)).toVar(), e = at.sub(tapF.add(o).add(.5).add(u.jitter)), k = exp(dot(e, e).mul(-2.6)).toVar(); sum.addAssign(c.mul(k)); W.addAssign(k); m1.addAssign(c); m2.addAssign(c.mul(c)); if (!x && !y) best.assign(k); }
     const ray = weigh(sun.mul(beam.sample(clamp(tapF.add(.5).div(u.size), vec2(0), vec2(1))).r)), now = sum.div(W).toVar(), mean = m1.div(9), dev = sqrt(max(m2.div(9).sub(mean.mul(mean)), 0)), speed = move.mul(u.size).length();
     const still = float(1).sub(smoothstep(.02, .6, speed)).mul(u.hold), spread = dev.mul(mix(float(1.1), float(2.4), still)).add(.004), add = v => v.add(ray), h0 = old.sample(hist).rgb, h = clamp(h0, add(min(mean.sub(spread), now)), add(max(mean.add(spread), now)));
-    const seen = hist.x.greaterThan(0).and(hist.y.greaterThan(0)).and(hist.x.lessThan(1)).and(hist.y.lessThan(1)).and(u.fresh.lessThan(.5)), a = select(seen, mix(float(.10), float(.035), still).add(best.mul(mix(float(.12), float(.05), still))), float(1));
+    const seen = hist.x.greaterThan(0).and(hist.y.greaterThan(0)).and(hist.x.lessThan(1)).and(hist.y.lessThan(1)).and(u.fresh.lessThan(.5)), a = select(seen, max(mix(float(.10), float(.035), still).add(best.mul(mix(float(.12), float(.05), still))), u.young), float(1));      // the first frames after a cut count equally, so no single noisy one lingers
     return vec4(mix(h, add(now), a), 1);
   })());
 
@@ -57,13 +57,15 @@ export function createFilm(g, scene, camera, sky, light, ground) {
   // small moving things are drawn sharp, straight onto the finished picture; they look up what stands in front of them
   const overlay = new THREE.Scene(), here = Fn(() => depth.sample(screenUV).r), film = v => { const x = max(v.mul(u.exposure), 1e-5).pow(u.contrast), t = x.div(x.add(1)), g0 = dot(t, vec3(.3, .59, .11)); return mix(u.shadow, u.light, clamp(mix(vec3(g0), t, u.sat), 0, 1)); };
   const inFront = p => { const c = u.proj.mul(u.view).mul(vec4(p, 1)); return select(c.z.div(c.w).lessThan(here()), float(1), float(0)); };
+  // for flakes: asked once at the middle, so a flake is seen whole or not at all
+  const whole = p => { const c = u.proj.mul(u.view).mul(vec4(p, 1)).toVar(), n = c.xy.div(c.w); return select(c.z.div(c.w).lessThan(depth.sample(vec2(n.x.mul(.5).add(.5), n.y.mul(-.5).add(.5))).level(0).r), float(1), float(0)); };
 
-  let n = 0, scale = .5, outScale = 1, fresh = true, w = 0, h = 0, W = 0, H = 0; const size = new THREE.Vector2(), o = { shafts: true };
+  let n = 0, scale = .5, outScale = 1, fresh = true, w = 0, h = 0, W = 0, H = 0, age = 0; const size = new THREE.Vector2(), o = { shafts: true };
   const resize = () => { R.getDrawingBufferSize(size); const a = Math.max(2, Math.round(size.x * scale)), b = Math.max(2, Math.round(size.y * scale)), c = Math.max(2, Math.round(size.x * outScale)), d = Math.max(2, Math.round(size.y * outScale)); if (a !== w || b !== h) { w = a; h = b; shot.setSize(w, h); rays.setSize(w >> 1, h >> 1); u.size.value.set(w, h); } if (c !== W || d !== H) { W = c; H = d; past.forEach(t => t.setSize(W, H)); u.out.value.set(W, H); fresh = true; } };
   return {
-    u, o, overlay, film, inFront, get scale() { return scale; }, set scale(v) { scale = v; }, get outScale() { return outScale; }, set outScale(v) { outScale = v; }, get size() { return [w, h, W, H]; }, cut() { fresh = true; }, now: () => past[1 - (n & 1)], shot, past,
+    u, o, overlay, film, inFront, whole, get scale() { return scale; }, set scale(v) { scale = v; }, get outScale() { return outScale; }, set outScale(v) { outScale = v; }, get size() { return [w, h, W, H]; }, cut() { fresh = true; }, now: () => past[1 - (n & 1)], shot, past,
     render() {
-      resize(); n++; const i = n % 16 + 1, jx = halton(i, 2) - .5, jy = halton(i, 3) - .5; u.jitter.value.set(jx, jy); light.u.frame.value = n % 64; light.u.fine.value = Math.min(1, w / W); u.fresh.value = fresh ? 1 : 0; fresh = false;
+      resize(); n++; const i = n % 16 + 1, jx = halton(i, 2) - .5, jy = halton(i, 3) - .5; u.jitter.value.set(jx, jy); light.u.frame.value = n % 64; light.u.fine.value = Math.min(1, w / W); u.fresh.value = fresh ? 1 : 0; age = fresh ? 1 : age + 1; u.young.value = age < 24 ? 1 / age : 0; fresh = false;
       camera.updateMatrixWorld(true); camera.clearViewOffset(); u.prevView.value.copy(camera.userData.view ?? camera.matrixWorldInverse); u.prevProj.value.copy(camera.userData.proj ?? camera.projectionMatrix); (camera.userData.view ??= new THREE.Matrix4()).copy(camera.matrixWorldInverse); (camera.userData.proj ??= new THREE.Matrix4()).copy(camera.projectionMatrix); u.proj.value.copy(camera.projectionMatrix); u.view.value.copy(camera.matrixWorldInverse); u.world.value.copy(camera.matrixWorld); u.eye.value.copy(camera.position);
       camera.setViewOffset(w, h, jx, jy, w, h); u.invProj.value.copy(camera.projectionMatrixInverse);
       R.setRenderTarget(shot); R.render(scene, camera); camera.clearViewOffset();

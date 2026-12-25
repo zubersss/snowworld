@@ -14,7 +14,7 @@ SPEC = {
     # tris: trunk triangles, twigs: branches kept as real wood, snow: how many of them carry a ridge, lace: frosted branch ends - each per detail level. limbs: branches the lace may grow from. size: metres
     'hero': dict(src='island_tree_01', scale=2.9, slim=.34, stretch=(.7, 5.0, 1.42), size=1.35, tris=(16000, 6000, 1600, 400), twigs=(3600, 1500, 420, 90), snow=(1300, 420, 0, 0), lace=(520, 380, 220, 110), clear=.46, skirt=2.6, heap=.15, limbs=900, bark=.9, seed=3),
     'oak': dict(src='island_tree_02', scale=3.1, size=1.5, tris=(8000, 2600, 800, 240), twigs=(1700, 700, 200, 50), snow=(420, 120, 0, 0), lace=(420, 310, 180, 90), clear=.36, heap=.10, limbs=700, bark=.9, seed=5),
-    'ash': dict(src='tree_small_02', scale=3.5, size=2.0, tris=(7000, 2400, 800, 220), twigs=(751, 600, 260, 80), snow=(400, 120, 0, 0), lace=(440, 320, 190, 95), clear=.40, heap=.08, limbs=500, bark=.8, seed=7),
+    'ash': dict(src='tree_small_02', scale=3.5, size=2.0, tris=(7000, 2400, 800, 220), twigs=(751, 600, 260, 80), snow=(400, 120, 0, 0), lace=(400, 300, 180, 90), clear=.54, heap=.08, limbs=500, bark=.8, seed=7),
     'maple': dict(src='jacaranda_tree', scale=.82, size=1.7, tris=(8000, 2600, 800, 240), twigs=(2200, 900, 260, 60), snow=(420, 120, 0, 0), lace=(560, 400, 230, 110), clear=.28, heap=.09, limbs=900, bark=.8, seed=9),
 }
 
@@ -149,7 +149,7 @@ def ridges(sk, sides, tol, rs, lod):
     out = []
     for (c, r, LL), s in zip(sk, sides):
         ln = np.r_[0, np.cumsum(np.linalg.norm(np.diff(c, axis=0), axis=1))]; m = max(3, min(26, int(ln[-1] / .085 * (1, .5, .3, .2)[lod]))); t = np.linspace(0, ln[-1], m); f = np.stack([np.interp(t, ln, c[:, k]) for k in range(3)], 1); q = np.interp(t, ln, r); ax = np.gradient(f, axis=0); ax /= np.linalg.norm(ax, axis=1, keepdims=True) + 1e-9
-        lie = np.clip((.93 - abs(ax[:, 1])) / .4, 0, 1); g = np.clip(nd.gaussian_filter1d(rs.normal(size=m), 1.1) * .55 + .78, 0, 1.3) * lie; w = (q * .82 + .004) * g; h = (q * .55 + .010) * g; out.append((f + np.array([0, 1, 0]) * (q * .62 + h * .35)[:, None], np.maximum(w, .0002), LL, h / np.maximum(w, 1e-4)))
+        lie = np.clip((.93 - abs(ax[:, 1])) / .4, 0, 1); g = np.clip(nd.gaussian_filter1d(rs.normal(size=m), 1.1) * .55 + .78, 0, 1.3) * lie; w = (q * .95 + .010) * g; h = (q * .90 + .022) * g; out.append((f + np.array([0, 1, 0]) * (q * .62 + h * .35)[:, None], np.maximum(w, .0002), LL, h / np.maximum(w, 1e-4)))
     out = [o for o in out if o[1].max() > .002]; return out
 
 LACE = {'hero': [2, 6, 7, 2, 6], 'oak': [2, 6, 7, 6], 'ash': [4, 5, 0, 5, 4], 'maple': [0, 1, 3, 1, 3, 4]}

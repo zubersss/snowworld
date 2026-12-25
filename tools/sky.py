@@ -28,7 +28,7 @@ def ramp(x, stops): xs = [q[0] for q in stops]; cs = np.log(film.light([q[1] for
 # per time of day: warm bands and cool bands by height above the skyline (screen colours read off the paintings), and the sun itself
 TIMES = dict(
     sunset=dict(warm=[(0, (236, 224, 206)), (2.5, (231, 217, 202)), (5, (222, 205, 196)), (8, (213, 188, 186)), (13, (207, 177, 182)), (32, (180, 174, 196)), (90, (134, 152, 188))], cool=[(0, (228, 217, 204)), (2.5, (215, 206, 201)), (5, (196, 193, 199)), (8, (183, 184, 194)), (13, (176, 181, 194)), (32, (150, 164, 196)), (90, (122, 143, 184))],
-        bands=[(-9, .2), (-2, .3), (-.9, -.7), (-.45, -.9), (-.1, .5), (.35, 1.3), (.75, .9), (1.15, -1.3), (1.7, -1.5), (2.2, .6), (3, 1.0), (4, -.4), (6, .3)], contrast=1.7, sun=[1, .93, .69], power=11, glow=.22, soft=1.7, hue=[.89, .98, 1.13], **{'from': 86}))
+        bands=[(-9, .2), (-2, .3), (-.9, -.7), (-.45, -.9), (-.1, .5), (.35, 1.3), (.75, .9), (1.15, -1.3), (1.7, -1.5), (2.2, .6), (3, 1.0), (4, -.4), (6, .3)], contrast=1.7, sun=[1, .93, .69], power=12.8, glow=.22, soft=1.35, hue=[.89, .98, 1.13], **{'from': 86}))
 def make(time):
     t = TIMES[time]; az, el = SC['sun'][time]; W, H = 2048, 400
     v = (np.arange(H) + .5) / H; e = 90 * v ** 2; a = (np.arange(W) + .5) / W * 360; E, A = np.meshgrid(e, a, indexing='ij')                       # rows start at the skyline
