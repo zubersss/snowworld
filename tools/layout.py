@@ -9,7 +9,10 @@ S = json.load(open(ROOT + '/tools/scene.json')); rs = np.random.default_rng(42)
 C = np.load(W + 'land/core.npy'); F = np.load(W + 'land/far.npy'); D = np.load(W + 'land/path.npy'); g = np.fromfile(ROOT + '/public/assets/land/height.bin', '<u2').reshape(353, 353, 2); RIV = (g[..., 1].astype('f4') - 16000) / 1000
 at = lambda A, x, z: nd.map_coordinates(A, [np.asarray(z) + 176, np.asarray(x) + 176], order=1, mode='nearest')
 farH = lambda x, z: nd.map_coordinates(F, [(np.asarray(z) + 1600) / 8, (np.asarray(x) + 1600) / 8], order=1, mode='nearest')
-def H(x, z): x, z = np.asarray(x, 'f8'), np.asarray(z, 'f8'); c = (abs(x) < 175) & (abs(z) < 175); return np.where(c, at(C, x, z), farH(x, z) - .6)
+NB = S['near']; NR = np.load(W + 'land/near.npy')
+def H(x, z):
+    x, z = np.asarray(x, 'f8'), np.asarray(z, 'f8'); c = (abs(x) < 175) & (abs(z) < 175); near = (x > NB[0]) & (x < NB[2]) & (z > NB[1]) & (z < NB[3])
+    return np.where(near, nd.map_coordinates(NR, [(z - NB[1]) * 4, (x - NB[0]) * 4], order=1, mode='nearest'), np.where(c, at(C, x, z), farH(x, z) - .6))
 gy, gx = np.gradient(nd.gaussian_filter(C, 1.2)); SL = np.hypot(gx, gy); fy, fx = np.gradient(nd.gaussian_filter(F, .7), 8); FSL = np.hypot(fx, fy)
 def slope(x, z): c = (abs(x) < 175) & (abs(z) < 175); return np.where(c, at(SL, x, z), nd.map_coordinates(FSL, [(z + 1600) / 8, (x + 1600) / 8], order=1, mode='nearest'))
 def noise(x, z, f, seed):
@@ -18,7 +21,7 @@ def noise(x, z, f, seed):
     return s / 6
 v = S['view']; ex, ez = v['eye']; ey = float(H(np.array([ex]), np.array([ez]))[0]) + v['rise']; bearing = lambda x, z: np.degrees(np.arctan2(x - ex, -(z - ez))) % 360; away = lambda x, z: np.hypot(x - ex, z - ez)
 # the picture: how high a tree top may reach, in degrees above eye level, by compass bearing. Open in the middle, closed by woods on the left.
-OPEN = np.array([[-180, 40], [70, 40], [82, 30], [88, 4], [92, -7.5], [100, -9.5], [112, -9.5], [120, -7.5], [128, -4], [136, -1.0], [150, 6], [170, 40], [360, 40]])
+OPEN = np.array([[-180, 40], [70, 40], [82, 30], [88, 4], [92, -8], [96, -13], [104, -14.5], [113, -14], [119, -11], [126, -6], [134, -1.5], [140, 1], [150, 7], [170, 40], [360, 40]])
 ceiling = lambda b: np.interp(b, OPEN[:, 0], OPEN[:, 1])
 houses = np.array([h['at'] for h in S['houses']], 'f8'); hero = np.array(S['hero']['at']); out = {}
 
@@ -44,10 +47,10 @@ def woodland(x, z):
     return np.clip(wild * 1.25 - .12, 0, 1)                # slopes and tops are wooded, the valley floor is meadow
 def clear(x, z, r=0):
     c = (abs(x) < 175) & (abs(z) < 175); ok = np.where(c, (at(D, x, z) > 2.6 + r) & (at(RIV, x, z) > 1.5), H(x, z) > .6); d = np.hypot(np.asarray(x)[..., None] - houses[:, 0], np.asarray(z)[..., None] - houses[:, 1]).min(-1); return ok & (d > 11 + r) & (np.hypot(x - hero[0], z - hero[1]) > 5.5 + r) & (away(x, z) > 6.5)
-def dress(P, scale=(.75, 1.2), firs=.16, keep=None):
+def dress(P, scale=(.75, 1.2), firs=.16, free=False):
     """Chooses the kind and size for each place; shrinks or drops trees that would cover the view."""
     x, z = P.T; y = H(x, z); n1, n2 = noise(x, z, .012, 7), noise(x, z, .03, 8); r = rs.random(len(P)); k = np.where(r < np.clip(firs + n1 * .55, .01, .9), np.where(rs.random(len(P)) < .55, 3, 4), np.where(n2 + rs.normal(size=len(P)) * .35 > .12, 2, np.where(rs.random(len(P)) < .62, 1, 0)))
-    s = rs.uniform(*scale, len(P)); tall = np.array([KIND[n][0] for n in names])[k]; top = np.degrees(np.arctan2(y + tall * s - ey, away(x, z))); lim = np.where(away(x, z) < 150, ceiling(bearing(x, z)), 30); room = (np.tan(np.radians(lim)) * away(x, z) + ey - y) / tall; s2 = np.minimum(s, room); ok = s2 > .42
+    s = rs.uniform(*scale, len(P)); tall = np.array([KIND[n][0] for n in names])[k]; top = np.degrees(np.arctan2(y + tall * s - ey, away(x, z))); lim = np.where((away(x, z) < 150) & (not free), ceiling(bearing(x, z)), 30); room = (np.tan(np.radians(lim)) * away(x, z) + ey - y) / tall; s2 = np.minimum(s, room); ok = s2 > .42
     return np.c_[x, y, z, rs.uniform(0, 6.283, len(P)), s2, rs.random(len(P)), k][ok]
 near = scatter(2600, (-176, -176, 176, 176), lambda x, z: np.where(slope(x, z) > .25, 4.6, 6.5), lambda x, z: woodland(x, z) * clear(x, z) * .9)
 bank = scatter(110, (-120, -60, 176, 176), 7, lambda x, z: ((at(RIV, x, z) > 2) & (at(RIV, x, z) < 9) & (noise(x, z, .05, 3) > .05)) * clear(x, z) * .8)
@@ -55,8 +58,15 @@ trees = np.concatenate([dress(near), dress(bank, (.55, .9), .02)])
 # the woods behind the hero tree, placed so trunks stand clear of each other
 edge = scatter(60, (-108, -46, -74, 0), 3.4, lambda x, z: ((bearing(x, z) < 86) & (away(x, z) > 12)) * clear(x, z, .4)); trees = trees[~((bearing(trees[:, 0], trees[:, 2]) < 88) & (away(trees[:, 0], trees[:, 2]) < 60) & (bearing(trees[:, 0], trees[:, 2]) > 40))]; trees = np.concatenate([trees, dress(edge, (.8, 1.15), .1)])
 farP = scatter(5200, (-700, -700, 700, 700), 8.5, lambda x, z: woodland(x, z) * clear(x, z) * ((abs(x) > 176) | (abs(z) > 176)) * (np.hypot(x + 100, z) < 620) * ((bearing(x, z) > 50) & (bearing(x, z) < 150)), 14); trees = np.concatenate([trees, dress(farP, (.8, 1.2), .22)])
+cop = []
+for x0, z0, rx, rz, n, f in S['copses']:
+    q = rs.normal(size=(n * 6, 2)) * .55; q = q[(q ** 2).sum(1) < 1.3] * [rx, rz] + [x0, z0]; got = []
+    for p in q:
+        if len(got) < n and all((p[0] - o[0]) ** 2 + (p[1] - o[1]) ** 2 > 14 for o in got) and clear(p[:1], p[1:])[0]: got.append(p)
+    if got: cop.append(dress(np.array(got), (.7, 1.12), f, free=True))
+cop = np.concatenate(cop); d = np.array([((cop[:, 0] - a) ** 2 + (cop[:, 2] - b) ** 2).min() for a, b in trees[:, [0, 2]]]); trees = np.concatenate([trees[d > 12], cop])
 out['trees'] = trees; print('trees', len(trees), {n: int((trees[:, 6] == i).sum()) for i, n in enumerate(names)}, 'within 60 m', int((away(trees[:, 0], trees[:, 2]) < 60).sum()))
-gr = scatter(3600, (-1500, -1500, 1500, 1500), 24, lambda x, z: np.clip(woodland(x, z) * 1.3, 0, 1) * (np.hypot(x + 100, z) > 500) * (H(x, z) > 2) * ((bearing(x, z) > 52) & (bearing(x, z) < 146)), 20); x, z = gr.T; y = H(x, z); out['groves'] = np.c_[x, y, z, rs.uniform(0, 6.283, len(gr)), rs.uniform(.85, 1.2, len(gr)), rs.random(len(gr)), rs.integers(0, 4, len(gr))]; print('groves', len(gr))
+gr = scatter(5200, (-1500, -1500, 1500, 1500), 17, lambda x, z: np.clip(woodland(x, z) * 1.7 - .1, 0, 1) * (np.hypot(x + 100, z) > 500) * (H(x, z) > 2) * ((bearing(x, z) > 52) & (bearing(x, z) < 146)), 20); x, z = gr.T; y = H(x, z); out['groves'] = np.c_[x, y, z, rs.uniform(0, 6.283, len(gr)), rs.uniform(.85, 1.2, len(gr)), rs.random(len(gr)), rs.integers(0, 4, len(gr))]; print('groves', len(gr))
 
 # --- the ground's own dress, thick where the picture is close ----------------------------------
 D0 = lambda x, z: np.clip(1.25 - away(x, z) / 46, .04, 1); open_ = lambda x, z: 1 - woodland(x, z); offpath = lambda x, z, m: at(D, x, z) > m
@@ -85,4 +95,5 @@ one = lambda x, z, turn, s: np.array([[x, H(np.array([x]), np.array([z]))[0], z,
 for k, x, z, turn, s in S['put']: give(k, one(x, z, turn, s))
 buf = []; idx = {}; n = 0
 for k, q in lists.items(): q = np.concatenate(q).astype('<f4'); buf.append(q); idx[k] = [n, len(q)]; n += len(q)
-np.concatenate(buf).tofile(ROOT + '/public/assets/scene/place.bin'); json.dump(dict(items=idx, view=dict(S['view'], y=round(ey, 3)), sun=S['sun'], houses=[dict(h, y=round(float(H(np.array([h['at'][0]]), np.array([h['at'][1]]))[0]), 3)) for h in S['houses']]), open(ROOT + '/public/assets/scene/place.json', 'w')); print('\nplaces', n)
+np.concatenate(buf).tofile(ROOT + '/public/assets/scene/place.bin'); json.dump(dict(items=idx, view=dict(S['view'], y=round(ey, 3)), sun=S['sun'], near=S['near'], houses=[dict(h, y=round(float(H(np.array([h['at'][0]]), np.array([h['at'][1]]))[0]), 3)) for h in S['houses']]), open(ROOT + '/public/assets/scene/place.json', 'w')); print('\nplaces', n)
+a = np.arange(-1598, 1600, 4.); gx, gz = np.meshgrid(a, a); np.save(W + 'scene/woods.npy', woodland(gx.ravel(), gz.ravel()).reshape(gx.shape).astype('f4'))

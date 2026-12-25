@@ -1,0 +1,59 @@
+// The valley's light: one live sun with soft shadows close by, and Blender's baked light everywhere else.
+import * as THREE from 'three/webgpu';
+import { Fn, vec2, vec3, vec4, float, int, uniform, texture, texture3D, mix, max, min, abs, dot, clamp, sqrt, smoothstep, step, normalize, sin, cos, select, exp, time, screenCoordinate, If } from 'three/tsl';
+
+const TOP = 1.2, HALF = 176, SIZE = 2048;
+export async function createLight(g, sky, name = 'sunset') {
+  const [info, air, sun3, groundMap, nearMap, place] = await Promise.all([g.json(`assets/sky/${name}.json`), g.bin(`assets/light/${name}_air.bin`), g.bin(`assets/light/${name}_sun.bin`), g.tex(`light_${name}_ground`, { repeat: false }), g.tex(`light_${name}_near`, { repeat: false }), g.json('assets/scene/place.json')]);
+  const vol = (buf, from, dims, fmt, type, C) => { const t = new THREE.Data3DTexture(new C(buf, from, dims[0] * dims[1] * dims[2] * (fmt === THREE.RedFormat ? 1 : 4)), ...dims); t.format = fmt; t.type = type; t.minFilter = t.magFilter = THREE.LinearFilter; t.wrapS = t.wrapT = t.wrapR = THREE.ClampToEdgeWrapping; t.unpackAlignment = 1; t.needsUpdate = true; return t; };
+  const d = new Uint32Array(air, 0, 4), d2 = new Uint32Array(sun3, 0, 4), n = d[0] * d[1] * d[2] * 4;
+  const upTex = vol(air, 16, [...d.slice(0, 3)], THREE.RGBAFormat, THREE.HalfFloatType, Uint16Array), downTex = vol(air, 16 + n * 2, [...d.slice(0, 3)], THREE.RGBAFormat, THREE.HalfFloatType, Uint16Array), sunTex = vol(sun3, 16, [...d2.slice(0, 3)], THREE.RedFormat, THREE.UnsignedByteType, Uint8Array);
+  const a = THREE.MathUtils.degToRad(info.az), e = THREE.MathUtils.degToRad(info.el), dir = new THREE.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e));
+  const near = place.near;                                 // x0, z0, x1, z1 of the finely baked ground
+  const u = { sunDir: uniform(dir), sun: uniform(new THREE.Vector3(...info.sun).divideScalar(Math.PI)), ambient: uniform(1), soft: uniform(2.2), frame: uniform(0), shadowMat: uniform(new THREE.Matrix4()), sway: uniform(1), frost: uniform(.5) };
+
+  // --- the sun's shadow picture: only drawn again when the view has moved --------------------------
+  const target = new THREE.RenderTarget(SIZE, SIZE, { depthBuffer: true, type: THREE.UnsignedByteType, format: THREE.RedFormat, generateMipmaps: false }); const depth = new THREE.DepthTexture(SIZE, SIZE, THREE.FloatType); depth.compareFunction = THREE.LessEqualCompare; depth.minFilter = depth.magFilter = THREE.LinearFilter; target.depthTexture = depth;
+  const casters = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 420); let half = 36; const centre = new THREE.Vector3(1e9, 0, 0), T = new THREE.Vector3();
+  const place3 = () => { cam.left = cam.bottom = -half; cam.right = cam.top = half; cam.position.copy(centre).addScaledVector(dir, 220); cam.up.set(0, 1, 0); cam.lookAt(centre); cam.updateMatrixWorld(true); cam.updateProjectionMatrix(); };
+  const shadow = {
+    casters, cam, target, centre, get half() { return half; }, set half(v) { half = v; centre.x = 1e9; }, version: 0,
+    /** Moves the shadow area with the view, in steps of whole shadow pixels. True when it must be drawn again. */
+    follow(p, forward) {
+      T.copy(p).addScaledVector(forward, half * .72); if (T.distanceTo(centre) < half * .12) return false;
+      centre.copy(T); place3(); const px = half * 2 / SIZE, v = centre.clone().applyMatrix4(cam.matrixWorldInverse), r = new THREE.Vector3(1, 0, 0).applyQuaternion(cam.quaternion), t = new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion); const w = centre.clone(), x = w.dot(r), y = w.dot(t); centre.addScaledVector(r, Math.round(x / px) * px - x).addScaledVector(t, Math.round(y / px) * px - y); place3(); return true;
+    },
+    draw() { const r = g.renderer, was = r.getRenderTarget(); r.setRenderTarget(target); r.render(casters, cam); r.setRenderTarget(was); const z = g.gpu ? [1, 0] : [.5, .5]; u.shadowMat.value.set(.5, 0, 0, .5, 0, -.5, 0, .5, 0, 0, z[0], z[1], 0, 0, 0, 1).multiply(cam.projectionMatrix).multiply(cam.matrixWorldInverse); shadow.version++; },
+  };
+  const noise = Fn(() => { const p = screenCoordinate.xy.add(u.frame.mul(5.588238)); return p.dot(vec2(.06711056, .00583715)).fract().mul(52.9829189).fract(); });
+  const look = c => texture(depth, c.xy).compare(c.z).r;
+  // sun reaching a point near the viewer: four looks around it, turned every frame and averaged over time
+  const live = Fn(([p, nl, wide]) => {
+    const c = u.shadowMat.mul(vec4(p.add(u.sunDir.mul(.02)), 1)).xyz.toVar(); c.z.subAssign(float(.00022).add(float(.0009).mul(float(1).sub(nl))));
+    c.xy.addAssign(vec2(sin(time.mul(1.3).add(p.x.mul(.9)).add(p.z.mul(.4))), cos(time.mul(1.1).add(p.z.mul(.8)))).mul(.00016).mul(u.sway));          // sun flecks tremble with the leaves
+    const q = noise().mul(6.2832), s = sin(q), k = cos(q), r = u.soft.mul(wide).div(SIZE); const o = (x, y) => c.add(vec3(vec2(k.mul(x).sub(s.mul(y)), s.mul(x).add(k.mul(y))).mul(r), 0));
+    return look(o(.35, .1)).add(look(o(-.55, .5))).add(look(o(.2, -.85))).add(look(o(.75, .75))).mul(.25);
+  });
+  const inside = p => { const c = u.shadowMat.mul(vec4(p, 1)).xy.sub(.5).abs(); return float(1).sub(smoothstep(.43, .49, max(c.x, c.y))); };
+  // `far` is the baked answer, used outside the live area
+  const sunAt = Fn(([p, nl, wide, far]) => { const k = inside(p), s = far.toVar(); If(k.greaterThan(.001).and(nl.greaterThan(.001)), () => { s.assign(mix(far, live(p, nl, wide), k)); }); return s; });
+
+  // --- baked light in the air: call in the vertex stage ---------------------------------------------
+  const cell = (p, h, f0, f1, f2, layers) => vec3(p.xz.add(HALF).div(HALF * 2), clamp(sqrt(max(h.sub(f0), 0).mul(4 * f2).add(f1 * f1)).sub(f1).div(2 * f2), 0, layers - 1).add(.5).div(layers));
+  const airAt = (p, h) => { const c = cell(p, h, .5, 1.4, .74, d[2]), up = texture3D(upTex, c).level(0), dn = texture3D(downTex, c).level(0); return { up: up.rgb.mul(u.ambient), down: dn.rgb.mul(u.ambient), slant: vec2(up.a, dn.a) }; };
+  const sunBaked = (p, h) => texture3D(sunTex, cell(p, h, .3, .95, .36, d2[2])).level(0).r;
+  const ambient = (A, n) => mix(A.down, A.up, n.y.mul(.5).add(.5)).mul(max(float(1).add(dot(A.slant, n.xz).mul(.9)), .1));
+  // baked light on the ground: rgb soft light, a = sun
+  const ground = (xz, fine) => { const c = fine ? xz.sub(vec2(near[0], near[1])).div(vec2(near[2] - near[0], near[3] - near[1])) : xz.add(HALF + .5).div(353), t = texture(fine ? nearMap : groundMap, c); return vec4(t.rgb.mul(t.rgb).mul(TOP).mul(u.ambient), t.a); };
+
+  // --- one material response for everything: soft light + sun + a sheen for rough or wet things ------
+  /** albedo, normal, view (towards the eye), sun 0..1, soft light; thin = light that comes through (leaves). */
+  const shade = ({ albedo, n, v, sun, soft, rough = float(.8), spec = float(.04), thin = null, ao = float(1) }) => {
+    const L = u.sunDir, nl = dot(n, L), h = normalize(L.add(v)), nh = max(dot(n, h), 0), a2 = rough.mul(rough).max(.03), k = nh.mul(nh).mul(a2.mul(a2).sub(1)).add(1), D = a2.mul(a2).div(k.mul(k)), f = spec.add(float(1).sub(spec).mul(float(1).sub(max(dot(v, h), 0)).pow(5)));
+    let direct = albedo.mul(max(nl, 0)).add(D.mul(f).mul(.25).mul(max(nl, 0)).div(max(dot(n, v), .25)));
+    if (thin) { const through = max(dot(v.negate(), L), 0).pow(4).mul(1.6).add(.55); direct = direct.add(albedo.mul(thin).mul(max(nl.negate(), 0).mul(.75).add(.18)).mul(through)); }
+    const rim = float(1).sub(max(dot(n, v), 0)).pow(4).mul(float(1).sub(rough)).mul(.5).add(spec); // sky seen in the surface at a low angle
+    return direct.mul(u.sun).mul(sun).add(soft.mul(albedo.add(rim)).mul(ao));
+  };
+  return { u, dir, info, near, shadow, look, sunAt, sunBaked, airAt, ambient, ground, shade, noise };
+}

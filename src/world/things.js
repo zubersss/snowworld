@@ -1,0 +1,141 @@
+// Everything that stands on the ground: scanned trees, plants, stones and houses in 4 detail levels, and pictures of trees far away.
+// Each kind and level is one draw. Lists are rebuilt only when the view has moved enough to matter.
+import * as THREE from 'three/webgpu';
+import { Fn, vec2, vec3, vec4, float, uniform, attribute, texture, mix, max, min, positionGeometry, normalGeometry, uv, cameraPosition, normalize, smoothstep, abs, clamp, sin, cos, dot, cross, time, select, varying, floor, fract, atan, round, sign, dFdx, dFdy, Discard, frontFacing, positionWorld } from 'three/tsl';
+
+const F = Infinity;
+// kind -> [mesh file, name with {p} part and {l} level, texture, sink, level distances, reach in metres, casts a shadow, roomy radius, height]
+const tree = (n, t, r, h) => ({ file: n, name: n + '_{p}{l}', tex: t, sink: .25, steps: [11, 27, 62, 135], cast: true, r, h, parts: ['wood', 'leaf'] });
+const small = (file, name, tex, steps, o) => ({ file, name, tex, sink: .02, steps, cast: false, r: .8, h: 1, parts: [''], ...o });
+const KINDS = {
+  hero: { ...tree('hero', 'hero', 10, 15), steps: [0, 40, 90, F] }, oak: tree('oak', 'oak', 8, 11), ash: tree('ash', 'ash', 8, 16), maple: tree('maple', 'maple', 9, 16), fir: { ...tree('fir', 'fir', 5, 18), steps: [9, 22, 60, 135] }, fir2: { ...tree('fir2', 'fir', 4, 12), steps: [9, 22, 60, 135] },
+  ...Object.fromEntries(['a', 'b', 'c'].map(v => ['bush_' + v, { file: 'bush', name: `bush_${v}_{p}{l}`, tex: null, sink: .03, steps: [9, 20, 48, 170], cast: true, r: 1.6, h: 2.4, parts: ['wood', 'leaf'] }])),
+  ...Object.fromEntries(['a', 'b'].map(v => ['fern_' + v, small('fern', `fern_${v}{l}`, 'fern', [7, 15, 30, 60], { cast: true, thin: .5 })])),
+  ...Object.fromEntries([0, 1, 2].map(v => ['litter' + v, small('litter', `litter${v}_{l}`, 'leaf', [6, 11, 20, 38], { sink: 0, flat: true, thin: .25 })])),
+  ...Object.fromEntries([0, 1, 2, 3, 4, 5].map(v => ['rockA' + v, small('stones', `rockA${v}_{l}`, 'rockA', [9, 24, 70, 190], { cast: true, sink: .05, r: 2.2, h: 2, stone: true })])),
+  ...Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map(v => ['rockB' + v, small('stones', `rockB${v}_{l}`, 'rockB', [9, 24, 70, 190], { cast: true, sink: .05, r: 1.6, h: 1.5, stone: true })])),
+  ...Object.fromEntries([0, 1, 2].map(v => ['stick' + v, small('deadwood', `stick${v}_{l}`, 'stick', [7, 16, 32, 60], { cast: true, stone: true })])),
+  root0: small('deadwood', 'root0_{l}', 'root', [10, 24, 60, 190], { cast: true, stone: true, sink: .05, r: 2 }), root1: small('deadwood', 'root1_{l}', 'root', [10, 24, 60, 190], { cast: true, stone: true, sink: .05, r: 2 }),
+  log: small('deadwood', 'log0_{l}', 'log', [10, 24, 60, 190], { cast: true, stone: true, sink: .05, r: 4 }), stump: small('deadwood', 'stump0_{l}', 'stump', [10, 24, 60, 190], { cast: true, stone: true, sink: .05, r: 2 }),
+  tussock: small('grass', 'tussock{l}', 'tussock', [6, 13, 28, 75], { cast: true, thin: .5, grass: true }), tuft: small('grass', 'tuft{l}', 'tuft', [5, 10, 20, 42], { thin: .5, grass: true }),
+};
+const LAYER = ['oak', 'ash', 'maple', 'fir', 'fir2'];
+
+export async function createThings(g, scene, sky, light, ground) {
+  const [place, spots, pictures, picA, picN] = await Promise.all([g.json('assets/scene/place.json'), g.bin('assets/scene/place.bin'), g.json('assets/scene/pictures.json'), g.tex('pic_a', { srgb: true, repeat: false }), g.tex('pic_n', { repeat: false })]);
+  const S = new Float32Array(spots), files = [...new Set(Object.values(KINDS).map(k => k.file).concat('houses'))], M = Object.fromEntries(await Promise.all(files.map(async f => [f, await g.mesh(f)]))), texOf = {};
+  await Promise.all([...new Set(Object.values(KINDS).map(k => k.tex).filter(Boolean).concat('leaf', 'house'))].map(async t => { const n = !['leaf', 'house', 'tussock', 'tuft', 'fern'].includes(t); texOf[t] = [await g.tex(t === 'leaf' ? 'leaf' : t + '_a', { srgb: true }), n ? await g.tex(t + '_n') : null]; }));
+  const u = { wind: uniform(1), gust: uniform(new THREE.Vector2(.9, .35)), leafWarm: uniform(1), lod: 1 };
+
+  // --- shared vertex work --------------------------------------------------------------------------
+  const iA = attribute('spot', 'vec4'), iB = attribute('look', 'vec4');
+  const turn = (v, a) => { const c = cos(a), s = sin(a); return vec3(v.x.mul(c).add(v.z.mul(s)), v.y, v.z.mul(c).sub(v.x.mul(s))); };
+  const swayed = (p, k, base) => { const t = time.mul(1.1), w = sin(p.x.mul(.09).add(p.z.mul(.06)).sub(t)).mul(.5).add(.6), f = sin(p.x.mul(1.7).add(p.y.mul(2.1)).add(t.mul(4.1))).mul(.35).add(sin(p.z.mul(2.3).sub(t.mul(3.1))).mul(.25)); return p.add(vec3(u.gust.x, float(0), u.gust.y).mul(w.add(f.mul(.6))).mul(k).mul(u.wind).mul(base)); };
+  const fit = uniform(new THREE.Vector4()).onObjectUpdate(({ object }) => object.userData.fit);
+  const vertex = bend => { const c = attribute('color', 'vec4'), l = positionGeometry.mul(fit.w).add(fit.xyz).mul(iB.x), p = turn(l, iA.w).add(iA.xyz); return { pos: bend ? swayed(p, c.g, bend) : p, nor: turn(normalGeometry, iA.w), c }; };
+  const lamps = (pos, base) => { const h = max(pos.y.sub(base), 0), A = light.airAt(pos, h); return { up: varying(A.up), down: varying(A.down), slant: varying(A.slant), sun: varying(light.sunBaked(pos, h)) }; };
+  const tint = (c, sat, mul) => mix(vec3(dot(c, vec3(.3, .59, .11))), c, sat).mul(mul);
+
+  // --- materials: one recipe per surface, used by every level --------------------------------------
+  const made = new Map();
+  const material = (kind, part) => {
+    const k = KINDS[kind], key = [part === 'leaf' ? (k.tex === 'fir' ? 'needle' : 'leaf') : k.tex ?? 'twig', k.file === 'bush', k.flat].join(); if (made.has(key)) return made.get(key);
+    const leaf = part === 'leaf' || k.tex === 'leaf', m = new THREE.MeshBasicNodeMaterial({ fog: false, side: leaf || k.grass || k.thin ? THREE.DoubleSide : THREE.FrontSide });
+    const bend = leaf || part === 'wood' ? (k.file === 'bush' ? .07 : .12) : k.grass ? .10 : k.tex === 'fern' ? .06 : 0, V = vertex(bend), p = varying(V.pos), nv = varying(V.nor), cv = varying(V.c), E = lamps(V.pos, iA.y), tone = varying(iB.y); m.positionNode = V.pos;
+    m.colorNode = Fn(() => {
+      const eye = cameraPosition.sub(p), v = normalize(eye); let n = normalize(nv).toVar(), albedo, ao = cv.r, rough = float(.8), thin = null, spec = float(.04), high = float(.5);
+      if (leaf) {
+        const t = texture(texOf.leaf[0], uv()).rgb, fir = k.tex === 'fir'; n.assign(n.mul(select(dot(n, v).lessThan(-.25), float(-1), float(1))));
+        albedo = fir ? tint(t, .55, vec3(.40, .47, .50)) : tint(t, .74, mix(vec3(.92, .74, .74), vec3(1.16, 1.0, .86), cv.b)).mul(tone.mul(.3).add(.85)); thin = fir ? float(.25) : float(k.flat ? .3 : 1.0); rough = float(.62); ao = cv.r.mul(.8).add(.2);
+      } else if (k.grass || k.tex === 'fern') {
+        const t = texture(texOf[k.tex][0], uv()).rgb; n.assign(n.mul(select(n.y.lessThan(0), float(-1), float(1)))); albedo = k.grass ? tint(t, .7, mix(vec3(1.0, .88, .8), vec3(1.32, 1.18, 1.0), cv.b.mul(.5).add(tone.mul(.5)))) : tint(t, .25, vec3(2.1, 1.25, .8)); thin = float(k.thin); rough = float(.75); high = cv.g;
+      } else if (k.tex) {
+        const [a, b] = texOf[k.tex], t = texture(a, uv()), s = texture(b, uv()), q0 = dFdx(p), q1 = dFdy(p), s0 = dFdx(uv()), s1 = dFdy(uv()), T = normalize(q0.mul(s1.y).sub(q1.mul(s0.y)).mul(sign(s0.x.mul(s1.y).sub(s1.x.mul(s0.y))))), B = normalize(cross(n, T)), w = s.xy.mul(2).sub(1).mul(k.stone ? 1 : 1.2);
+        n.assign(normalize(n.add(T.mul(w.x)).add(B.mul(w.y).mul(-1)))); albedo = k.stone ? tint(t.rgb, .5, k.tex.startsWith('rock') ? vec3(1.12, 1.0, 1.0) : vec3(1.05, .92, .9)) : tint(t.rgb, .55, vec3(1.06, .9, .92)); rough = t.a.mul(.8).add(.15); if (!k.stone) ao = ao.mul(s.b); high = dot(t.rgb, vec3(1.1));
+      } else { albedo = vec3(.085, .058, .058); }
+      const bare = leaf ? cv.b : high, f = ground.rime(max(n.y, 0).mul(leaf ? .35 : .9).add(leaf ? .58 : .1), clamp(bare, 0, 1), E.sun, fract(tone.mul(7.3)).mul(.3).add(.35)).mul(leaf && !k.flat ? .35 : 1).mul(leaf || k.grass ? 1 : smoothstep(.1, .7, n.y)); albedo = mix(albedo, ground.RIME, f); rough = mix(rough, float(.6), f);
+      const nl = dot(n, light.u.sunDir), sun = light.sunAt(p, leaf || k.grass || k.thin ? max(abs(nl), .1) : max(nl, 0), float(leaf || k.grass ? 1.3 : 1), E.sun), soft = light.ambient(E, n);
+      return light.shade({ albedo, n, v, sun, soft, rough, spec, thin, ao });
+    })();
+    m.colorNode = ground.hazed(V.pos, m.colorNode); m.name = key; made.set(key, m); return m;
+  };
+  const caster = new THREE.MeshBasicNodeMaterial({ colorWrite: false, side: THREE.DoubleSide }); caster.positionNode = turn(positionGeometry.mul(fit.w).add(fit.xyz).mul(iB.x), iA.w).add(iA.xyz);
+
+  // --- lists ---------------------------------------------------------------------------------------
+  const lists = [], fits = new Map(), fitOf = o => { if (!fits.has(o)) { const e = o.userData.world.elements; fits.set(o, new THREE.Vector4(e[12], e[13], e[14], e[0])); } return fits.get(o); };
+  const slot = cap => { const s = { a: new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4), b: new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4), n: 0, meshes: [] }; s.a.setUsage(THREE.DynamicDrawUsage); s.b.setUsage(THREE.DynamicDrawUsage); return s; };
+  const attach = (s, src, mat, to, order) => { const e = new THREE.InstancedBufferGeometry(); e.setIndex(src.geometry.index); for (const n of ['position', 'normal', 'uv', 'color']) if (src.geometry.attributes[n]) e.setAttribute(n, src.geometry.attributes[n]); e.setAttribute('spot', s.a); e.setAttribute('look', s.b); e.instanceCount = 0; const o = new THREE.Mesh(e, mat); o.frustumCulled = false; o.matrixAutoUpdate = false; o.renderOrder = order; o.visible = false; o.userData.fit = fitOf(src); to.add(o); s.meshes.push(o); return o; };
+  let order = 0;
+  for (const [kind, k] of Object.entries(KINDS)) {
+    const at = place.items[kind]; if (!at) continue; const [from, n] = at, L = { kind, k, from, n, level: [], shade: [] };
+    for (let l = 0; l < 4; l++) {
+      const s = slot(n), c = k.cast ? slot(n) : null;
+      for (const p of k.parts) { const o = M[k.file][k.name.replace('{p}', p).replace('{l}', l)]; if (!o) throw new Error(kind + ' ' + p + l); const q = attach(s, o, material(kind, p), scene, l * 10 + (k.parts.length > 1 ? 1 : 0)); q.name = kind + p + l; if (c) attach(c, o, caster, light.shadow.casters, 0); }
+      L.level.push(s); L.shade.push(c);
+    }
+    lists.push(L);
+  }
+
+  // --- pictures of trees further away -----------------------------------------------------------------
+  const card = (() => { const e = new THREE.InstancedBufferGeometry(); e.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0]), 3)); e.setIndex([0, 1, 2, 0, 2, 3]); return e; });
+  const treesN = LAYER.reduce((s, n) => s + place.items[n][1], 0), grovesN = [0, 1, 2, 3].reduce((s, i) => s + (place.items['grove' + i]?.[1] ?? 0), 0), pics = { a: null, n: 0 };
+  { const e = card(), cap = treesN + grovesN, s = slot(cap); e.setAttribute('spot', s.a); e.setAttribute('look', s.b); e.instanceCount = 0;
+    // look: half width, height, tile (column + row * 8, groves take two tiles), tone
+    const m = new THREE.MeshBasicNodeMaterial({ fog: false, side: THREE.DoubleSide, alphaTest: .42 }), to = cameraPosition.sub(iA.xyz), flat = normalize(vec3(to.x, 0, to.z)), right = vec3(flat.z, 0, flat.x.negate()), tree = iB.z.lessThan(40), pos = iA.xyz.add(right.mul(positionGeometry.x.mul(iB.x))).add(vec3(0, positionGeometry.y.mul(iB.y).sub(.25), 0)), p = varying(pos);
+    const row = floor(iB.z.div(8)), angle = atan(to.z.negate(), to.x).add(Math.PI / 2).sub(iA.w).div(Math.PI / 4), col = select(tree, round(angle).mod(8).add(8).mod(8), iB.z.mod(8)), flip = select(tree, float(1), sign(iB.w.sub(.5))), wide = select(tree, float(1), float(2)), q = varying(vec2(col.add(positionGeometry.x.mul(flip).mul(.496).add(.5).mul(wide)), row.add(1).sub(positionGeometry.y.mul(.992).add(.004))).div(8)), r2 = varying(right.mul(flip)), f2 = varying(flat), tone = varying(iB.w);
+    const E = lamps(pos, iA.y); m.positionNode = pos;
+    m.colorNode = Fn(() => {
+      const t = texture(picA, q).toVar(), s = texture(picN, q), nx = s.r.mul(2).sub(1), ny = s.g.mul(2).sub(1), n = normalize(r2.mul(nx).add(vec3(0, ny, 0)).add(f2.mul(max(float(1).sub(nx.mul(nx)).sub(ny.mul(ny)), .02).sqrt()))), v = f2, thin = s.a, fir = smoothstep(.0, .05, t.g.sub(t.r.mul(1.08)));
+      const albedo = mix(tint(t.rgb, .74, vec3(1.02, .86, .84)), tint(t.rgb, .45, vec3(.52, .60, .66)), fir).mul(tone.mul(.35).add(.82)), nl = dot(n, light.u.sunDir); const rm = ground.rime(max(n.y, 0).mul(.5).add(.5), fract(tone.mul(5.1).add(q.x.mul(37))), E.sun, tone).mul(.3);
+      return vec4(light.shade({ albedo: mix(albedo, ground.RIME, rm), n, v, sun: E.sun, soft: light.ambient(E, n), rough: float(.9), thin: thin.mul(fir.mul(-.7).add(.9)), ao: s.b.mul(.75).add(.25) }), t.a);
+    })();
+    const c = m.colorNode; m.colorNode = vec4(ground.hazed(pos, c.rgb), c.a); const o = new THREE.Mesh(e, m); o.frustumCulled = false; o.matrixAutoUpdate = false; o.renderOrder = 50; scene.add(o); s.meshes.push(o); pics.s = s; pics.o = o; }
+
+  // --- houses --------------------------------------------------------------------------------------
+  const houses = [];
+  for (const h of place.houses) {
+    const a = uniform(new THREE.Vector4(h.at[0], h.y - .08, h.at[1], -h.turn * Math.PI / 180)), sc = uniform(new THREE.Vector3(...h.scale)), group = [];
+    for (let l = 0; l < 4; l++) {
+      const o = M.houses[h.kind + l], pos = turn(positionGeometry.mul(fit.w).add(fit.xyz).mul(sc), a.w).add(a.xyz), nor = varying(turn(normalGeometry.div(sc), a.w)), p = varying(pos), c = varying(attribute('color', 'vec4')), E = lamps(pos, a.y), m = new THREE.MeshBasicNodeMaterial({ fog: false, side: THREE.DoubleSide }); m.positionNode = pos;
+      m.colorNode = Fn(() => {
+        const n = normalize(nor), v = normalize(cameraPosition.sub(p)), t = texture(texOf.house[0], uv()).rgb, thatch = c.g, wall = float(1).sub(thatch), l = dot(t, vec3(.3, .59, .11)); let al = mix(tint(t, .72, vec3(1.0, .95, .95)), tint(t, .62, vec3(.86, .80, .80)), thatch); const f = ground.rime(max(n.y, 0), l.mul(1.6).clamp(0, 1), E.sun, float(.6)).mul(thatch); al = mix(al, ground.RIME, f);
+        const nl = max(dot(n, light.u.sunDir), 0), body = light.shade({ albedo: al, n, v, sun: light.sunAt(p, nl, float(1), E.sun), soft: light.ambient(E, n), rough: float(.9), ao: c.r });
+        return body.add(vec3(1.0, .52, .20).mul(u.leafWarm).mul(wall).mul(smoothstep(.055, .02, l)).mul(smoothstep(.6, 1.0, p.y.sub(a.y))).mul(smoothstep(2.6, 2.2, p.y.sub(a.y))).mul(1.1));                                    // lamps behind the small windows
+      })();
+      m.colorNode = ground.hazed(pos, m.colorNode); const q = new THREE.Mesh(o.geometry, m); q.userData.fit = fitOf(o); q.frustumCulled = false; q.matrixAutoUpdate = false; q.renderOrder = 40; q.visible = false; scene.add(q); group.push(q);
+      if (l === 2) { const s = new THREE.MeshBasicNodeMaterial({ colorWrite: false, side: THREE.DoubleSide }); s.positionNode = pos; const w = new THREE.Mesh(o.geometry, s); w.userData.fit = fitOf(o); w.frustumCulled = false; w.matrixAutoUpdate = false; light.shadow.casters.add(w); }
+    }
+    houses.push({ at: new THREE.Vector3(h.at[0], h.y, h.at[1]), group });
+  }
+
+  // --- choosing what to draw -------------------------------------------------------------------------
+  const planes = new THREE.Frustum(), PM = new THREE.Matrix4(), wideCam = new THREE.PerspectiveCamera(), ball = new THREE.Sphere(), lastP = new THREE.Vector3(1e9, 0, 0), lastD = new THREE.Vector3(), D = new THREE.Vector3(); let lastLod = 0;
+  const put = (s, i, sink) => { const j = i * 6, n = s.n++ * 4, a = s.a.array, b = s.b.array; a[n] = S[j]; a[n + 1] = S[j + 1] - sink * S[j + 4]; a[n + 2] = S[j + 2]; a[n + 3] = S[j + 3]; b[n] = S[j + 4]; b[n + 1] = S[j + 5]; };
+  const flush = s => { for (const o of s.meshes) { o.visible = s.n > 0; o.geometry.instanceCount = s.n; } if (s.n) for (const t of [s.a, s.b]) { t.clearUpdateRanges(); t.addUpdateRange(0, s.n * 4); t.needsUpdate = true; } };
+  function choose(camera, force = false) {
+    camera.getWorldDirection(D); const p = camera.position; if (!force && lastLod === u.lod && p.distanceToSquared(lastP) < .36 && D.dot(lastD) > .9994) return false; lastP.copy(p); lastD.copy(D); lastLod = u.lod;
+    wideCam.copy(camera, false); wideCam.clearViewOffset(); wideCam.fov = camera.fov + 6; wideCam.updateProjectionMatrix(); wideCam.updateMatrixWorld(true); planes.setFromProjectionMatrix(PM.multiplyMatrices(wideCam.projectionMatrix, wideCam.matrixWorldInverse), wideCam.coordinateSystem);
+    const s = pics.s; s.n = 0;
+    for (const L of lists) {
+      for (const v of L.level) v.n = 0; const { k } = L, z = u.lod, d0 = k.steps.map(x => x * z), isTree = LAYER.indexOf(L.kind), P = isTree >= 0 ? pictures[L.kind] : null;
+      for (let i = L.from; i < L.from + L.n; i++) {
+        const j = i * 6, x = S[j], y = S[j + 1], zz = S[j + 2], sc = S[j + 4], d = Math.hypot(x - p.x, y - p.y, zz - p.z) - (P ? 3 : 0); if (!P && d > d0[3]) continue;
+        ball.center.set(x, y + k.h * sc * .5, zz); ball.radius = Math.max(k.r, k.h * .5) * sc * 1.1; if (!planes.intersectsSphere(ball)) continue;
+        if (d < d0[3]) put(L.level[d < d0[0] ? 0 : d < d0[1] ? 1 : d < d0[2] ? 2 : 3], i, k.sink);
+        else { const n = s.n++ * 4, a = s.a.array, b = s.b.array, h = P.half * sc; a[n] = x; a[n + 1] = y; a[n + 2] = zz; a[n + 3] = S[j + 3]; b[n] = h; b[n + 1] = h * 2; b[n + 2] = isTree * 8; b[n + 3] = S[j + 5]; }
+      }
+      L.level.forEach(flush);
+    }
+    for (let v = 0; v < 4; v++) { const [f, c] = place.items['grove' + v] ?? [0, 0]; for (let i = f; i < f + c; i++) { const j = i * 6, sc = S[j + 4]; ball.center.set(S[j], S[j + 1] + 10, S[j + 2]); ball.radius = 26 * sc; if (!planes.intersectsSphere(ball)) continue; const n = s.n++ * 4, a = s.a.array, b = s.b.array; a[n] = S[j]; a[n + 1] = S[j + 1] - 1; a[n + 2] = S[j + 2]; a[n + 3] = 0; b[n] = 22 * sc; b[n + 1] = 22 * sc; b[n + 2] = (5 + Math.floor(S[j + 5] * 2.999)) * 8 + v * 2; b[n + 3] = S[j + 5]; } }
+    flush(s);
+    for (const h of houses) { const d = h.at.distanceTo(p), l = d < 30 * u.lod ? 0 : d < 75 * u.lod ? 1 : d < 210 * u.lod ? 2 : 3; h.group.forEach((o, i) => { o.visible = i === l; }); }
+    return true;
+  }
+  const V3 = new THREE.Vector3();
+  function chooseCasters(p) { // what can throw a shadow into the live area, one level simpler than the picture
+    const { cam, half } = light.shadow; for (const L of lists) { if (!L.k.cast) continue; const { k } = L; for (const v of L.shade) v.n = 0;
+      for (let i = L.from; i < L.from + L.n; i++) { const j = i * 6, sc = S[j + 4], r = Math.max(k.r, k.h * .5) * sc; V3.set(S[j], S[j + 1] + k.h * sc * .5, S[j + 2]).applyMatrix4(cam.matrixWorldInverse); if (Math.abs(V3.x) > half + r || Math.abs(V3.y) > half + r || V3.z > -90) continue; const d = Math.hypot(S[j] - p.x, S[j + 2] - p.z), t = k.steps; if (k.h < 1.2 && d > t[2]) continue; put(L.shade[L.kind === 'hero' ? 1 : d < t[0] * 1.2 ? 1 : d < t[1] * 1.8 ? 2 : 3], i, k.sink); }
+      L.shade.forEach(flush); }
+  }
+  return { u, lists, pics, houses, place, choose, chooseCasters, spots: S, texOf };
+}

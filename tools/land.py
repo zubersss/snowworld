@@ -50,6 +50,15 @@ for h in scene['houses']:
     a = np.radians(h['turn']); u, v = xx - h['at'][0], yy - h['at'][1]; e = np.maximum(abs(u * np.cos(a) + v * np.sin(a)) - h['size'][0] / 2, abs(-u * np.sin(a) + v * np.cos(a)) - h['size'][1] / 2); lv = float(np.median(z[e < 0])); k = np.clip(1 - (e - .8) / 5, 0, 1); k = k * k * (3 - 2 * k); z = z * (1 - k) + lv * k
 np.save(WORK + 'path.npy', path_d); np.save(WORK + 'core.npy', z - WATER); np.save(WORK + 'far.npy', nd.gaussian_filter(far, .5) - WATER)
 
+# --- the ground close to the first view, four samples a metre: lumps, a trodden groove, worn dents --
+NB = scene['near']; nx, nz = np.arange(NB[0], NB[2] + .01, .25), np.arange(NB[1], NB[3] + .01, .25); X, Z = np.meshgrid(nx, nz); near = nd.map_coordinates(z - WATER, [Z + CORE, X + CORE], order=3); rs = np.random.default_rng(9)
+def lumps(m, seed): a = nd.gaussian_filter(np.random.default_rng(seed).standard_normal(near.shape), m * 4); return a / a.std()
+dp, ip = cKDTree(path).query(np.c_[X.ravel(), Z.ravel()], distance_upper_bound=9); dp = np.where(np.isinf(dp), 9, dp).reshape(X.shape); on = np.clip(1 - (dp - w + .25) / .7, 0, 1); on = on * on * (3 - 2 * on)
+near += (lumps(.55, 1) * .045 + lumps(.22, 2) * .014) * (1 - on * .75) - on * .035 * np.exp(-(dp / .55) ** 2)
+i = np.arange(6, len(path) - 6); t = path[i + 1] - path[i - 1]; t /= np.linalg.norm(t, axis=1, keepdims=True); st = i[::2]           # footfalls: left, right, left
+for j, q in enumerate(st): side = (-1) ** j * rs.uniform(.12, .45); c = path[q] + np.array([-t[q - 6, 1], t[q - 6, 0]]) * side + rs.normal(size=2) * .08; u, v = X - c[0], Z - c[1]; a = u * t[q - 6, 0] + v * t[q - 6, 1]; b = -u * t[q - 6, 1] + v * t[q - 6, 0]; e = (a / .24) ** 2 + (b / .15) ** 2; near += np.where(e < 9, -.028 * np.exp(-e) + .012 * np.exp(-(np.sqrt(e) - 1.6) ** 2 * 3), 0)
+rim = np.minimum.reduce([X - NB[0], NB[2] - X, Z - NB[1], NB[3] - Z]); k = np.clip(rim / 3, 0, 1); near = near * k + nd.map_coordinates(z - WATER, [Z + CORE, X + CORE], order=1) * (1 - k); np.save(WORK + 'near.npy', near.astype('f4')); np.save(WORK + 'near_path.npy', dp.astype('f4'))
+
 # --- sky visibility: how much sky each square metre sees (32 directions, 160 m) ---------------
 pad = 40; zz = np.pad(z, pad, mode='edge'); vis = np.zeros_like(z); yy, xx = np.mgrid[0:n, 0:n].astype('f4')
 D = 32; dist = np.unique(np.round(np.geomspace(1, 160, 26), 1))

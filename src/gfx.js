@@ -41,7 +41,11 @@ export async function createGfx(canvas, { webgl = false } = {}) {
   g.hdr = async name => { // two 32-bit sizes, then one shared-exponent pixel (RGBE) per 4 bytes
     const buf = await g.bin(`assets/sky/${name}.bin`), [w, h] = new Uint32Array(buf, 0, 2), s = new Uint8Array(buf, 8), d = new Uint16Array(w * h * 4), one = THREE.DataUtils.toHalfFloat(1);
     for (let i = 0; i < d.length; i += 4) { const k = 2 ** (s[i + 3] - 128) / 255; for (let c = 0; c < 3; c++) d[i + c] = THREE.DataUtils.toHalfFloat(Math.min(s[i + c] * k, 65504)); d[i + 3] = one; }
-    const t = new THREE.DataTexture(d, w, h, THREE.RGBAFormat, THREE.HalfFloatType); t.colorSpace = THREE.LinearSRGBColorSpace; t.minFilter = t.magFilter = THREE.LinearFilter; t.flipY = true; t.needsUpdate = true; return t;
+    const t = new THREE.DataTexture(d, w, h, THREE.RGBAFormat, THREE.HalfFloatType); t.colorSpace = THREE.LinearSRGBColorSpace; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
+  };
+  g.stack = async (names, opt) => { // several same-sized textures as the layers of one
+    const t = await Promise.all(names.map(n => g.tex(n, opt))), m = t[0].mipmaps.map((l, i) => { const k = l.data.byteLength, d = new Uint8Array(k * t.length); t.forEach((x, j) => { const s = x.mipmaps[i].data; d.set(new Uint8Array(s.buffer, s.byteOffset, s.byteLength), k * j); }); return { data: d, width: l.width, height: l.height }; });
+    const a = new THREE.CompressedArrayTexture(m, t[0].image.width, t[0].image.height, t.length, t[0].format, t[0].type); for (const k of ['colorSpace', 'wrapS', 'wrapT', 'minFilter', 'magFilter', 'anisotropy']) a[k] = t[0][k]; a.needsUpdate = true; names.forEach(n => files.delete(n)); return a;
   };
   g.json = async name => JSON.parse(new TextDecoder().decode(await g.bin(name)));
 

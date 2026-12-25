@@ -14,12 +14,25 @@ def template(file, keys, mats):
     if file not in FILES: FILES[file] = load(None, WORK + file + '.glb')
     out = []
     for mn, _, P, U, T in FILES[file]:
-        if mn in keys: o = obj(mn, P, U, T, link=False); o.data.materials.append(mats['leaf' if 'leaf' in mn else 'wood']); out.append(o)
+        if mn in keys: o = obj(mn, P, U, T, link=False); o.data.materials.append(mats['leaf' if 'leaf' in mn or 'litter' in mn else 'wood']); out.append(o)
     return out
 
-def instances(name, obs, X, Y, Z, yaw, s, sink=.25):
-    for x, y, z, a, k in zip(X, Y, Z, yaw, s):
-        for o in obs: q = bpy.data.objects.new(name, o.data); q.location = (x, -z, y - sink * k); q.rotation_euler = (0, 0, a); q.scale = (k, k, k); bpy.context.collection.objects.link(q)
+def instances(name, obs, q, sink=0):
+    for x, y, z, a, k in q[:, :5]:
+        for o in obs: i = bpy.data.objects.new(name, o.data); i.location = (x, -z, y - sink * k); i.rotation_euler = (0, 0, a); i.scale = (k, k, k); bpy.context.collection.objects.link(i)
+
+TEX = lambda d, f: f'{RAW}{d}/textures/{f}.jpg'
+# thing -> (file, mesh name with {l} for the detail level, picture, sink into the ground, distances of the detail steps, let light through)
+KINDS = {k: (k, k + '_{p}{l}', WORK + ('fir' if k == 'fir2' else k) + '_wood_a.png', .25, (45, 120, 260, 9999), 0) for k in ('hero', 'oak', 'ash', 'maple', 'fir', 'fir2')}
+KINDS.update({'bush_' + v: ('bush', f'bush_{v}_{{p}}{{l}}', None, .03, (18, 45, 110, 400), 0) for v in 'abc'})
+KINDS.update({'fern_' + v: ('fern', f'fern_{v}{{l}}', TEX('fern_02', 'fern_02_diff_2k'), .02, (10, 25, 50, 90), .4) for v in 'ab'})
+KINDS.update({f'litter{i}': ('litter', f'litter{i}_{{l}}', None, 0, (9, 18, 32, 60), 0) for i in range(3)})
+KINDS.update({f'rockA{i}': ('stones', f'rockA{i}_{{l}}', TEX('rock_moss_set_01', 'rock_moss_set_01_diff_2k'), .05, (12, 40, 110, 400), 0) for i in range(6)})
+KINDS.update({f'rockB{i}': ('stones', f'rockB{i}_{{l}}', TEX('rock_moss_set_02', 'rock_moss_set_02_diff_2k'), .05, (12, 40, 110, 400), 0) for i in range(7)})
+KINDS.update({f'stick{i}': ('deadwood', f'stick{i}_{{l}}', TEX('dry_branches_medium_01', 'dry_branches_medium_01_diff_2k'), .0, (10, 25, 50, 90), 0) for i in range(3)})
+KINDS.update({f'root{i}': ('deadwood', f'root{i}_{{l}}', TEX('root_cluster_02', 'root_cluster_02_diff_2k'), .05, (12, 40, 110, 400), 0) for i in range(2)})
+KINDS.update(log=('deadwood', 'log0_{l}', TEX('dead_tree_trunk_02', 'dead_tree_trunk_02_diff_2k'), .05, (12, 40, 110, 400), 0), stump=('deadwood', 'stump0_{l}', TEX('tree_stump_01', 'tree_stump_01_diff_2k'), .05, (12, 40, 110, 400), 0),
+    tussock=('grass', 'tussock{l}', TEX('grass_medium_02', 'dry_diff'), .02, (9, 22, 50, 130), .4), tuft=('grass', 'tuft{l}', TEX('grass_medium_01', 'dry_diff'), .02, (9, 20, 40, 70), .4))
 
 def camera(w, h):
     v = SC['view']; e = LAY['eye']; c = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); c.location = (e[0], -e[2], e[1]); d = mathutils.Vector((v['at'][0] - e[0], -(v['at'][1] - e[2]), v['atY'] - e[1]))
@@ -29,18 +42,26 @@ def sun(az, el, power=4.5, color=(1, .72, .45)):
     l = bpy.data.objects.new('sun', bpy.data.lights.new('sun', 'SUN')); a, e = math.radians(az), math.radians(el); d = mathutils.Vector((-math.sin(a) * math.cos(e), -math.cos(a) * math.cos(e), -math.sin(e)))
     l.rotation_euler = d.to_track_quat('-Z', 'Y').to_euler(); l.data.energy = power; l.data.color = color; l.data.angle = .02; bpy.context.collection.objects.link(l); return l
 
-def build():
-    fresh(); leaf = material('leaf', diff=ROOT + '/assets/work/leaves/sheet.png', translucent=.45); ground = material('ground', color=(.17, .1, .055)); meadow = material('far', color=(.2, .15, .085)); water = material('water', rough=.08, color=(.03, .04, .045))
-    core = np.load(LAND + 'core.npy'); grid('core', core, -176, -176, 1).data.materials.append(ground); grid('far', np.load(LAND + 'far.npy'), -1600, -1600, 8, .6, 172).data.materials.append(meadow)
+PLACE = json.load(open(ROOT + '/public/assets/scene/place.json')); SPOTS = np.fromfile(ROOT + '/public/assets/scene/place.bin', '<f4').reshape(-1, 6)
+def build(small=True, grow=1.0):
+    """small: also the undergrowth. grow > 1 keeps finer detail further out."""
+    fresh(); sheet = ROOT + '/assets/work/leaves/sheet.png'; leaf = material('leaf', diff=sheet, translucent=.45); twig = material('twig', color=(.09, .06, .055)); water = material('water', rough=.08, color=(.03, .04, .045)); meadow = material('far', color=(.17, .115, .085))
+    ground = material('ground', diff=LAND + 'colour.png'); nt = ground.node_tree; t = next(n for n in nt.nodes if n.type == 'TEX_IMAGE'); t.extension = 'EXTEND'; g = nt.nodes.new('ShaderNodeNewGeometry'); m = nt.nodes.new('ShaderNodeMapping'); m.inputs['Location'].default_value = (176.5 / 353, 176.5 / 353, 0); m.inputs['Scale'].default_value = (1 / 353, 1 / 353, 1); nt.links.new(g.outputs['Position'], m.inputs[0]); nt.links.new(m.outputs[0], t.inputs[0])
+    core = np.load(LAND + 'core.npy').copy(); NB = SC['near']; near = np.load(LAND + 'near.npy'); hole = core.copy(); hole[NB[1] + 177:NB[3] + 176, NB[0] + 177:NB[2] + 176] -= .6
+    grid('core', hole, -176, -176, 1).data.materials.append(ground); grid('near', near, NB[0], NB[1], .25).data.materials.append(ground); grid('far', np.load(LAND + 'far.npy'), -1600, -1600, 8, .6, 172).data.materials.append(meadow)
     w = np.load(ROOT + '/assets/raw/land/wide.npy') - 253.0; grid('wide', w[::2, ::2], -14000, -14000, 64, 4, 1560).data.materials.append(meadow)
     obj('water', np.array([[-900, .06, -900], [900, .06, -900], [900, .06, 900], [-900, .06, 900]], 'f4'), None, np.array([[0, 2, 1], [0, 3, 2]])).data.materials.append(water)
-    e = LAY['eye']; T = LAY['trees']; names = [str(n) for n in LAY['names']]; dist = np.hypot(T[:, 0] - e[0], T[:, 2] - e[2])
-    for i, n in enumerate(names + ['hero']):
-        mats = dict(leaf=leaf, wood=material('w_' + n, diff=WORK + ('fir' if n == 'fir2' else n) + '_wood_a.png'))
-        if n == 'hero': h = SC['hero']; y = core[int(round(h['at'][1])) + 176, int(round(h['at'][0])) + 176]; instances(n, template(n, [f'{n}_wood0', f'{n}_leaf0'], mats), [h['at'][0]], [y], [h['at'][1]], [math.radians(h['turn'])], [h['scale']]); continue
-        for lod, (a, b) in enumerate(((0, 45), (45, 120), (120, 260), (260, 9999))):
-            q = T[(T[:, 6] == i) & (dist >= a) & (dist < b)]
-            if len(q): instances(n, template(n, [f'{n}_wood{lod}', f'{n}_leaf{lod}'], mats), q[:, 0], q[:, 1], q[:, 2], q[:, 3], q[:, 4])
+    e = LAY['eye']; pics = {}
+    for k, (at, n) in PLACE['items'].items():
+        if k not in KINDS or (not small and k in ('tussock', 'tuft', 'fern_a', 'fern_b', 'litter0', 'litter1', 'litter2', 'stick0', 'stick1', 'stick2')): continue
+        file, names, pic, sink, steps, thin = KINDS[k]; Q = SPOTS[at:at + n]; dist = np.hypot(Q[:, 0] - e[0], Q[:, 2] - e[2]); key = (pic, thin)
+        if key not in pics: pics[key] = material(k, diff=pic, translucent=thin, tint=(1.0, .62, .42) if 'fern' in k else None) if pic else twig
+        for l in range(4):
+            q = Q[(dist < steps[l] * grow) & (dist >= (steps[l - 1] * grow if l else 0))]
+            if len(q): instances(k, template(file, [names.format(p=p, l=l) for p in ('wood', 'leaf')], dict(leaf=leaf, wood=pics[key])), q, sink)
+    hm = material('house', diff=ROOT + '/assets/work/houses/house_a.png')
+    for h in PLACE['houses']:
+        o = template('houses', [h['kind'] + '0'], dict(wood=hm, leaf=hm))[0]; o.location = (h['at'][0], -h['at'][1], h['y'] - .08); o.rotation_euler = (0, 0, math.radians(-h['turn'])); a, b, c = h['scale']; o.scale = (a, c, b); bpy.context.collection.objects.link(o)
     print('objects', len(bpy.data.objects))
 
 def world():
