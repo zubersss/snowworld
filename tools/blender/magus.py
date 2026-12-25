@@ -1,5 +1,5 @@
 """The magus. Clothes are cut as sheets of cloth around the real body and left to fall by Blender's cloth solver, layer over layer, so every fold is a real one.
-Run: python tools/blender/magus.py drape <gown|sleeve_l|sleeve_r|coat|mantle|hood> [fineness]   (each keeps assets/work/magus/cloth_<name>.npz; coat needs the gown, mantle needs gown, coat and sleeves)
+Run: python tools/blender/magus.py drape <gown|sleeve_l|sleeve_r|coat|mantle|hood> [fineness]   (each keeps assets/work/magus/cloth_<name>.npz; the coat needs the gown first)
      python tools/blender/magus.py look out.png   (a test picture of what is draped so far)"""
 import sys, os; HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [HERE, os.path.dirname(HERE) + '/motion', os.path.dirname(HERE)]
 import numpy as np, bpy
@@ -73,7 +73,7 @@ def drape(what, fine=1.):
         for s, sg in ((what[-1], 1 if what[-1] == 'l' else -1),):
             a, e, h = P[IX['upperarm_' + s]], P[IX['lowerarm_' + s]], P[IX['hand_' + s]]; hand = unit(P[IX['middle_01_' + s]] - h); nu, nv = res(84, 96); v = np.linspace(0, 1, nv); L1, L2 = np.linalg.norm(e - a), np.linalg.norm(h - e); end = L1 + L2 + .035; pts = []; pin = []; side0 = np.array([0, 0, 1.])
             for q in v:
-                x = -.03 + (end + .03) * q; bendy = lean(np.clip((x - L1 + .07) / .14, 0, 1)); d = unit(unit(e - a) * (1 - bendy) + unit(h - e) * bendy); c = a + unit(e - a) * min(x, L1) + unit(h - e) * max(x - L1, 0); f = unit(side0 - d * (side0 @ d)); w = np.cross(d, f); t = np.linspace(0, 2 * np.pi, nu, endpoint=False); r = .088 + .012 * q + .085 * lean(np.clip((q - .42) / .58, 0, 1)); r = r * (1 + .05 * lean(q) * np.cos(t * 9 + 1)); low = np.sin(t) * sg * w[1]; low = -(np.cos(t)[:, None] * f + np.sin(t)[:, None] * w)[:, 1]
+                x = -.03 + (end + .03) * q; bendy = lean(np.clip((x - L1 + .07) / .14, 0, 1)); d = unit(unit(e - a) * (1 - bendy) + unit(h - e) * bendy); c = a + unit(e - a) * min(x, L1) + unit(h - e) * max(x - L1, 0); f = unit(side0 - d * (side0 @ d)); w = np.cross(d, f); t = np.linspace(0, 2 * np.pi, nu, endpoint=False); r = .070 + .012 * lean(np.clip(q / .3, 0, 1)) + .012 * q + .085 * lean(np.clip((q - .42) / .58, 0, 1)); r = r * (1 + .05 * lean(q) * np.cos(t * 9 + 1)); low = np.sin(t) * sg * w[1]; low = -(np.cos(t)[:, None] * f + np.sin(t)[:, None] * w)[:, 1]
                 pts.append(c + r[:, None] * (np.cos(t)[:, None] * f + np.sin(t)[:, None] * w) + d * (low[:, None] * .05 * lean(np.clip((q - .5) / .5, 0, 1)))); pin.append(np.full(nu, 1. if q < .05 else 0))
             o = sheet('sleeve_' + s, np.concatenate(pts), grid(nu, nv, True)); done(what, fall(o, np.concatenate(pin), 60, 14, .4, .3, own=.004).reshape(nv, nu, 3))
     if what == 'coat':   # 3 the coat: open in front, held at the shoulder blades and by the belt line behind
@@ -83,23 +83,24 @@ def drape(what, fine=1.):
             r = r + .034 + .02 * np.clip((1.3 - y) / .3, 0, 1) + (.25 + .09 * back) * k + .022 * lean(np.clip(k * 4, 0, 1)) * np.cos(th * 15 + 2 * np.sin(th * 2 + 1)); pts.append(np.stack([np.sin(th) * r + c[0], np.full(nu, y) - .03 * back * q, np.cos(th) * r + c[1]], 1)); pin.append(np.full(nu, 1. if y > 1.36 else (.35 if 1.09 < y < 1.15 else 0)))
         o = sheet('coat', np.concatenate(pts), grid(nu, nv)); done('coat', fall(o, np.concatenate(pin), 75, 20, 1.2, .45, own=.005, gap=.006).reshape(nv, nu, 3))
     if what == 'mantle':   # 4 the mantle over the shoulders, a heavy half-circle of wool
-        under('gown', 'coat', 'sleeve_l', 'sleeve_r'); nu, nv = res(200, 84); v = np.linspace(0, 1, nv); neck = P[IX['neck_01']]; pts = []; pin = []
+        bpy.data.objects.remove(b); m0 = np.cross(D[bf[:, 1]] - D[bf[:, 0]], D[bf[:, 2]] - D[bf[:, 0]]); nn = np.zeros_like(D); [np.add.at(nn, bf[:, i], m0) for i in range(4)]; fat = D + unit(nn) * (.026 * np.clip((1.57 - D[:, 1]) / .05, 0, 1))[:, None]; solid(sheet('fat', fat, bf), .005); nu, nv = res(200, 84);      # it lies on the whole body made thicker by the clothes underneath
+        v = np.linspace(0, 1, nv); neck = P[IX['neck_01']]; pts = []; pin = []
         for q in v:
             gap = np.radians(20 - 2 * q); th = np.linspace(gap, 2 * np.pi - gap, nu); back = (1 - np.cos(th)) / 2; s = q * (.40 + .12 * back); steep = np.radians(31); r0 = .083 + .012 * np.abs(np.sin(th)); r = r0 + s * np.cos(steep); pts.append(np.stack([np.sin(th) * r * 1.03, 1.600 + .012 * back - s * np.sin(steep) + .006 * q * np.sin(th * 13), np.cos(th) * r + neck[2] - .004], 1)); pin.append(np.full(nu, 1. if q < .035 else 0))
         o = sheet('mantle', np.concatenate(pts), grid(nu, nv)); done('mantle', fall(o, np.concatenate(pin), 80, 22, 1.6, .5, own=.005, gap=.006).reshape(nv, nu, 3))
     if what == 'hood':   # 5 the hood: two sides sewn along the back, deep enough to shade the face
         nu, nv = res(120, 64); head = D[(W[:, IX['head']] > .6)]; top = head[:, 1].max(); mid = np.array([0, top - .125, (head[:, 2].min() + head[:, 2].max()) / 2 - .012]); u = np.linspace(-1, 1, nu); v = np.linspace(0, 1, nv); a = u * np.radians(152)
-        rim = np.stack([np.sin(a) * .122, mid[1] + .012 + np.where(np.abs(a) < np.pi / 2, np.cos(a) * .168, np.cos(a) * .235), mid[2] + .135 - .03 * np.abs(u) ** 2 - .06 * np.clip(np.abs(u) - .8, 0, 1)], 1)
-        m = np.abs(u); seam = np.stack([0 * u, top + .055 - .30 * m ** 1.35, mid[2] - .165 - .035 * np.exp(-((m - .1) / .25) ** 2) + .055 * np.clip(m - .55, 0, 1) / .45], 1); pts = []; pin = []
+        rim = np.stack([np.sin(a) * .122, mid[1] + .012 + np.where(np.abs(a) < np.pi / 2, np.cos(a) * .140, np.cos(a) * .262), mid[2] + .150 - .035 * np.abs(u) ** 2 - .06 * np.clip(np.abs(u) - .8, 0, 1)], 1)
+        m = np.abs(u); seam = np.stack([0 * u, top - .006 - .294 * m ** 1.35, mid[2] - .155 - .020 * np.exp(-((m - .1) / .25) ** 2) + .055 * np.clip(m - .55, 0, 1) / .45], 1); pts = []; pin = []
         for q in v:
-            p = rim * (1 - q) + seam * q; bulge = np.sin(np.pi * min(q * 1.0, 1)) ** .8; p[:, 0] += np.sign(u) * np.abs(np.sin(a)) ** .7 * .055 * bulge * np.clip(m * 4, 0, 1); p[:, 1] += .035 * bulge * np.cos(np.clip(a, -np.pi / 2, np.pi / 2)); e = (p - mid) / [.098, .150, .122]; k = np.linalg.norm(e, axis=1, keepdims=True); p = np.where(k < 1, mid + (p - mid) / np.maximum(k, .2), p); pts.append(p); pin.append(np.maximum(np.where(m > .955, 1., 0), .30 * (q < .03) + .5 * (q > .985)))
-        o = sheet('hood', np.concatenate(pts), grid(nu, nv)); done('hood', fall(o, np.concatenate(pin), 55, 24, 2.2, .35, own=.004, gap=.006).reshape(nv, nu, 3))
-def picture(out, azs=(-25, 65, 180), size=(560, 1000), at=(0, 0, .94), r=.62, el=5):
+            p = rim * (1 - q) + seam * q; bulge = np.sin(np.pi * min(q * 1.0, 1)) ** .8; p[:, 0] += np.sign(u) * np.abs(np.sin(a)) ** .7 * .055 * bulge * np.clip(m * 4, 0, 1); p[:, 1] += .062 * bulge * np.cos(np.clip(a, -np.pi / 2, np.pi / 2)); e = (p - mid) / [.098, .150, .122]; k = np.linalg.norm(e, axis=1, keepdims=True); p = np.where(k < 1, mid + (p - mid) / np.maximum(k, .2), p); pts.append(p); pin.append(np.maximum(np.where(m > .955, 1., 0), .45 * (q < .03) + 1. * (q > .985)))
+        o = sheet('hood', np.concatenate(pts), grid(nu, nv)); done('hood', fall(o, np.concatenate(pin), 45, 26, 4.5, .30, own=.004, gap=.007).reshape(nv, nu, 3))
+def picture(out, azs=(-25, 65, 180), size=(560, 1000), at=(0, 0, .94), r=1.05, el=5, lens=50):
     fresh(); V, VT, F, FT, G, W, bat, par = body(); Q, P = pose(bat, par, HANG); D = skin(V[:len(W)], W, bat, Q, P); obs = [(sheet('body', D, F[G == 'body']), (.55, .38, .30))]
     for k, c in (('gown', (.16, .17, .12)), ('sleeve_l', (.07, .15, .10)), ('sleeve_r', (.07, .15, .10)), ('coat', (.05, .12, .08)), ('mantle', (.04, .09, .065)), ('hood', (.04, .09, .065))):
         if os.path.exists(f'{OUT}cloth_{k}.npz'): d = np.load(f'{OUT}cloth_{k}.npz')['P']; h, w = d.shape[:2]; obs.append((sheet(k, d.reshape(-1, 3), grid(w, h, k in LOOP)), c))
     for ob, c in obs: ob.data.materials.append(material(ob.name, color=c, rough=.85))
-    look(out, None, azs=azs, el=el, size=size, samples=12, dist=3.6, at=at, r=r, sun=(3.2, (.9, 0, .7)))
+    look(out, None, azs=azs, el=el, size=size, samples=10, dist=3.6, at=at, r=r, lens=lens, sun=(3.2, (.9, 0, .7)))
 
 if __name__ == '__main__':
     if sys.argv[1] == 'drape': drape(sys.argv[2], float(sys.argv[3]) if len(sys.argv) > 3 else 1.)

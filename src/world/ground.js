@@ -51,7 +51,7 @@ export async function createGround(g, scene, sky, light) {
       if (fine) If(worn0.greaterThan(.02).and(box.x.greaterThan(0)).and(box.x.lessThan(1)).and(box.y.greaterThan(0)).and(box.y.lessThan(1)), () => { const t = texture(tracks, box).grad(gx.xz.div(vec2(26, 13)).mul(light.u.fine), gy.xz.div(vec2(26, 13)).mul(light.u.fine)).toVar(); pressed.assign(t.b); nn.assign(normalize(nn.add(vec3(t.x.mul(2).sub(1), 0, t.y.mul(2).sub(1)).mul(1.25)))); col.mulAssign(vec3(1).sub(vec3(.54, .40, .17).mul(t.b))); ao.mulAssign(t.b.mul(-.34).add(1)); });
       col.mulAssign(mix(float(1), float(.45), wet)); rough.assign(mix(rough, float(.35), wet));
       const sun = lit.mul(pressed.mul(-.85).add(1));
-      return light.shade({ albedo: col, n: nn, v, sun, soft: lamp.rgb.mul(float(.72).add(nn.y.mul(.28))), rough, ao });
+      return light.shade({ albedo: col, n: nn, v, sun, soft: lamp.rgb.mul(float(.72).add(nn.y.mul(.28))).mul(light.contact(p, base)), rough, ao });
     })();
     m.colorNode = hazed(pos, m.colorNode); return m;
   };

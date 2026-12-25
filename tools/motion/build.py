@@ -29,6 +29,10 @@ CHILD = {'upperarm': 'lowerarm', 'lowerarm': 'hand', 'thigh': 'calf', 'calf': 'f
 def smooth(x, w):
     k = np.hanning(w + 2)[1:-1]; k /= k.sum(); p = w // 2; return np.stack([np.convolve(np.pad(x[:, i], p, 'edge'), k, 'valid') for i in range(x.shape[1])], 1)
 
+def smooth_on(x, w):
+    """The same, but the ends run on at their own speed instead of slowing down."""
+    p = min(w // 2, len(x) - 1); a, b = 2 * x[:1] - x[p:0:-1], 2 * x[-1:] - x[-2:-p - 2:-1]; k = np.hanning(2 * p + 3)[1:-1]; k /= k.sum(); y = np.concatenate([a, x, b]); return np.stack([np.convolve(y[:, i], k, 'valid') for i in range(x.shape[1])], 1)
+
 def retarget(path):
     m = glb.load(path, FPS); G, X = glb.world(m); si = {n: i for i, n in enumerate(m['names'])}; MAP = STY if 'Hips' in si else CMU; src = {n: si[MAP[n]] for n in BN[:NB]}; so = m['offsets']; T = len(G); W = np.zeros((T, NB, 4))
     for n in BN[:NB]:
@@ -65,7 +69,7 @@ def reach(W, P, s, goal):
 
 def split(c):
     """The path on the ground (smoothed) and the body relative to it, bones relative to their parents."""
-    W, hip = c['W'], c['hip']; P = fk(W, hip); mid = (P[:, BI['spine_02']] * .5 + P[:, 0] * .5)[:, [0, 2]]; f = rot(W[:, 0], np.broadcast_to([0, 0, 1.], hip.shape)) + rot(W[:, BI['spine_02']], np.broadcast_to([0, 0, 1.], hip.shape)); n = len(W); w1, w2 = min(15, n // 2 * 2 - 1), min(31, n // 2 * 2 - 1); root = smooth(mid, w1); f = smooth(unit(f[:, [0, 2]]), w2); yaw = np.unwrap(np.arctan2(f[:, 0], f[:, 1])); q = conj(yaw_q(yaw)); L = np.zeros_like(W)
+    W, hip = c['W'], c['hip']; P = fk(W, hip); mid = (P[:, BI['spine_02']] * .5 + P[:, 0] * .5)[:, [0, 2]]; f = rot(W[:, 0], np.broadcast_to([0, 0, 1.], hip.shape)) + rot(W[:, BI['spine_02']], np.broadcast_to([0, 0, 1.], hip.shape)); n = len(W); w1, w2 = min(15, n // 2 * 2 - 1), min(31, n // 2 * 2 - 1); root = smooth_on(mid, w1); f = smooth(unit(f[:, [0, 2]]), w2); yaw = np.unwrap(np.arctan2(f[:, 0], f[:, 1])); q = conj(yaw_q(yaw)); L = np.zeros_like(W)
     for i in range(NB): L[:, i] = mul(q, W[:, i]) if i == 0 else mul(conj(W[:, PAR[i]]), W[:, i])
     h = rot(q, np.stack([hip[:, 0] - root[:, 0], hip[:, 1], hip[:, 2] - root[:, 1]], 1)); return dict(L=L, hip=h, root=root, yaw=yaw, contact=c['contact'])
 
@@ -73,8 +77,20 @@ def find(key): f = g_.glob(M + key + '-*_skeleton.glb') + g_.glob(M + key + '_sk
 # clip, from s, to s, share of speed it is played at
 WALK = [(f'16_{i:02d}', 0, 99) for i in (*range(11, 35), 47, 58)] + [('69_01', 0, 99), ('69_03', 0, 99), ('69_05', 0, 99), ('69_12', 0, 40), ('69_13', 0, 39), ('69_16', 0, 99), ('69_18', 0, 99)] + [(f'69_{i}', 0, 99) for i in (20, 22, 24, 26, 28, 31)] + [('69_36', 0, 24), ('69_42', 0, 24), ('69_48', 0, 24), ('69_52', 0, 99), ('69_59', 0, 99), ('69_56', 0, 99), ('133_11', 0, 99), ('133_12', 0, 99), ('104_30', .4, 11), ('104_32', .4, 12.7), ('82_09', 0, 99)]
 RUN = [(f'16_{i:02d}', 0, 99) for i in (8, *range(35, 47), *range(48, 55), 57)] + [(f'09_{i:02d}', 0, 99) for i in (1, 3, 5, 8, 9, 11)] + [(f'35_{i}', 0, 99) for i in (17, 19, 20, 22, 24, 26)] + [(f'127_{i:02d}', 0, 99) for i in (3, 4, 5, 6, 8, 9, 10, 11, 12, 15, 16, 17, 18, 19, 20)] + [(f'104_{i:02d}', 0, 99) for i in (6, 8, 9, 10, 53, 54, 55, 56, 57)] + [('143_02', 0, 99), ('143_03', 0, 99)]
+# arm gestures: only the body above the hips is used, laid over whatever the legs do
+CAST = [('120_03', 0, 99), ('120_04', 0, 60), ('81_10', 0, 99), ('56_08', 0, 99)]
+GESTURES = dict(push=('81_10', 1.55, 3.6), fling=('120_04', 17.55, 18.45), raise_=('120_04', 19.95, 21.0))
+def write(clips):
+    """Bones' turns as three 16-bit numbers each, the path in plain floats."""
+    blob = bytearray(); rows = []; at = 0; keep = [c for c in clips if c['name'] not in {n for n, *_ in CAST}]; by = {c['name']: c for c in clips}
+    for k, (n, a, b) in GESTURES.items(): c = by[n]; i, j = int(a * FPS), int(b * FPS); keep.append({**{q: v[i:j] for q, v in c.items() if q != 'name'}, 'name': k})
+    for c in keep: rows.append([c['name'], at, len(c['L'])]); at += len(c['L'])
+    cat = lambda k: np.concatenate([c[k] for c in keep]); q = cat('L').astype('f8'); q /= np.linalg.norm(q, axis=-1, keepdims=True); q *= np.where(q[..., 3:] < 0, -1, 1); parts = {}
+    for name, a in (('turns', np.round(q[..., :3] * 32767).astype('i2')), ('hip', np.round(cat('hip') * 16384).astype('i2')), ('root', cat('root').astype('f4')), ('yaw', np.concatenate([np.unwrap(c['yaw']) for c in keep]).astype('f4')), ('contact', (cat('contact') @ [1, 2]).astype('u1'))):
+        blob.extend(b'\0' * (-len(blob) % 4)); parts[name] = [len(blob), a.size, a.dtype.name]; blob.extend(np.ascontiguousarray(a).tobytes())
+    d = R + '/public/assets/magus/'; os.makedirs(d, exist_ok=True); open(d + 'motion.bin', 'wb').write(blob); json.dump(dict(fps=FPS, frames=at, bones=NB, clips=rows, gestures=list(GESTURES), parts=parts), open(d + 'motion.json', 'w'), separators=(',', ':')); print('motion.bin', len(blob) >> 10, 'KB,', at, 'frames')
 if __name__ == '__main__':
     clips = []; 
-    for n, a, b in WALK + RUN:
+    for n, a, b in WALK + RUN + CAST:
         c = split(retarget(find(n))); T = len(c['L']); i, j = int(a * FPS), min(int(b * FPS), T); c = {k: v[i:j] for k, v in c.items()}; c['name'] = n; clips.append(c)
-    print(len(clips), 'clips', sum(len(c['L']) for c in clips) / FPS, 's'); import pickle; pickle.dump(clips, open(OUT + 'clips.pkl', 'wb'))
+    print(len(clips), 'clips', sum(len(c['L']) for c in clips) / FPS, 's'); import pickle; pickle.dump(clips, open(OUT + 'clips.pkl', 'wb')); write(clips)

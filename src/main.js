@@ -7,6 +7,7 @@ import { createThings } from './world/things.js';
 import { createAir } from './world/air.js';
 import { createFilm } from './film.js';
 import { createGovernor } from './governor.js';
+import { createMagus } from './magus/magus.js';
 import { createControls } from './controls.js';
 import { createBench, PLAN } from './test/bench.js';
 import { show, asText } from './test/report.js';
@@ -22,14 +23,14 @@ let writing = false, queued = null, savedOk = false;
 async function push(r) { if (!db) return; queued = r; if (writing) return; writing = true; while (queued) { const x = JSON.parse(JSON.stringify(queued)); queued = null; try { await db.doc('runs/' + x.id).set(x); savedOk = true; } catch (e) { savedOk = false; note('save: ' + (e?.message ?? e)); } } writing = false; }
 const save = (r, small) => { r.errors = errors; try { localStorage.setItem(KEY, JSON.stringify(r)); } catch { /* full or off */ } if (!small) push(r); };
 
-let g, scene, camera, sky, light, ground, things, air, film, view, governor, bench, controls, facts, mode = 'load', loadSeconds;
+let g, scene, camera, sky, light, ground, things, air, film, magus, view, governor, bench, controls, facts, mode = 'load', loadSeconds;
 const setView = () => { const [x, z] = view.eye; camera.position.set(x, view.y, z); camera.lookAt(view.at[0], view.atY, view.at[1]); camera.updateMatrixWorld(true); };
 // a wide phone sees what the painting sees; a narrow one keeps the oak, the path and the hamlet
 const size = () => { const w = innerWidth, h = innerHeight; if (!w || !h) return; g.renderer.setPixelRatio(Math.min(devicePixelRatio * (q.has('ss') ? +q.get('ss') : 1), 1080 / Math.min(w, h))); g.renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w > h ? view.fov : 58; camera.updateProjectionMatrix(); film.cut(); };
 const D = new THREE.Vector3(), P = new THREE.Vector3();
 function draw() {
   camera.getWorldDirection(D); D.y = 0; D.normalize(); const { x, z } = camera.position, fresh = light.shadow.follow(P.set(x, ground.height(x, z), z), D);
-  things.choose(camera); air.follow(camera); if (fresh) { things.chooseCasters(camera.position); light.shadow.draw(); } film.render();
+  things.choose(camera); air.follow(camera); if (fresh) { things.chooseCasters(camera.position); light.shadow.draw(); } magus.draw(camera); film.render();
 }
 
 async function boot() {
@@ -38,10 +39,10 @@ async function boot() {
   scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(40, 1, .12, 18000);
   if (g.gpu) { const d = g.renderer.backend.device; d.lost.then(i => { note('device lost: ' + i.message); $('hud').hidden = false; $('hud').firstElementChild.textContent = 'The graphics chip stopped. Reload the page to go on.'; }); d.addEventListener('uncapturederror', e => note(e.error.message)); }
   sky = await createSky(g, scene); light = await createLight(g, sky); sky.u.sunDir.value.copy(light.dir); ground = await createGround(g, scene, sky, light); things = await createThings(g, scene, sky, light, ground);
-  view = things.place.view; film = createFilm(g, scene, camera, sky, light, ground); air = createAir(g, scene, sky, light, things, things.texOf.leaf[0], film, ground); governor = createGovernor({ g, film, things }); let t; addEventListener('resize', () => { clearTimeout(t); t = setTimeout(size, 120); }); size(); setView();
+  view = things.place.view; film = createFilm(g, scene, camera, sky, light, ground); magus = await createMagus(g, scene, sky, light, ground, film); magus.set(-110.4, 3.9, 1.70); air = createAir(g, scene, sky, light, things, things.texOf.leaf[0], film, ground); governor = createGovernor({ g, film, things }); let t; addEventListener('resize', () => { clearTimeout(t); t = setTimeout(size, 120); }); size(); setView();
   if (q.has('scale')) { film.scale = +q.get('scale'); things.u.lod = +(q.get('lod') ?? 1); governor.step = () => {}; } if (q.has('quick')) g.quickMs = +q.get('quick') || 60;
   controls = createControls($('pad'), camera, ground); bench = createBench({ g, film, things, governor, camera, draw }); facts = await g.facts(); draw();
-  Object.assign(self, { dbg: { g, scene, camera, sky, light, ground, things, air, film, governor, bench, controls, THREE, errors, frame: draw, setView, asText } }); loadSeconds = (performance.now() - began) / 1000; mode = 'idle'; let was = 0;
+  Object.assign(self, { dbg: { g, scene, camera, sky, light, ground, things, air, film, magus, governor, bench, controls, THREE, errors, frame: draw, setView, asText } }); loadSeconds = (performance.now() - began) / 1000; mode = 'idle'; let was = 0;
   const tick = now => { requestAnimationFrame(tick); if (self.pause || mode === 'test' || mode === 'load' || !governor.due(now)) return; const dt = Math.min(.05, (now - was) / 1000); was = now; if (controls.on) controls.update(dt); g.renderer.info.reset(); draw(); governor.sent(); governor.step(); self.drawn = (self.drawn ?? 0) + 1; };
   requestAnimationFrame(tick); intro();
 }

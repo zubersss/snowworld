@@ -1,6 +1,6 @@
 // The valley's light: one live sun with soft shadows close by, and Blender's baked light everywhere else.
 import * as THREE from 'three/webgpu';
-import { Fn, vec2, vec3, vec4, float, int, uniform, texture, texture3D, mix, max, min, abs, dot, clamp, sqrt, smoothstep, step, normalize, sin, cos, select, exp, time, screenCoordinate, If } from 'three/tsl';
+import { Fn, vec2, vec3, vec4, float, int, uniform, uniformArray, texture, texture3D, mix, max, min, abs, dot, clamp, sqrt, smoothstep, step, normalize, sin, cos, select, exp, time, screenCoordinate, If } from 'three/tsl';
 
 const TOP = 1.2, HALF = 176, SIZE = 2048;
 export async function createLight(g, sky, name = 'sunset') {
@@ -35,8 +35,24 @@ export async function createLight(g, sky, name = 'sunset') {
     let sum = float(0); for (let i = 0; i < 8; i++) { const a = i * 2.39996, d = Math.sqrt((i + .5) / 8); sum = sum.add(look(o(Math.cos(a) * d, Math.sin(a) * d))); } return sum.mul(.125);
   });
   const inside = p => { const c = u.shadowMat.mul(vec4(p, 1)).xy.sub(.5).abs(); return float(1).sub(smoothstep(.43, .49, max(c.x, c.y))); };
+  // --- a second, small and fine shadow picture that travels with the magus and is drawn every frame --------
+  const OWN = 1024, ownTarget = new THREE.RenderTarget(OWN, OWN, { depthBuffer: true, type: THREE.UnsignedByteType, format: THREE.RedFormat, generateMipmaps: false }), ownDepth = new THREE.DepthTexture(OWN, OWN, THREE.FloatType); ownDepth.compareFunction = THREE.LessEqualCompare; ownDepth.minFilter = ownDepth.magFilter = THREE.LinearFilter; ownTarget.depthTexture = ownDepth;
+  const ownCam = new THREE.OrthographicCamera(-1.55, 1.55, 1.55, -1.55, .1, 46), ownU = { mat: uniform(new THREE.Matrix4()), on: uniform(0), balls: uniformArray([0, 1, 2].map(() => new THREE.Vector4(0, -1e4, 0, .1)), 'vec4') };
+  const own = {
+    casters: new THREE.Scene(), u: ownU,
+    draw(at) { ownCam.position.copy(at).addScaledVector(dir, 4); ownCam.up.set(0, 1, 0); ownCam.lookAt(at); ownCam.updateMatrixWorld(true); ownCam.updateProjectionMatrix(); const r = g.renderer, was = r.getRenderTarget(); r.setRenderTarget(ownTarget); r.render(own.casters, ownCam); r.setRenderTarget(was); const z = g.gpu ? [1, 0] : [.5, .5]; ownU.mat.value.set(.5, 0, 0, .5, 0, -.5, 0, .5, 0, 0, z[0], z[1], 0, 0, 0, 1).multiply(ownCam.projectionMatrix).multiply(ownCam.matrixWorldInverse); ownU.on.value = 1; },
+  };
+  const owned = Fn(([p, nl]) => {
+    const s = float(1).toVar(); If(ownU.on.greaterThan(.5), () => {
+      const c = ownU.mat.mul(vec4(p, 1)).xyz.toVar(), e = max(abs(c.x.sub(.5)), abs(c.y.sub(.5)));
+      If(e.lessThan(.485).and(c.z.greaterThan(.0)).and(c.z.lessThan(1)), () => {
+        c.z.subAssign(float(.00022).add(float(.0005).mul(float(1).sub(nl)))); const q = noise().mul(6.2832), a = sin(q), b = cos(q), r = float(1.3).add(c.z.sub(.09).max(0).mul(22)).div(OWN); let sum = float(0);      // the shadow softens as it runs out across the snow
+        for (let i = 0; i < 6; i++) { const t = i * 2.39996, d = Math.sqrt((i + .5) / 6), x = Math.cos(t) * d, y = Math.sin(t) * d; sum = sum.add(texture(ownDepth, c.xy.add(vec2(b.mul(x).sub(a.mul(y)), a.mul(x).add(b.mul(y))).mul(r))).compare(c.z).r); } s.assign(mix(sum.div(6), float(1), smoothstep(.40, .485, e)));
+      }); }); return s; });
+  // soft shade where he stands: each ball hides part of the sky from the ground beside it
+  const contact = Fn(([p, n]) => { const k = float(1).toVar(); for (let i = 0; i < 3; i++) { const b = ownU.balls.element(i), d = b.xyz.sub(p), l2 = max(dot(d, d), b.w.mul(b.w)); k.mulAssign(float(1).sub(max(dot(n, d.div(sqrt(l2))), 0).mul(b.w.mul(b.w).div(l2)).mul(.92))); } return k; });
   // `far` is the baked answer, used outside the live area
-  const sunAt = Fn(([p, nl, wide, far]) => { const k = inside(p), s = far.toVar(); If(k.greaterThan(.001).and(nl.greaterThan(.001)), () => { s.assign(mix(far, live(p, nl, wide), k)); }); return s; });
+  const sunFrom = Fn(([p, nl, wide, far]) => { const k = inside(p), s = far.toVar(); If(k.greaterThan(.001).and(nl.greaterThan(.001)), () => { s.assign(mix(far, live(p, nl, wide), k)); }); return s; }), sunAt = (p, nl, wide, far) => sunFrom(p, nl, wide, far).mul(owned(p, nl));
 
   // --- baked light in the air: call in the vertex stage ---------------------------------------------
   const cell = (p, h, f0, f1, f2, layers) => vec3(p.xz.add(HALF).div(HALF * 2), clamp(sqrt(max(h.sub(f0), 0).mul(4 * f2).add(f1 * f1)).sub(f1).div(2 * f2), 0, layers - 1).add(.5).div(layers));
@@ -48,12 +64,12 @@ export async function createLight(g, sky, name = 'sunset') {
 
   // --- one material response for everything: soft light + sun + a sheen for rough or wet things ------
   /** albedo, normal, view (towards the eye), sun 0..1, soft light; thin = light that comes through (leaves). */
-  const shade = ({ albedo, n, v, sun, soft, rough = float(.8), spec = float(.04), thin = null, ao = float(1) }) => {
+  const shade = ({ albedo, n, v, sun, soft, rough = float(.8), spec = float(.04), thin = null, ao = float(1), gloss = null }) => {
     const L = u.sunDir, nl = dot(n, L), h = normalize(L.add(v)), nh = max(dot(n, h), 0), a2 = rough.mul(rough).max(.03), k = nh.mul(nh).mul(a2.mul(a2).sub(1)).add(1), D = a2.mul(a2).div(k.mul(k)), f = spec.add(float(1).sub(spec).mul(float(1).sub(max(dot(v, h), 0)).pow(5)));
-    let direct = albedo.mul(max(nl, 0)).add(D.mul(f).mul(.25).mul(max(nl, 0)).div(max(dot(n, v), .25)));
+    let direct = albedo.mul(max(nl, 0)).add(D.mul(f).mul(gloss ?? float(1)).mul(.25).mul(max(nl, 0)).div(max(dot(n, v), .25)));
     if (thin) { const through = max(dot(v.negate(), L), 0).pow(4).mul(1.6).add(.55); direct = direct.add(albedo.mul(thin).mul(max(nl.negate(), 0).mul(.75).add(.18)).mul(through)); }
     const rim = float(1).sub(max(dot(n, v), 0)).pow(4).mul(float(1).sub(rough)).mul(.5).add(spec); // sky seen in the surface at a low angle
     return direct.mul(u.sun).mul(sun).add(soft.mul(albedo.add(rim)).mul(ao));
   };
-  return { u, dir, info, near, shadow, look, sunAt, sunBaked, airAt, ambient, ground, shade, noise };
+  return { u, dir, info, near, shadow, own, contact, look, sunAt, sunFrom, sunBaked, airAt, ambient, ground, shade, noise };
 }
