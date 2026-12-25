@@ -82,7 +82,7 @@ async function test() {
   const mm = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`; let shown = 0;
   try {
     await bench.warm(+(q.get('warm') ?? 25), p => hud('Warming the chip up', p)); if (!bench.stopped) await bench.quick(PLAN, r, (n, i, k) => hud(`${n}  ${i + 1} of ${k}`, i / k), save);
-    if (!bench.stopped) await bench.steady(+(q.get('min') ?? 5), r, (el, total, s, scale) => { if (performance.now() - shown < 500) return; shown = performance.now(); const b = s.bins.at(-1); hud(`${mm(el)} of ${mm(total)}   ${b ? b.fps.toFixed(1) + ' frames a second   ' : ''}${Math.round(1080 * scale)}p`, el / total); }, save);
+    if (!bench.stopped) await bench.steady(+(q.get('min') ?? 5), r, (el, total, s, scale) => { if (performance.now() - shown < 500) return; shown = performance.now(); const b = s.bins.at(-1); hud(`${mm(el)} of ${mm(total)}   ${b ? b.fps.toFixed(1) + ' frames a second   ' : ''}${Math.round(Math.min(lines, 1080) * scale)}p`, el / total); }, save);
   } catch (e) { note(e.stack ?? e.message); }
   r.now = null; save(r); awake(false); corner(null); $('hud').hidden = true; bench.apply({}); weather.set(null); governor.set(5); play.home(); mode = 'idle'; self.lastReport = r;
   for (let i = 0; i < 20 && db && (writing || queued); i++) await new Promise(k => setTimeout(k, 150)); show($('out'), r, { saved: savedOk, onWalk: () => openView(), onAgain: test }); $('out').hidden = false;

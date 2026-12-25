@@ -9,11 +9,12 @@ export function createGovernor({ g, film, things }) {
   return {
     set, get rung() { return rung; }, get ms() { return ms; }, get behind() { return busy > 2; },
     /** Is it time for the next frame? Keeps an even beat whatever the screen's own rate is. */
-    due(now) { if (now - last < 1000 / 30 - 4.3) return false; if (last && now - last < 200) gaps.push(now - last); if (gaps.length > 60) gaps.shift(); last = now; return busy <= 2; },
+    due(now) { if (now - last < 1000 / 30 - 4.3) return false; if (last && now - last < 1500) gaps.push(now - last); if (gaps.length > 60) gaps.shift(); last = now; return busy <= 2; },
     sent() { const t = performance.now(); busy++; const done = () => { busy--; lags.push(performance.now() - t); if (lags.length > 60) lags.shift(); }; dev ? dev.queue.onSubmittedWorkDone().then(done) : setTimeout(done, 0); },
     step() {
-      const now = performance.now(); if (now - changed < 1200 || gaps.length < 30) return; ms = mid(lags, .75); const late = gaps.filter(x => x > 42).length / gaps.length;
-      if (late > .10 || (dev && ms > 75)) { if (rung === tried) wait = Math.min(120000, wait * 2.2); set(rung + (late > .35 ? 2 : 1)); calm = now; }      // a step up that did not hold is not tried again soon
+      const now = performance.now(); if (now - changed < 1200 || (gaps.length < 30 && !(gaps.length > 5 && gaps.reduce((a, b) => a + b, 0) > gaps.length * 90))) return;       // crawling is seen after a few frames, a small stutter after thirty
+      ms = mid(lags, .75); const late = gaps.filter(x => x > 42).length / gaps.length;
+      if (late > .10 || (dev && ms > 75)) { if (rung === tried) wait = Math.min(120000, wait * 2.2); set(rung + (mid(gaps, .5) > 90 ? 4 : late > .35 ? 2 : 1)); calm = now; }      // a step up that did not hold is not tried again soon
       else if (late > .034) calm = now; else if (rung && now - (calm || (calm = now)) > wait) { set(rung - 1); tried = rung; calm = now; }
     },
   };

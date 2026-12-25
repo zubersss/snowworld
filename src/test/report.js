@@ -10,7 +10,7 @@ export function judge(r) {
 }
 export function asText(r) {
   const j = judge(r), L = [`OVERLOOK SPEED TEST ${r.id}`, `${r.facts.api} | ${r.facts.gpu} | ${r.facts.view} x${r.facts.dpr} | timers ${r.facts.timers} | astc ${r.facts.astc}`, `load ${f1(r.loadSeconds ?? 0)} s | ${r.canvas}`];
-  for (const t of r.tests) L.push(`${t.group} ${t.label}: ${t.error ? 'ERROR ' + t.error : `${t.ms} ms (chip ${t.chip}, cpu ${t.cpu}, ${Math.round(t.tris / 1000)}k tris, ${t.draws} draws)`}`);
+  for (const t of r.tests) L.push(`${t.group} ${t.label}: ${t.error ? 'ERROR ' + t.error : `${t.ms} ms (chip ${t.chip}, cpu ${t.cpu}, ${Math.round(t.tris / 1000)}k tris, ${t.draws} draws)${t.parts ? ' [' + t.parts.join(' ') + ']' : ''}`}`);
   for (const t of r.full ?? []) L.push(`ALL @${t.scale}: ${t.error ? 'ERROR ' + t.error : `${t.ms} ms (chip ${t.chip}, cpu ${t.cpu}, ${Math.round(t.tris / 1000)}k tris, ${t.draws} draws)`}`);
   const s = r.steady; if (s) { L.push(`STEADY start ${s.start} battery ${s.battery0} charging ${s.charging} hidden ${s.hidden ?? false}`, 'probes ' + s.probes.map(p => `${p.t}s:${p.ms}`).join(' '), 't fps late% p95 cpu cpu95 lag chip scale lod batt'); for (const b of s.bins) L.push([b.t, b.fps, b.late, b.p95, b.cpu, b.cpu95, b.lag, b.chip, b.scale, b.lod, b.battery].join(' ')); }
   if (r.stoppedAt) L.push('STOPPED DURING ' + r.stoppedAt); if (r.errors?.length) L.push('errors: ' + r.errors.join(' | ')); void j; return L.join('\n');
