@@ -75,7 +75,7 @@ box = (-128, -34, -62, 46); big = (-128, -70, 90, 90); dry = lambda x, z: at(RIV
 out['tussock'] = np.concatenate([plants(1500, box, .42, lambda x, z: D0(x, z) * (noise(x, z, .55, 21) > -.05) * offpath(x, z, 1.25) * dry(x, z), (.55, 1.1), 1, 1), plants(2600, big, 1.1, lambda x, z: open_(x, z) * (noise(x, z, .12, 22) > -.1) * offpath(x, z, 1.4) * dry(x, z) * (away(x, z) > 30), (.8, 1.7), 1, 2)])
 out['tuft'] = plants(2600, box, .3, lambda x, z: D0(x, z) ** 1.5 * offpath(x, z, .75) * dry(x, z), (.6, 1.25), 1, 3)
 out['fern'] = plants(420, box, .75, lambda x, z: D0(x, z) * (noise(x, z, .3, 23) > .02) * offpath(x, z, 1.7), (.7, 1.35), 2, 4)
-out['litter'] = plants(1500, (-124, -12, -84, 26), .62, lambda x, z: np.clip(1.3 - away(x, z) / 26, 0, 1) * np.where(at(D, x, z) < .7, .45, 1), (.85, 1.2), 3, 5)
+out['litter'] = plants(1500, (-124, -12, -84, 26), .62, lambda x, z: np.clip(1.3 - away(x, z) / 26, 0, 1) * np.where(at(D, x, z) < .85, .10, 1), (.85, 1.2), 3, 5)
 b = plants(700, (-128, -120, 120, 120), 2.6, lambda x, z: (.25 + .6 * (noise(x, z, .08, 25) > 0)) * offpath(x, z, 2.6) * dry(x, z) * clear(x, z), (.75, 1.5), 3, 6); lim = np.tan(np.radians(np.minimum(ceiling(bearing(b[:, 0], b[:, 2])), 40))) * away(b[:, 0], b[:, 2]) + ey - b[:, 1]; out['bush'] = b[(b[:, 4] * 2.0 < lim) & (away(b[:, 0], b[:, 2]) > 8)]
 out['stone'] = plants(420, (-128, -120, 120, 120), 2.2, lambda x, z: (.12 + .8 * np.clip(slope(x, z) - .4, 0, 1)) * offpath(x, z, 1.6) * (away(x, z) > 9), (.25, .95), 13, 7)
 out['stick'] = plants(160, box, 1.2, lambda x, z: D0(x, z) * woodland(x, z), (.6, 1.3), 3, 8)

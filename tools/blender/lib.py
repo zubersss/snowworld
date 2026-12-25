@@ -32,7 +32,7 @@ def load(name, file=None):
         if 'mesh' in nd:
             for p in g['meshes'][nd['mesh']]['primitives']:
                 P = acc(p['attributes']['POSITION']); P = (P @ W[:3, :3].T + W[:3, 3]).astype('f4'); mt = g['materials'][p['material']]['name'] if 'material' in p else ''
-                out.append((nd.get('name') or g['meshes'][nd['mesh']].get('name', ''), mt, P, acc(p['attributes']['TEXCOORD_0']), acc(p['indices']).reshape(-1, 3).astype('i4')))
+                out.append((nd.get('name') or g['meshes'][nd['mesh']].get('name', ''), mt, P, acc(p['attributes']['TEXCOORD_0']) if 'TEXCOORD_0' in p['attributes'] else np.zeros((len(P), 2), 'f4'), acc(p['indices']).reshape(-1, 3).astype('i4')))
         for c in nd.get('children', []): visit(c, W)
     for n in g['scenes'][g.get('scene', 0)]['nodes']: visit(n, np.eye(4))
     return out

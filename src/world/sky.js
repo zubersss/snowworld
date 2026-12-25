@@ -4,7 +4,7 @@ import { Fn, vec2, vec3, float, uniform, texture, atan, asin, max, exp, cameraPo
 
 export async function createSky(g, scene, name = 'sunset') {
   const tex = await g.hdr(name); tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.ClampToEdgeWrapping; tex.generateMipmaps = false;
-  const u = { haze: uniform(.0011), fall: uniform(.016), tint: uniform(new THREE.Vector3(.80, .86, 1.10)), start: uniform(10), gain: uniform(1), sunDir: uniform(new THREE.Vector3(0, 1, 0)), glow: uniform(.35) };
+  const u = { haze: uniform(.00062), fall: uniform(.016), tint: uniform(new THREE.Vector3(.62, .74, .98)), start: uniform(14), gain: uniform(1), sunDir: uniform(new THREE.Vector3(0, 1, 0)), glow: uniform(.5) };
   // rows are packed towards the skyline: v = sqrt(height / 90 degrees)
   const at = Fn(([d]) => { const el = asin(clamp(d.y, 0, 1)).div(Math.PI / 2); return texture(tex, vec2(atan(d.x, d.z.negate()).div(Math.PI * 2), sqrt(el).mul(399 / 400).add(.5 / 400))).level(0).rgb.mul(u.gain); });
   const dome = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide, depthWrite: false, fog: false }));
@@ -14,6 +14,6 @@ export async function createSky(g, scene, name = 'sunset') {
     const v = p.sub(cameraPosition), dist = v.length(), dy = v.y.mul(u.fall), base = exp(cameraPosition.y.mul(u.fall).negate()), flat = abs(dy).lessThan(.01), h = select(flat, float(1), float(1).sub(exp(dy.negate())).div(select(flat, float(1), dy)));
     return float(1).sub(exp(max(dist.sub(u.start), 0).mul(u.haze).mul(base).mul(h).negate()));
   });
-  const colour = Fn(([p]) => { const d = normalize(p.sub(cameraPosition)), c = at(normalize(vec3(d.x, .055, d.z))); return c.mul(u.tint).mul(float(1).add(max(dot(d, u.sunDir), 0).pow(12).mul(u.glow))); });
+  const colour = Fn(([p]) => { const d = normalize(p.sub(cameraPosition)), c = at(normalize(vec3(d.x, .17, d.z))); return c.mul(u.tint).mul(float(1).add(max(dot(d, u.sunDir), 0).pow(5).mul(u.glow))); });
   return { u, at, amount, colour, dome };
 }

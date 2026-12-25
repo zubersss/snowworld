@@ -1,7 +1,7 @@
 // The camera's film: small sharp frames, each nudged by part of a pixel and gathered over time into a full-size picture,
 // then sun shafts through the haze, a soft glow, a filmic curve and the paintings' palette.
 import * as THREE from 'three/webgpu';
-import { Fn, vec2, vec3, vec4, float, ivec2, uniform, uv, texture, mix, min, max, exp, clamp, dot, smoothstep, normalize, getViewPosition, getScreenPosition, renderOutput, interleavedGradientNoise, screenCoordinate, Loop, If, sqrt, select, abs, luminance } from 'three/tsl';
+import { Fn, vec2, vec3, vec4, float, ivec2, uniform, uv, texture, mix, min, max, exp, clamp, dot, smoothstep, normalize, getViewPosition, getScreenPosition, interleavedGradientNoise, screenCoordinate, screenUV, Loop, If, sqrt, select, abs, luminance } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 
 const halton = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
@@ -11,9 +11,9 @@ export function createFilm(g, scene, camera, sky, light, ground) {
   const rt = (depth, type = THREE.HalfFloatType, format = THREE.RGBAFormat) => { const t = new THREE.RenderTarget(4, 4, { type, format, depthBuffer: depth, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false }); if (depth) { t.depthTexture = new THREE.DepthTexture(4, 4, THREE.FloatType); } return t; };
   const shot = rt(true); if (small) shot.texture.internalFormat = 'rg11b10ufloat'; const rays = rt(false), past = [rt(false), rt(false)];
   const u = {
-    exposure: uniform(1.12), shafts: uniform(.0062), bloom: uniform(.10), contrast: uniform(1.42), sat: uniform(.90), vignette: uniform(.16), sharpen: uniform(.45), hold: uniform(1),
-    shadow: uniform(new THREE.Vector3(.085, .062, .115)), light: uniform(new THREE.Vector3(.955, .935, .895)), mid: uniform(new THREE.Vector3(.004, -.010, .030)),
-    size: uniform(new THREE.Vector2(4, 4)), out: uniform(new THREE.Vector2(4, 4)), jitter: uniform(new THREE.Vector2()), invProj: uniform(new THREE.Matrix4()), proj: uniform(new THREE.Matrix4()), world: uniform(new THREE.Matrix4()), prevView: uniform(new THREE.Matrix4()), prevProj: uniform(new THREE.Matrix4()), eye: uniform(new THREE.Vector3()), fresh: uniform(1),
+    exposure: uniform(1 / .30), shafts: uniform(.0011), bloom: uniform(.07), contrast: uniform(1), sat: uniform(1.1), vignette: uniform(.10), sharpen: uniform(.45), hold: uniform(1),
+    shadow: uniform(new THREE.Vector3(.215, .185, .225)), light: uniform(new THREE.Vector3(1.0, .985, .96)),
+    size: uniform(new THREE.Vector2(4, 4)), out: uniform(new THREE.Vector2(4, 4)), jitter: uniform(new THREE.Vector2()), invProj: uniform(new THREE.Matrix4()), proj: uniform(new THREE.Matrix4()), world: uniform(new THREE.Matrix4()), prevView: uniform(new THREE.Matrix4()), prevProj: uniform(new THREE.Matrix4()), view: uniform(new THREE.Matrix4()), eye: uniform(new THREE.Vector3()), fresh: uniform(1),
   };
   const colour = texture(shot.texture), depth = texture(shot.depthTexture), beam = texture(rays.texture), old = texture(past[0].texture), done = texture(past[1].texture);
   const pass = node => { const m = new THREE.NodeMaterial(); m.depthTest = m.depthWrite = false; m.fragmentNode = node; return new THREE.QuadMesh(m); };
@@ -21,17 +21,17 @@ export function createFilm(g, scene, camera, sky, light, ground) {
   // --- sun shafts: a march through the haze, asking at each step whether the sun gets there ------------
   const STEPS = 12;
   const shaftPass = pass(Fn(() => {
-    const p = uv(), d = depth.sample(p).r, w = u.world.mul(vec4(getViewPosition(p, d, u.invProj), 1)).xyz, ray = w.sub(u.eye), len = min(ray.length(), 190), dir = normalize(ray), q = light.noise(), sum = float(0).toVar();
+    const p = uv(), d = depth.sample(p).r, w = u.world.mul(vec4(getViewPosition(p, d, u.invProj), 1)).xyz, ray = w.sub(u.eye), far = ray.length(), len = min(far, 190), dir = normalize(ray), q = light.noise(), sum = float(0).toVar();
     Loop(STEPS, ({ i }) => {
       const a = float(i).add(q).div(STEPS), t = a.mul(a).mul(len), dt = a.mul(2).mul(len).div(STEPS), at = u.eye.add(dir.mul(t)).toVar(), c = light.u.shadowMat.mul(vec4(at, 1)).xyz.toVar(), e = max(abs(c.x.sub(.5)), abs(c.y.sub(.5))), s = float(0).toVar();
       If(e.lessThan(.49), () => { s.assign(light.look(c)); }).Else(() => { s.assign(light.sunBaked(at, max(at.y.sub(texture(ground.heightTex, ground.mapUV(at.xz)).level(0).r), 0))); });
       sum.addAssign(s.mul(dt).mul(exp(max(at.y, 0).mul(-.018))));
     });
-    const k = max(dot(dir, light.u.sunDir), 0), phase = k.pow(6).mul(1.5).add(k.pow(2).mul(.35)).add(.12); return vec4(sum.mul(phase).mul(u.shafts), 0, 0, 1);
+    const k = max(dot(dir, light.u.sunDir), 0), phase = k.pow(6).mul(1.6).add(k.pow(2).mul(.35)).add(.05); return vec4(sum.mul(phase).mul(u.shafts).mul(select(far.greaterThan(9000), float(.08), float(1))), 0, 0, 1);
   })());
 
   // --- gathering over time ----------------------------------------------------------------------------
-  const sun = vec3(1, .74, .52), weigh = c => c.div(max(c.r, max(c.g, c.b)).add(1)), unweigh = c => c.div(max(float(1).sub(max(c.r, max(c.g, c.b))), .002));
+  const sun = vec3(1, .82, .64), weigh = c => c.div(max(c.r, max(c.g, c.b)).add(1)), unweigh = c => c.div(max(float(1).sub(max(c.r, max(c.g, c.b))), .002));
   const gather = pass(Fn(() => {
     const p = uv(), at = p.mul(u.size), tapF = at.sub(vec2(.5).add(u.jitter)).round().toVar(), top = u.size.sub(1), load = o => colour.load(ivec2(clamp(tapF.add(o), vec2(0), top))).rgb;
     let near = float(2).toVar(); const nearAt = tapF.toVar(); for (const o of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) { const q = clamp(tapF.add(vec2(...o)), vec2(0), top).toVar(), z = depth.load(ivec2(q)).r.toVar(); If(z.lessThan(near), () => { near.assign(z); nearAt.assign(q); }); }
@@ -49,24 +49,27 @@ export function createFilm(g, scene, camera, sky, light, ground) {
   const develop = pass(Fn(() => {
     const p = uv(), px = vec2(1).div(u.out), s = o => done.sample(p.add(px.mul(vec2(...o)))).rgb, c = s([0, 0]).toVar(), a = s([0, 1]), b = s([0, -1]), l = s([1, 0]), r = s([-1, 0]), lo = min(c, min(min(a, b), min(l, r))), hi = max(c, max(max(a, b), max(l, r)));
     c.assign(clamp(c.add(c.sub(a.add(b).add(l).add(r).mul(.25)).mul(u.sharpen)), lo, hi)); const v = unweigh(c).add(glow.rgb.mul(u.bloom));
-    const film = renderOutput(vec4(v.mul(u.exposure), 1), THREE.AgXToneMapping, THREE.SRGBColorSpace).rgb.toVar(), g0 = dot(film, vec3(.3, .59, .11));
-    film.assign(clamp(mix(vec3(g0), film, u.sat), .0001, .9999)); const x = film.pow(u.contrast), y = vec3(1).sub(film).pow(u.contrast); film.assign(x.div(x.add(y)));
-    const g1 = dot(film, vec3(.3, .59, .11)), half = g1.mul(float(1).sub(g1)).mul(4); film.assign(mix(u.shadow, u.light, film).add(u.mid.mul(half))); // measured from the paintings: darks end in plum, half tones lean to lavender, lights in soft cream
+    const x = max(v.mul(u.exposure), 1e-5).pow(u.contrast), t = x.div(x.add(1)).toVar(), g0 = dot(t, vec3(.3, .59, .11)); t.assign(clamp(mix(vec3(g0), t, u.sat), 0, 1));     // a film curve that can be run backwards: the sky's colours are set from the paintings through it (tools/film.py)
+    const film = mix(u.shadow, u.light, t).toVar();                                                                     // darks end in lavender, lights in cream
     const q = p.sub(.5); film.mulAssign(float(1).sub(dot(q, q).mul(u.vignette))); return vec4(film.add(interleavedGradientNoise(screenCoordinate.xy).sub(.5).div(255)), 1);
   })());
+
+  // small moving things are drawn sharp, straight onto the finished picture; they look up what stands in front of them
+  const overlay = new THREE.Scene(), here = Fn(() => depth.sample(screenUV).r), film = v => { const x = max(v.mul(u.exposure), 1e-5).pow(u.contrast), t = x.div(x.add(1)), g0 = dot(t, vec3(.3, .59, .11)); return mix(u.shadow, u.light, clamp(mix(vec3(g0), t, u.sat), 0, 1)); };
+  const inFront = p => { const c = u.proj.mul(u.view).mul(vec4(p, 1)); return select(c.z.div(c.w).lessThan(here()), float(1), float(0)); };
 
   let n = 0, scale = .5, outScale = 1, fresh = true, w = 0, h = 0, W = 0, H = 0; const size = new THREE.Vector2(), o = { shafts: true };
   const resize = () => { R.getDrawingBufferSize(size); const a = Math.max(2, Math.round(size.x * scale)), b = Math.max(2, Math.round(size.y * scale)), c = Math.max(2, Math.round(size.x * outScale)), d = Math.max(2, Math.round(size.y * outScale)); if (a !== w || b !== h) { w = a; h = b; shot.setSize(w, h); rays.setSize(w >> 1, h >> 1); u.size.value.set(w, h); } if (c !== W || d !== H) { W = c; H = d; past.forEach(t => t.setSize(W, H)); u.out.value.set(W, H); fresh = true; } };
   return {
-    u, o, get scale() { return scale; }, set scale(v) { scale = v; }, get outScale() { return outScale; }, set outScale(v) { outScale = v; }, get size() { return [w, h, W, H]; }, cut() { fresh = true; }, shot, past,
+    u, o, overlay, film, inFront, get scale() { return scale; }, set scale(v) { scale = v; }, get outScale() { return outScale; }, set outScale(v) { outScale = v; }, get size() { return [w, h, W, H]; }, cut() { fresh = true; }, now: () => past[1 - (n & 1)], shot, past,
     render() {
       resize(); n++; const i = n % 16 + 1, jx = halton(i, 2) - .5, jy = halton(i, 3) - .5; u.jitter.value.set(jx, jy); light.u.frame.value = n % 64; u.fresh.value = fresh ? 1 : 0; fresh = false;
-      camera.updateMatrixWorld(true); camera.clearViewOffset(); u.prevView.value.copy(camera.userData.view ?? camera.matrixWorldInverse); u.prevProj.value.copy(camera.userData.proj ?? camera.projectionMatrix); (camera.userData.view ??= new THREE.Matrix4()).copy(camera.matrixWorldInverse); (camera.userData.proj ??= new THREE.Matrix4()).copy(camera.projectionMatrix); u.proj.value.copy(camera.projectionMatrix); u.world.value.copy(camera.matrixWorld); u.eye.value.copy(camera.position);
+      camera.updateMatrixWorld(true); camera.clearViewOffset(); u.prevView.value.copy(camera.userData.view ?? camera.matrixWorldInverse); u.prevProj.value.copy(camera.userData.proj ?? camera.projectionMatrix); (camera.userData.view ??= new THREE.Matrix4()).copy(camera.matrixWorldInverse); (camera.userData.proj ??= new THREE.Matrix4()).copy(camera.projectionMatrix); u.proj.value.copy(camera.projectionMatrix); u.view.value.copy(camera.matrixWorldInverse); u.world.value.copy(camera.matrixWorld); u.eye.value.copy(camera.position);
       camera.setViewOffset(w, h, jx, jy, w, h); u.invProj.value.copy(camera.projectionMatrixInverse);
       R.setRenderTarget(shot); R.render(scene, camera); camera.clearViewOffset();
       if (o.shafts) { R.setRenderTarget(rays); shaftPass.render(R); } else if (o.was !== o.shafts) { R.setRenderTarget(rays); R.setClearColor(0, 1); R.clear(); } o.was = o.shafts;
       old.value = past[n & 1].texture; done.value = past[1 - (n & 1)].texture; R.setRenderTarget(past[1 - (n & 1)]); gather.render(R);
-      R.setRenderTarget(null); develop.render(R);
+      R.setRenderTarget(null); develop.render(R); if (overlay.children.length) { R.autoClear = false; R.render(overlay, camera); R.autoClear = true; }
     },
   };
 }

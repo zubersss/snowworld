@@ -11,7 +11,7 @@ DIRS = np.array([[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0,
 info = json.load(open(f'{ROOT}/public/assets/sky/{TIME}.json')); core = np.load(V.LAND + 'core.npy'); near = np.load(V.LAND + 'near.npy'); NB = V.SC['near']
 def ground(x, z): q = (x > NB[0]) & (x < NB[2]) & (z > NB[1]) & (z < NB[3]); return np.where(q, nd.map_coordinates(near, [(z - NB[1]) * 4, (x - NB[0]) * 4], order=1, mode='nearest'), nd.map_coordinates(core, [z + 176, x + 176], order=1, mode='nearest'))
 
-V.build(small=False, grow=.7); s = bpy.context.scene; s.render.engine = 'CYCLES'; s.cycles.use_denoising = False; s.cycles.max_bounces = 4; s.cycles.diffuse_bounces = 4; s.cycles.sample_clamp_indirect = 4; s.render.bake.margin = 0; s.render.bake.use_selected_to_active = False
+V.build(small=False, grow=.7); s = bpy.context.scene; s.render.engine = 'CYCLES'; s.cycles.use_denoising = False; s.cycles.max_bounces = 4; s.cycles.transparent_max_bounces = 24; s.cycles.diffuse_bounces = 4; s.cycles.sample_clamp_indirect = 4; s.render.bake.margin = 0; s.render.bake.use_selected_to_active = False
 env = np.load(f'{ROOT}/assets/work/sky/{TIME}.npy'); e = np.roll(env, env.shape[1] // 4, 1)[::-1]; im = bpy.data.images.new('env', e.shape[1], e.shape[0], float_buffer=True); im.colorspace_settings.name = 'Linear Rec.709'; im.pixels.foreach_set(np.dstack([e, np.ones(e.shape[:2])]).astype('f4').ravel())
 w = bpy.data.worlds.new('w'); s.world = w; w.use_nodes = True; t = w.node_tree.nodes.new('ShaderNodeTexEnvironment'); t.image = im; bg = w.node_tree.nodes['Background']; w.node_tree.links.new(t.outputs[0], bg.inputs[0]); w.cycles.sampling_method = 'MANUAL'; w.cycles.sample_map_resolution = 512
 lamp = V.sun(info['az'], info['el'], 1, info['sun'])

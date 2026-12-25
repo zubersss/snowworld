@@ -41,10 +41,12 @@ for (const [name, id] of [['leaves', 'leaves_forest_ground'], ['russet', 'dry_de
 jobs.land = async () => { await ktx('land_kinds', file('land/kinds.png'), { uastc: true }); await ktx('land_normal', file('land/normal.png'), { uastc: true }); };
 jobs.colour = async () => { await ktx('land_colour', file('land/colour.png'), { srgb: true, q: 230 }); await ktx('hills', file('land/hills.png'), { srgb: true, q: 230 }); };
 jobs.leaf = () => ktx('leaf', file('leaves/sheet.png'), { srgb: true, uastc: true });
+jobs.needles = () => ktx('needles', file('firs/needles.png'), { srgb: true, uastc: true });
 for (const t of ['hero', 'oak', 'ash', 'maple', 'fir']) jobs['wood_' + t] = async () => { await ktx(`${t}_a`, file(`models/${t}_wood_ar.png`), { srgb: true, uastc: true }); await ktx(`${t}_n`, file(`models/${t}_wood_n.png`), { uastc: true }); };
 for (const [n, id] of [['rockA', 'rock_moss_set_01'], ['rockB', 'rock_moss_set_02']]) jobs[n] = async () => { await ktx(n + '_a', await image(2048, plusRough, M(id, id + '_diff_2k'), M(id, id + '_rough_2k')), { srgb: true, uastc: true }); await ktx(n + '_n', await image(1024, (n, r) => [n[0], n[1], r[1], 255], M(id, id + '_nor_gl_2k'), M(id, id + '_rough_2k')), { uastc: true }); };
 for (const [n, id] of [['log', 'dead_tree_trunk_02'], ['stump', 'tree_stump_01'], ['stick', 'dry_branches_medium_01'], ['root', 'root_cluster_02']]) jobs[n] = async () => { await ktx(n + '_a', await image(1024, plusRough, M(id, id + '_diff_2k'), M(id, id + '_arm_2k')), { srgb: true, uastc: true }); await ktx(n + '_n', await image(1024, normalRoughAo, M(id, id + '_nor_gl_2k'), M(id, id + '_arm_2k')), { uastc: true }); };
-jobs.plants = async () => { for (const [n, f] of [['tussock', M('grass_medium_02', 'dry_diff')], ['tuft', M('grass_medium_01', 'dry_diff')], ['fern', M('fern_02', 'fern_02_diff_2k')]]) await ktx(n + '_a', await image(1024, a => [a[0], a[1], a[2], 255], f), { srgb: true }); };
+jobs.fern = async () => ktx('fern_a', await image(1024, (a, b) => [a[0], a[1], a[2], b[0]], M('fern_02', 'fern_02_diff_2k'), M('fern_02', 'Alpha')), { srgb: true, uastc: true });
+jobs.plants = async () => { for (const [n, f] of [['tussock', M('grass_medium_02', 'dry_diff')], ['tuft', M('grass_medium_01', 'dry_diff')]]) await ktx(n + '_a', await image(1024, a => [a[0], a[1], a[2], 255], f), { srgb: true }); };
 jobs.house = () => ktx('house_a', file('houses/house_a.png'), { srgb: true, q: 230 });
 jobs.pictures = async () => { await ktx('pic_a', file('pictures/pic_a.png'), { srgb: true, uastc: true }); await ktx('pic_n', file('pictures/pic_n.png'), { uastc: true }); };
 for (const t of ['sunset']) for (const n of ['ground', 'near']) if (fs.existsSync(`${work}/light/${t}_${n}.png`)) jobs[`light_${t}_${n}`] = () => ktx(`light_${t}_${n}`, file(`light/${t}_${n}.png`), { uastc: true });
@@ -57,5 +59,6 @@ const mesh = async list => {
   }
 };
 jobs.meshes_a = () => mesh(['hero', 'oak', 'land']); jobs.meshes_b = () => mesh(['ash', 'maple', 'fir', 'fir2', 'bush', 'fern', 'grass', 'litter', 'stones', 'deadwood', 'houses']);
-if (only === '--list') console.log(Object.keys(jobs).join('\n'));
+for (const n of ['fern', 'fir', 'fir2', 'houses', 'stones', 'land']) jobs['mesh_' + n] = () => mesh([n]);
+if (only === '--list') console.log(Object.keys(jobs).filter(k => !k.startsWith('mesh_')).join('\n'));
 else for (const [k, f] of Object.entries(jobs)) if (!only || only === k) await f();

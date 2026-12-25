@@ -64,10 +64,12 @@ def grass():
     return out
 
 def fern():
-    A = alpha('fern_02'); out = {}
-    for v in 'ab':
-        ps = centred(meshes('fern_02', lambda n: n.endswith('_' + v), 1.35)); H = max(p[0][:, 1].max() for p in ps)
-        for lod, (k, keep, w) in enumerate(((58, 1, 1), (22, .9, 1.05), (8, .7, 1.15), (4, .5, 1.3))): out[f'fern_{v}{lod}'] = finish(cut(ps, A, k, keep, w), H, .6)
+    """The scanned fronds as they are, with their see-through edges; only the bend loses detail."""
+    out = {}
+    for v, src, tris in (('a', '_c', (900, 400, 160, 64)), ('b', '_b', (1100, 460, 180, 70))):
+        P, U, T = centred(meshes('fern_02', lambda n: n.endswith(src), 1.45))[0]; P = P.astype('f4'); H = P[:, 1].max()
+        for lod in range(4):
+            fresh(); p, u, t = arrays(reduce(obj('f', P, U, T), tris[lod])); _, i = islands(p, t); out[f'fern_{v}{lod}'] = finish(dict(P=p, U=u, T=t, I=i), H, .6)
     return out
 
 def bush():

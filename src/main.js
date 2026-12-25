@@ -6,26 +6,67 @@ import { createGround } from './world/ground.js';
 import { createThings } from './world/things.js';
 import { createAir } from './world/air.js';
 import { createFilm } from './film.js';
+import { createGovernor } from './governor.js';
+import { createControls } from './controls.js';
+import { createBench, PLAN } from './test/bench.js';
+import { show, asText } from './test/report.js';
 
 const $ = id => document.getElementById(id), q = new URLSearchParams(location.search), canvas = document.querySelector('canvas'), errors = [], began = performance.now();
 const note = m => { m = String(m).slice(0, 300); if (errors.length < 12 && !errors.includes(m)) errors.push(m); };
 addEventListener('error', e => note(e.message)); addEventListener('unhandledrejection', e => note(e.reason?.message ?? e.reason));
-let g, scene, camera, sky, light, ground, things, air, film, view, mode = 'load';
-const setView = () => { const [x, z] = view.eye; camera.position.set(x, view.y, z); camera.lookAt(view.at[0], view.atY, view.at[1]); };
-const size = () => { const w = innerWidth, h = innerHeight; if (!w || !h) return; g.renderer.setPixelRatio(Math.min(devicePixelRatio, 1080 / Math.min(w, h))); g.renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w > h ? view.fov : 62; camera.updateProjectionMatrix(); };
-const D = new THREE.Vector3();
-function frame() {
-  camera.getWorldDirection(D); D.y = 0; D.normalize(); const c = light.shadow.follow(new THREE.Vector3(camera.position.x, ground.height(camera.position.x, camera.position.z), camera.position.z), D);
-  things.choose(camera); if (c) { things.chooseCasters(camera.position); light.shadow.draw(); } film.render();
+
+// --- test results: kept on this phone, and in the page's own store when it has one -----------------
+const KEY = 'overlook-run-1'; let last = null; try { last = JSON.parse(localStorage.getItem(KEY)); } catch { /* storage may be off */ }
+let db = null; Promise.resolve(self.claude?.use?.('db')).then(v => { db = v ?? null; if (last?.now) push({ ...last, stoppedAt: last.now }); }).catch(() => {});
+let writing = false, queued = null, savedOk = false;
+async function push(r) { if (!db) return; queued = r; if (writing) return; writing = true; while (queued) { const x = JSON.parse(JSON.stringify(queued)); queued = null; try { await db.doc('runs/' + x.id).set(x); savedOk = true; } catch (e) { savedOk = false; note('save: ' + (e?.message ?? e)); } } writing = false; }
+const save = (r, small) => { r.errors = errors; try { localStorage.setItem(KEY, JSON.stringify(r)); } catch { /* full or off */ } if (!small) push(r); };
+
+let g, scene, camera, sky, light, ground, things, air, film, view, governor, bench, controls, facts, mode = 'load', loadSeconds;
+const setView = () => { const [x, z] = view.eye; camera.position.set(x, view.y, z); camera.lookAt(view.at[0], view.atY, view.at[1]); camera.updateMatrixWorld(true); };
+// a wide phone sees what the painting sees; a narrow one keeps the oak, the path and the hamlet
+const size = () => { const w = innerWidth, h = innerHeight; if (!w || !h) return; g.renderer.setPixelRatio(Math.min(devicePixelRatio * (q.has('ss') ? +q.get('ss') : 1), 1080 / Math.min(w, h))); g.renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w > h ? view.fov : 58; camera.updateProjectionMatrix(); film.cut(); };
+const D = new THREE.Vector3(), P = new THREE.Vector3();
+function draw() {
+  camera.getWorldDirection(D); D.y = 0; D.normalize(); const { x, z } = camera.position, fresh = light.shadow.follow(P.set(x, ground.height(x, z), z), D);
+  things.choose(camera); air.follow(camera); if (fresh) { things.chooseCasters(camera.position); light.shadow.draw(); } film.render();
 }
+
 async function boot() {
   try { g = await createGfx(canvas, { webgl: q.has('webgl') }); } catch (e) { note(e.message); $('say').textContent = 'This browser could not start its 3D graphics. Please open the page in Chrome.'; return; }
   g.onprogress = v => { $('load').firstElementChild.style.width = v * 100 + '%'; };
   scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(40, 1, .12, 18000);
-  if (g.gpu) g.renderer.backend.device.addEventListener('uncapturederror', e => note(e.error.message));
-  sky = await createSky(g, scene); light = await createLight(g, sky); sky.u.sunDir.value.copy(light.dir); ground = await createGround(g, scene, sky, light); things = await createThings(g, scene, sky, light, ground); air = createAir(g, scene, sky, light, things, things.texOf.leaf[0]);
-  view = things.place.view; film = createFilm(g, scene, camera, sky, light, ground); if (q.has('scale')) film.scale = +q.get('scale'); let t; addEventListener('resize', () => { clearTimeout(t); t = setTimeout(size, 120); }); size(); setView();
-  Object.assign(self, { dbg: { g, scene, camera, sky, light, ground, things, air, film, THREE, errors, frame, setView } }); self.loadSeconds = (performance.now() - began) / 1000; mode = 'idle'; $('start').hidden = true; let was = 0;
-  const tick = now => { requestAnimationFrame(tick); if (self.pause || now - was < 29) return; was = now; g.renderer.info.reset(); frame(); self.frames = (self.frames ?? 0) + 1; }; requestAnimationFrame(tick);
+  if (g.gpu) { const d = g.renderer.backend.device; d.lost.then(i => { note('device lost: ' + i.message); $('hud').hidden = false; $('hud').firstElementChild.textContent = 'The graphics chip stopped. Reload the page to go on.'; }); d.addEventListener('uncapturederror', e => note(e.error.message)); }
+  sky = await createSky(g, scene); light = await createLight(g, sky); sky.u.sunDir.value.copy(light.dir); ground = await createGround(g, scene, sky, light); things = await createThings(g, scene, sky, light, ground);
+  view = things.place.view; film = createFilm(g, scene, camera, sky, light, ground); air = createAir(g, scene, sky, light, things, things.texOf.leaf[0], film); governor = createGovernor({ g, film, things }); let t; addEventListener('resize', () => { clearTimeout(t); t = setTimeout(size, 120); }); size(); setView();
+  if (q.has('scale')) { film.scale = +q.get('scale'); things.u.lod = +(q.get('lod') ?? 1); governor.step = () => {}; } if (q.has('quick')) g.quickMs = +q.get('quick') || 60;
+  controls = createControls($('pad'), camera, ground); bench = createBench({ g, film, things, governor, camera, draw }); facts = await g.facts(); draw();
+  Object.assign(self, { dbg: { g, scene, camera, sky, light, ground, things, air, film, governor, bench, controls, THREE, errors, frame: draw, setView, asText } }); loadSeconds = (performance.now() - began) / 1000; mode = 'idle'; let was = 0;
+  const tick = now => { requestAnimationFrame(tick); if (self.pause || mode === 'test' || mode === 'load' || !governor.due(now)) return; const dt = Math.min(.05, (now - was) / 1000); was = now; if (controls.on) controls.update(dt); g.renderer.info.reset(); draw(); governor.sent(); governor.step(); self.frames = (self.frames ?? 0) + 1; };
+  requestAnimationFrame(tick); intro();
 }
+function intro() {
+  $('load').hidden = true; $('go').hidden = false;
+  $('say').textContent = last?.now ? `The last test stopped during “${last.now}”. The next one will skip it.` : 'One still view, to hold beside your painting. The speed test takes six minutes: unplug the charger and leave the page open.';
+}
+const full = async () => { try { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); } catch { /* not allowed here */ } try { await screen.orientation.lock('landscape'); } catch { $('turn').classList.remove('off'); } };
+let wake = null; const awake = async on => { if (!on) { wake?.release?.().catch(() => {}); wake = null; $('awake').pause(); return 'off'; } try { wake = await navigator.wakeLock.request('screen'); return 'lock'; } catch { try { await $('awake').play(); return 'video'; } catch { return 'none'; } } };
+document.addEventListener('visibilitychange', () => { if (!document.hidden && (mode === 'test' || mode === 'view')) awake(true); });
+const hud = (text, part) => { const h = $('hud'); h.firstElementChild.textContent = text; h.lastElementChild.firstElementChild.style.width = part * 100 + '%'; };
+let fade; const corner = (label, fn) => { const c = $('corner'); c.hidden = !label; clearTimeout(fade); if (!label) return; c.textContent = label; c.onclick = fn; c.classList.remove('gone'); fade = setTimeout(() => c.classList.add('gone'), 2500); };
+$('pad').addEventListener('pointerdown', () => { const c = $('corner'); if (c.hidden) return; c.classList.remove('gone'); clearTimeout(fade); fade = setTimeout(() => c.classList.add('gone'), 2500); });
+
+function openView() { $('start').hidden = $('out').hidden = true; full(); awake(true); setView(); mode = 'view'; if (q.has('walk')) controls.on = true; corner('Menu', () => { controls.on = false; mode = 'idle'; awake(false); corner(null); setView(); $('start').hidden = false; intro(); }); }
+async function test() {
+  $('start').hidden = $('out').hidden = true; $('hud').hidden = false; hud('Getting ready', 0); full(); mode = 'test'; const kept = await awake(true); await new Promise(r => setTimeout(r, 900)); size(); setView(); bench.reset();
+  const r = { v: 2, stage: 2, id: new Date().toISOString().replace(/[:.]/g, '-'), facts, loadSeconds, canvas: `${canvas.width}x${canvas.height}`, awake: kept, tests: [], skip: last?.now ? [...(last.skip ?? []), last.now] : [] }; last = null; corner('Stop', () => { bench.halt(); hud('Stopping', 0); });
+  const mm = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`; let shown = 0;
+  try {
+    await bench.warm(+(q.get('warm') ?? 25), p => hud('Warming the chip up', p)); if (!bench.stopped) await bench.quick(PLAN, r, (n, i, k) => hud(`${n}  ${i + 1} of ${k}`, i / k), save);
+    if (!bench.stopped) await bench.steady(+(q.get('min') ?? 5), r, (el, total, s, scale) => { if (performance.now() - shown < 500) return; shown = performance.now(); const b = s.bins.at(-1); hud(`${mm(el)} of ${mm(total)}   ${b ? b.fps.toFixed(1) + ' frames a second   ' : ''}${Math.round(1080 * scale)}p`, el / total); }, save);
+  } catch (e) { note(e.stack ?? e.message); }
+  r.now = null; save(r); awake(false); corner(null); $('hud').hidden = true; bench.apply({}); governor.set(3); film.cut(); mode = 'idle'; self.lastReport = r;
+  for (let i = 0; i < 20 && db && (writing || queued); i++) await new Promise(k => setTimeout(k, 150)); show($('out'), r, { saved: savedOk, onWalk: openView, onAgain: test }); $('out').hidden = false;
+}
+$('test').onclick = test; $('open').onclick = openView;
 boot().catch(e => { note(e.stack ?? e.message); $('say').textContent = 'Loading failed: ' + (e.message ?? e); console.error(e); });

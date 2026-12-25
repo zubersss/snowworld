@@ -3,25 +3,25 @@ import * as THREE from 'three/webgpu';
 import { Fn, vec2, vec3, vec4, float, int, uniform, uniformArray, texture, mix, max, min, positionGeometry, normalGeometry, cameraPosition, normalize, smoothstep, abs, clamp, sin, cos, dot, reflect, exp, time, Loop, If, Break, select, varying, step, dFdx, dFdy } from 'three/tsl';
 
 export const HALF = 176, LAYERS = ['leaves', 'russet', 'straw', 'dirt', 'pebbles', 'rock'], LEVEL = .06;
-const MEANS = [[.2582, .1620, .1070], [.2874, .1274, .0802], [.5520, .4179, .2747], [.1746, .1144, .0931], [.3050, .2788, .2874], [.3050, .2307, .2086]];
+const MEANS = [[0.2918, 0.1878, 0.1529], [0.3325, 0.1621, 0.1119], [0.5151, 0.4177, 0.3419], [0.305, 0.227, 0.2086], [0.305, 0.2789, 0.2874], [0.305, 0.2307, 0.2086]];
 export async function createGround(g, scene, sky, light) {
   const [meta, buf, meshes, kinds, slopes, macro, hills, A, N] = await Promise.all([g.json('assets/land/height.json'), g.bin('assets/land/height.bin'), g.mesh('land'), g.tex('land_kinds', { repeat: false }), g.tex('land_normal', { repeat: false }), g.tex('land_colour', { srgb: true, repeat: false }), g.tex('hills', { srgb: true }), g.stack(LAYERS.map(n => `g_${n}_a`), { srgb: true, aniso: 8 }), g.stack(LAYERS.map(n => `g_${n}_n`), { aniso: 4 })]);
   const n = meta.size, q = new Uint16Array(buf), H = new Float32Array(n * n), R = new Float32Array(n * n), hf = new Uint16Array(n * n * 2);
   for (let i = 0; i < n * n; i++) { H[i] = q[i * 2] / 65535 * (meta.hi - meta.lo) + meta.lo; R[i] = (q[i * 2 + 1] - 16000) / 1000; hf[i * 2] = THREE.DataUtils.toHalfFloat(H[i]); hf[i * 2 + 1] = THREE.DataUtils.toHalfFloat(R[i]); }
   const heightTex = new THREE.DataTexture(hf, n, n, THREE.RGFormat, THREE.HalfFloatType); heightTex.minFilter = heightTex.magFilter = THREE.LinearFilter; heightTex.needsUpdate = true;
   const lerp2 = (M, x, z) => { x = Math.min(n - 1.001, Math.max(0, x + HALF)); z = Math.min(n - 1.001, Math.max(0, z + HALF)); const i = x | 0, j = z | 0, a = x - i, b = z - j, k = j * n + i; return (M[k] * (1 - a) + M[k + 1] * a) * (1 - b) + (M[k + n] * (1 - a) + M[k + n + 1] * a) * b; };
-  const mapUV = p => p.add(HALF + .5).div(n), u = { detail: uniform(1), reach: uniform(42), size: uniform(2.1), frost: light.u.frost, bump: uniform(1.15) }, means = uniformArray(MEANS.map(m => new THREE.Vector3(...m)), 'vec3');
+  const mapUV = p => p.add(HALF + .5).div(n), u = { detail: uniform(.72), reach: uniform(42), size: uniform(2.1), frost: light.u.frost, bump: uniform(1.15) }, means = uniformArray(MEANS.map(m => new THREE.Vector3(...m)), 'vec3');
   const P = fit => positionGeometry.mul(fit.w).add(fit.xyz), hazed = (p, c) => { const f = varying(sky.amount(p)), k = varying(sky.colour(p)); return mix(c, k, f); };
 
   // frost: pale rime on whatever faces the sky, thickest on raised edges, thin where the sun has been
-  const rime = (up, high, sun, n1) => clamp(smoothstep(.42, .95, high.mul(.55).add(n1.mul(.45)).add(up.sub(.8).mul(.6))).mul(mix(float(1), float(.45), sun)), 0, 1).mul(u.frost);
-  const RIME = vec3(.70, .755, .86);
+  const rime = (up, high, sun, n1) => smoothstep(.14, .66, n1.mul(.66).add(high.mul(.26)).add(up.sub(.85).mul(1.0))).mul(mix(float(1), float(.72), sun)).mul(u.frost);
+  const RIME = vec3(.74, .765, .84);
 
   const surface = (fit, fine) => {
     const m = new THREE.MeshBasicNodeMaterial({ fog: false }); const pos = P(fit); m.positionNode = pos; const p = varying(pos), gn = varying(normalGeometry);
     m.colorNode = Fn(() => {
       const uvM = mapUV(p.xz), eye = cameraPosition.sub(p), dist = eye.length().toVar(), v = eye.div(dist), base = (fine ? normalize(gn) : (() => { const t = texture(slopes, uvM); return normalize(vec3(t.x.mul(2).sub(1), t.z, t.y.mul(2).sub(1))); })()).toVar();
-      const big = texture(macro, uvM).rgb.toVar(), col = big.toVar(), nn = base.toVar(), ao = float(1).toVar(), rough = float(.92).toVar(), high = float(.5).toVar(), n1 = texture(hills, p.xz.div(9.7)).g.mul(3.2).sub(.35).clamp(0, 1).toVar(), wet = fine ? float(0) : texture(slopes, uvM).a;
+      const big = texture(macro, uvM).rgb.toVar(), col = big.toVar(), nn = base.toVar(), ao = float(1).toVar(), rough = float(.92).toVar(), high = float(.5).toVar(), n1 = texture(hills, p.xz.div(9.7)).g.mul(3.2).sub(.35).clamp(0, 1).toVar(), wet = fine ? float(0) : texture(slopes, uvM).a, worn0 = texture(kinds, uvM).b, worn = smoothstep(.04, .52, worn0).toVar(), n2 = texture(hills, p.zx.div(2.9).add(.37)).g.mul(3.2).sub(.35).clamp(0, 1);
       const near = float(1).sub(smoothstep(u.reach.mul(.45), u.reach, dist)).toVar(), gx = dFdx(p).toVar(), gy = dFdy(p).toVar();
       const lamp = light.ground(p.xz, fine).toVar();
       If(near.greaterThan(0), () => {
@@ -36,7 +36,8 @@ export async function createGround(g, scene, sky, light) {
         const c = mix(a1.rgb.div(means.element(i1)), a2.rgb.div(means.element(i2)), t); col.assign(big.mul(mix(vec3(1), c, near.mul(u.detail)))); high.assign(mix(float(.5), mix(a1.a, a2.a, t), near)); ao.assign(mix(float(1), mix(n1s.a, n2s.a, t), near)); rough.assign(mix(float(.92), mix(n1s.b, n2s.b, t), near));
         nn.assign(normalize(base.add(select(steep, vec3(s.x.mul(.7), s.y.mul(.7), s.x.mul(.7)), vec3(s.x, 0, s.y.negate())))));
       });
-      const f = rime(base.y, high, lamp.a, n1).toVar(); col.assign(mix(col, RIME, f)); rough.assign(mix(rough, float(.55), f));
+      col.assign(mix(col, big.mul(high.mul(.5).add(.75)), worn.mul(.72))); nn.assign(normalize(mix(nn, base, worn.mul(.45)))); col.mulAssign(float(1).sub(smoothstep(.0, .10, worn0).mul(smoothstep(.42, .12, worn0)).mul(n2.mul(.35).add(.18))));   // trodden smooth, with leaves drifted dark along its edges
+      const open = smoothstep(.10, .30, lamp.g), f = max(rime(base.y, high, lamp.a, n1.mul(.6).add(n2.mul(.4)).mul(open.mul(.55).add(.45))), worn.mul(high.mul(.28).add(n2.mul(.22)).add(.66)).mul(u.frost.mul(1.15)).min(.95)).toVar(); col.assign(mix(col, RIME, f)); rough.assign(mix(rough, float(.55), f));
       col.mulAssign(mix(float(1), float(.45), wet)); rough.assign(mix(rough, float(.35), wet));
       const nl = max(dot(base, light.u.sunDir), 0), sun = light.sunAt(p, nl, float(1), lamp.a);
       return light.shade({ albedo: col, n: nn, v, sun, soft: lamp.rgb.mul(float(.72).add(nn.y.mul(.28))), rough, ao });

@@ -27,7 +27,7 @@ russet = ss(-.2, .6, kindmap['oak'] * .9 + hero * 1.4 + firs * .5 - kindmap['map
 dirt *= 1 - rock; straw *= (1 - dirt) * (1 - pebble); u8 = lambda a: np.clip(a * 255 + .5, 0, 255).astype('u1')
 Image.fromarray(np.dstack([u8(russet), u8(straw), u8(dirt), u8(pebble)]), 'RGBA').resize((1024, 1024), Image.BOX).save(L + 'kinds.png')
 # scans, pulled to the paintings' palette: same detail, new mean colour (sRGB) and less saturation
-LAYERS = dict(leaves=('leaves_forest_ground', (139, 112, 92), .62, 1.0), russet=('dry_decay_leaves', (146, 100, 80), .85, 1.15), straw=('withered_grass', (196, 173, 143), .9, 1.0), dirt=('stony_dirt_path', (116, 95, 86), .6, .7), pebbles=('ganges_river_pebbles', (150, 144, 146), .5, 1.0), rock=('cliff_side', (150, 132, 126), .5, .9)); means = {}
+LAYERS = dict(leaves=('leaves_forest_ground', (147, 120, 109), .58, .82), russet=('dry_decay_leaves', (156, 112, 94), .78, .95), straw=('withered_grass', (190, 173, 158), .75, .85), dirt=('stony_dirt_path', (150, 131, 126), .5, .75), pebbles=('ganges_river_pebbles', (150, 144, 146), .5, 1.0), rock=('cliff_side', (150, 132, 126), .5, .9)); means = {}
 lin = lambda a: np.where(a <= .04045, a / 12.92, ((a + .055) / 1.055) ** 2.4); srgb = lambda a: np.where(a <= .0031308, a * 12.92, 1.055 * np.clip(a, 1e-6, None) ** (1 / 2.4) - .055); small = {}
 os.makedirs(ROOT + '/assets/work/ground', exist_ok=True)
 for k, (src, mean, sat, con) in LAYERS.items():
