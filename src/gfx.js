@@ -2,7 +2,6 @@
 import * as THREE from 'three/webgpu';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 const url = p => new URL(p, document.baseURI).href;
@@ -16,13 +15,18 @@ export async function createGfx(canvas, { webgl = false } = {}) {
   const gpu = renderer.backend.isWebGPUBackend === true;
   const ktx2 = new KTX2Loader().setTranscoderPath(url('lib/')).setWorkerLimit(3).detectSupport(renderer);
   const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  const hdr = new HDRLoader();
 
   const files = new Map(); let got = 0, want = 0;
   const g = { renderer, gpu, onprogress: null };
   const track = p => { want++; return p.then(v => { got++; g.onprogress?.(got / want); return v; }); };
+  // Some page hosts refuse .glb, .bin or .ktx2. The build leaves a text copy of each beside it for them.
+  const read = async name => {
+    const r = await fetch(url(name)).catch(() => null); if (r?.ok) return r.arrayBuffer();
+    const t = await fetch(url(name + '.json')); if (!t.ok) throw new Error(`${name}: ${r?.status ?? 'no answer'}`); g.textCopies = true;
+    const s = atob((await t.json()).base64), b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); return b.buffer;
+  };
   g.tex = (name, { srgb = false, repeat = true, aniso = 4 } = {}) => {
-    if (!files.has(name)) files.set(name, track(ktx2.loadAsync(url(`assets/tex/${name}.ktx2`)).then(t => {
+    if (!files.has(name)) files.set(name, track(read(`assets/tex/${name}.ktx2`).then(b => new Promise((ok, no) => ktx2.parse(b, ok, no))).then(t => {
       t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
       t.wrapS = t.wrapT = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
       t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = aniso; t.needsUpdate = true; t.name = name; return t;
@@ -30,15 +34,19 @@ export async function createGfx(canvas, { webgl = false } = {}) {
     return files.get(name);
   };
   g.mesh = async name => {
-    const s = (await track(gltf.loadAsync(url(`assets/mesh/${name}.glb`)))).scene; s.updateMatrixWorld(true); const out = {};
+    const s = (await track(read(`assets/mesh/${name}.glb`).then(b => gltf.parseAsync(b, '')))).scene; s.updateMatrixWorld(true); const out = {};
     s.traverse(o => { if (o.isMesh) { const k = o.name || o.parent.name; o.userData.world = o.matrixWorld.clone(); out[k] = o; } }); return out;
   };
-  g.hdr = name => track(hdr.loadAsync(url(`assets/sky/${name}.hdr`)));
-  g.bin = async name => (await track(fetch(url(name)).then(r => { if (!r.ok) throw new Error(`${name}: ${r.status}`); return r.arrayBuffer(); })));
+  g.bin = name => track(read(name));
+  g.hdr = async name => { // two 32-bit sizes, then one shared-exponent pixel (RGBE) per 4 bytes
+    const buf = await g.bin(`assets/sky/${name}.bin`), [w, h] = new Uint32Array(buf, 0, 2), s = new Uint8Array(buf, 8), d = new Uint16Array(w * h * 4), one = THREE.DataUtils.toHalfFloat(1);
+    for (let i = 0; i < d.length; i += 4) { const k = 2 ** (s[i + 3] - 128) / 255; for (let c = 0; c < 3; c++) d[i + c] = THREE.DataUtils.toHalfFloat(Math.min(s[i + c] * k, 65504)); d[i + 3] = one; }
+    const t = new THREE.DataTexture(d, w, h, THREE.RGBAFormat, THREE.HalfFloatType); t.colorSpace = THREE.LinearSRGBColorSpace; t.minFilter = t.magFilter = THREE.LinearFilter; t.flipY = true; t.needsUpdate = true; return t;
+  };
   g.json = async name => JSON.parse(new TextDecoder().decode(await g.bin(name)));
 
   g.facts = async () => {
-    const d = { api: gpu ? 'WebGPU' : 'WebGL2', ua: navigator.userAgent, cores: navigator.hardwareConcurrency, memory: navigator.deviceMemory, screen: `${screen.width}x${screen.height}`, view: `${innerWidth}x${innerHeight}`, dpr: devicePixelRatio, framed: self !== top };
+    const d = { api: gpu ? 'WebGPU' : 'WebGL2', ua: navigator.userAgent, cores: navigator.hardwareConcurrency, memory: navigator.deviceMemory, screen: `${screen.width}x${screen.height}`, view: `${innerWidth}x${innerHeight}`, dpr: devicePixelRatio, framed: self !== top, textCopies: !!g.textCopies };
     if (gpu) {
       const dev = renderer.backend.device, i = dev.adapterInfo ?? (await navigator.gpu.requestAdapter())?.info ?? {};
       Object.assign(d, { gpu: [i.vendor, i.architecture, i.device, i.description].filter(Boolean).join(' / '), timers: dev.features.has('timestamp-query'), astc: dev.features.has('texture-compression-astc'), features: [...dev.features].join(' ') });

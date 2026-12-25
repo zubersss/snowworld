@@ -17,7 +17,7 @@ python tools/blender/land.py             # needs `pip install bpy`
 python tools/blender/models.py boulder   # then tree, grass: 4 detail levels each
 python tools/sky.py qwantani_dusk_2_puresky rocky_ridge_puresky
 node tools/pack.mjs                      # KTX2 textures, compressed meshes
-npx vite build
+npm run build                            # also writes text copies for hosts that refuse binary files
 ```
 
 Python needs `numpy scipy pillow rasterio`.
