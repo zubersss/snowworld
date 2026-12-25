@@ -53,7 +53,7 @@ HW = np.load(ROOT + '/assets/raw/land/hills.npy'); wy, wx = np.gradient(HW, 25);
 def hillwood(x, z): return np.clip((wide(WSL, x, z) * 4 + wide(r7, x, z) * .35 + np.clip(wide(HW, x, z) / 60, 0, 1) * .4 + noise(x, z, .02, 5) * .14 - .46) * 6 + .5, 0, 1)      # out there: woods on slopes and tops, open fields between
 def across(x, z): a = np.radians(98.2); u, v = np.asarray(x) + 116.5, np.asarray(z) - 5.2; return u * np.sin(a) - v * np.cos(a) - (u * np.cos(a) + v * np.sin(a)) * S['strips']['slant'] + noise(x, z, .011, 9) * 34 + noise(x, z, .045, 11) * 12
 def fields(x, z): return np.max([np.clip((w - np.abs(across(x, z) + noise(x, z, .004, 17) * w * .8 - c)) / 14, 0, 1) for c, w in S['strips']['fields']], 0) * (np.hypot(np.asarray(x) + 116, z) > 420)      # snowfields that part the hills into ridges
-def rise(x, z): b, r = bearing(x, z), away(x, z); return np.clip((62 + 26 * noise(x, z, .018, 19) - np.abs(r - 392 - (b - 112) * 2.6)) / 14, 0, 1) * np.clip((b - 108) / 3, 0, 1) * (b < 160)      # the long meadow climbing the right-hand hill
+def rise(x, z): b, r = bearing(x, z), away(x, z); return np.clip((92 + 26 * noise(x, z, .018, 19) - np.abs(r - 402 - (b - 112) * 2.6)) / 14, 0, 1) * np.clip((b - 108) / 3, 0, 1) * (b < 160)      # the long meadow climbing the right-hand hill
 def woods(x, z): k = np.clip((np.hypot(np.asarray(x) + 20, z) - 330) / 160, 0, 1); return (woodland(x, z) * (1 - k) + hillwood(x, z) * k) * (1 - fields(x, z)) * (1 - rise(x, z) * .97)
 def strips(x, z):      # the painting's dark woods cross the middle distance in slanting bands, rising to the right, with pale fields left open before and behind them
     s = across(x, z)

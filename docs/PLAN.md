@@ -28,13 +28,14 @@ The only limit is the phone itself: 30 frames a second, still steady after 15 mi
 
 | | Darkest 2% | Darkest 10% | Middle | Brightest 10% | Brightest 2% | Colour strength |
 |---|---|---|---|---|---|---|
-| Paintings | .27 | .40 | .65 | .82 | .87 | .05 |
-| Stage 1 view | .29 | .43 | .65 | .85 | .87 | .08 |
+| All eleven paintings | .24 | .37 | .66 | .83 | .87 | .04 |
+| The overlook painting | .27 | .39 | .65 | .82 | .88 | .05 |
+| Stage 2 view | .30 | .39 | .61 | .82 | .90 | .05 |
 
 Darks end in plum `#615763`, half tones in lavender grey `#8d8793`, lights in soft cream `#d3cdc8`. The season is the first heavy snow of late autumn: snow on the ground, roofs and limbs as in the paintings, frosted bare crowns, and a few russet leaves still falling.
 
 ## Speed test
 
-Six minutes: the chip is warmed up first, then each row is measured flat out (frames sent back to back, so the chip never rests): the view as shown, four picture sizes, three detail distances, and the view without one part at a time. Five steady minutes at 30 frames a second follow, with the governor free to trade picture size and detail. The view is about 1.39 million triangles in 160 draw calls.
+Six minutes: the chip is warmed up first, then each row is measured flat out (frames sent back to back, so the chip never rests): the view as shown, four picture sizes, three detail distances, and the view without one part at a time. Five steady minutes at 30 frames a second follow, with the governor free to trade picture size and detail. The view is about 660,000 triangles in 142 draw calls.
 
 Developer switches in the address: `?webgl` (fallback), `?scale=.6&lod=1` (fixed picture size and detail), `?walk` (move about), `?quick=60&warm=1&min=.2` (short run on a slow computer).
