@@ -30,6 +30,7 @@ for (const [id, maps] of Object.entries(list.extraMaps ?? {})) {
 }
 for (const t of list.land.tiles) add(`https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1m/Projects/${t}`, `${raw}/land/${path.basename(t)}`);
 
+for (const s of list.scans.items) add(`https://huggingface.co/datasets/allenai/objaverse/resolve/main/${s.path}`, `${raw}/${s.to}.glb`);
 for (const id of list.leaves?.sets ?? []) add(`https://ambientcg.com/get?file=LeafSet${id}_1K-JPG.zip`, `${raw}/leaves/LeafSet${id}.zip`);
 
 let n = 0;
@@ -42,3 +43,10 @@ await Promise.all(Array.from({ length: 6 }, async () => {
   }
 }));
 console.log(`fetched ${n} files into ${raw}`);
+
+// the farmhouse and granary builders read the scans' own pictures as files
+for (const s of list.scans.items.filter(s => s.to.startsWith('houses/'))) {
+  const dir = `${raw}/${s.to}`; if (fs.existsSync(dir)) continue; fs.mkdirSync(dir, { recursive: true });
+  const b = fs.readFileSync(dir + '.glb'), n = b.readUInt32LE(12), g = JSON.parse(b.subarray(20, 20 + n)), bin = b.subarray(28 + n);
+  g.images.forEach((im, i) => { const v = g.bufferViews[im.bufferView], o = v.byteOffset ?? 0; fs.writeFileSync(`${dir}/${i}.${im.mimeType.split('/')[1]}`, bin.subarray(o, o + v.byteLength)); });
+}

@@ -42,7 +42,7 @@ async function boot() {
   if (q.has('scale')) { film.scale = +q.get('scale'); things.u.lod = +(q.get('lod') ?? 1); governor.step = () => {}; } if (q.has('quick')) g.quickMs = +q.get('quick') || 60;
   controls = createControls($('pad'), camera, ground); bench = createBench({ g, film, things, governor, camera, draw }); facts = await g.facts(); draw();
   Object.assign(self, { dbg: { g, scene, camera, sky, light, ground, things, air, film, governor, bench, controls, THREE, errors, frame: draw, setView, asText } }); loadSeconds = (performance.now() - began) / 1000; mode = 'idle'; let was = 0;
-  const tick = now => { requestAnimationFrame(tick); if (self.pause || mode === 'test' || mode === 'load' || !governor.due(now)) return; const dt = Math.min(.05, (now - was) / 1000); was = now; if (controls.on) controls.update(dt); g.renderer.info.reset(); draw(); governor.sent(); governor.step(); self.frames = (self.frames ?? 0) + 1; };
+  const tick = now => { requestAnimationFrame(tick); if (self.pause || mode === 'test' || mode === 'load' || !governor.due(now)) return; const dt = Math.min(.05, (now - was) / 1000); was = now; if (controls.on) controls.update(dt); g.renderer.info.reset(); draw(); governor.sent(); governor.step(); self.drawn = (self.drawn ?? 0) + 1; };
   requestAnimationFrame(tick); intro();
 }
 function intro() {

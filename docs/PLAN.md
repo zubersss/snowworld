@@ -9,7 +9,7 @@ One small place first: a 250 x 250 m valley with a river, a hamlet of 5 houses, 
 5. Villagers and animals
 6. The other powers, a few at a time
 
-The powers follow [POWERS.md](POWERS.md), the owner's full list and rules. Stage 4 builds its shared parts (aiming, size ring, charge meter, the three casts, one effects system, how the world reacts) together with Wind and Water. Fire and Gravity come first in stage 6, then Ice, Storm, Mist, Bloom, Time, Space, Light and the Dash Cut, a few at a time.
+The powers follow [POWERS.md](POWERS.md), the owner's full list and rules. Stage 4 builds its shared parts (aiming, size ring, charge meter, the three casts, one effects system, how the world reacts) together with Wind and Water. Fire and Gravity come first in stage 6, then Ice, Storm, Mist, Bloom, Time, Space, Light, the Dash Cut and Flight, a few at a time.
 
 Mood: a bit creepy, through the place itself (creeping mist, bare trees, ravens, an old idol, one lit window, eyes in the wood), never through gore or jump scares.
 

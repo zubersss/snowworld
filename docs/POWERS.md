@@ -1,8 +1,7 @@
 # The powers
 
 The owner's brief for the powers, kept word for word. It replaces the earlier list of powers in the plan.
-The owner later dropped every power after number 12 (the other sword strikes, the combat spells and flight), so those are taken out here.
-Where the main rules mention flying while casting, that falls away with it.
+The owner later dropped the powers numbered 13 to 23 (the other sword strikes and the combat spells) and kept flight, so what is below is what gets built.
 It starts when the plan reaches the powers; the stages before that stay as they are.
 
 ---
@@ -69,6 +68,10 @@ ELEMENTS
 SWORD
 12. DASH CUT. I aim up to 500 m away and cross in a blur, slicing everything on
    the way. A short moment later the sheath clicks and it all falls apart.
+
+FLIGHT
+24. One button takes off. I fly where the camera looks, faster the higher I am.
+   Pressing it again gives fast flight, 6 times quicker. A third press lands.
 
 HOW THEY MEET
 - Wind fans big fires, blows out small ones, clears mist and pushes clouds.

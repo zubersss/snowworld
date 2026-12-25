@@ -22,12 +22,13 @@ w = S['path']['width'] / 2; dirt = 1 - ss(w - .62, w + .30, d + n1 * .13 + n2 * 
 yard = np.zeros((N, N), 'f4')
 for q in S['houses']: a = np.radians(q['turn']); u, v = wx - q['at'][0], wz - q['at'][1]; e = np.maximum(abs(u * np.cos(a) + v * np.sin(a)) - q['size'][0] / 2, abs(-u * np.sin(a) + v * np.cos(a)) - q['size'][1] / 2); yard = np.maximum(yard, 1 - ss(.3, 2.6, e + n2 * .5))
 dirt = np.maximum(dirt, yard * .9); rock = ss(.85, 1.35, sl + .07 * n2); pebble = (1 - ss(.3, 3.2, riv + n2 * .8)) * (1 - rock)
-open_ = 1 - np.clip(canopy * .75 + firs * .6, 0, 1); straw = ss(-.25, .75, open_ * 1.7 - .55 + n2 * .28 + n1 * .16 + n3 * .22) * (1 - rock); straw = np.maximum(straw * (1 - hero * .75), (1 - ss(.15, .8, abs(d - w - .55))) * ss(-.9, .5, n2) * .8 * (d < 6))
+open_ = 1 - np.clip(canopy * .75 + firs * .6, 0, 1); straw = ss(-.25, .75, open_ * 1.35 - .62 + n2 * .36 + n1 * .20 + n3 * .26) * (1 - rock); straw = np.maximum(straw * (1 - hero * .75), (1 - ss(.15, .8, abs(d - w - .55))) * ss(-.4, .8, n2) * .6 * (d < 6))
 russet = ss(-.2, .6, kindmap['oak'] * .9 + hero * 1.4 + firs * .5 - kindmap['maple'] * .6 - .35 + n2 * .35)
+knoll = np.exp(-(((wx + 106) / 19) ** 2 + ((wz - 6) / 15) ** 2)); straw *= 1 - np.clip(knoll * 1.35, 0, 1) * (.80 + .2 * ss(-.5, .8, -n2)); russet *= 1 - knoll * .45      # the oaks drop their leaves over the whole knoll: mixed litter there, dry grass only in the meadows
 dirt *= 1 - rock; straw *= (1 - dirt) * (1 - pebble); u8 = lambda a: np.clip(a * 255 + .5, 0, 255).astype('u1')
-Image.fromarray(np.dstack([u8(russet), u8(straw), u8(dirt), u8(pebble)]), 'RGBA').resize((1024, 1024), Image.BOX).save(L + 'kinds.png')
+Image.fromarray(np.dstack([np.asarray(Image.fromarray(u8(k)).resize((1024, 1024), Image.BOX)) for k in (russet, straw, dirt, pebble)]), 'RGBA').save(L + 'kinds.png')      # one channel at a time: shrunk together, an empty last channel would wipe the others
 # scans, pulled to the paintings' palette: same detail, new mean colour (sRGB) and less saturation
-LAYERS = dict(leaves=('leaves_forest_ground', (147, 120, 109), .58, .82), russet=('dry_decay_leaves', (156, 112, 94), .78, .95), straw=('withered_grass', (190, 173, 158), .75, .85), dirt=('stony_dirt_path', (150, 131, 126), .5, .75), pebbles=('ganges_river_pebbles', (150, 144, 146), .5, 1.0), rock=('cliff_side', (150, 132, 126), .5, .9)); means = {}
+LAYERS = dict(leaves=('leaves_forest_ground', (147, 120, 109), .58, .82), russet=('dry_decay_leaves', (156, 112, 94), .78, .95), straw=('withered_grass', (163, 142, 131), .70, 1.0), dirt=('stony_dirt_path', (150, 131, 126), .5, .75), pebbles=('ganges_river_pebbles', (150, 144, 146), .5, 1.0), rock=('cliff_side', (150, 132, 126), .5, .9)); means = {}
 lin = lambda a: np.where(a <= .04045, a / 12.92, ((a + .055) / 1.055) ** 2.4); srgb = lambda a: np.where(a <= .0031308, a * 12.92, 1.055 * np.clip(a, 1e-6, None) ** (1 / 2.4) - .055); small = {}
 os.makedirs(ROOT + '/assets/work/ground', exist_ok=True)
 for k, (src, mean, sat, con) in LAYERS.items():

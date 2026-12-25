@@ -1,23 +1,40 @@
 # Assets and where they come from
 
+Everything is public domain or CC0. `tools/assets.json` is the list, `tools/fetch.mjs` downloads it into `assets/raw` (kept out of git).
+
 | What | Source | Licence |
 |---|---|---|
-| Valley shape, 352 x 352 m plus 3.2 km of distance | USGS 3DEP 1 m laser scan, Kickapoo River, Wisconsin | Public domain |
-| Forest floor, dry grass, river pebbles, cliff (`leaves_forest_ground`, `withered_grass`, `ganges_river_pebbles`, `cliff_side`) | Poly Haven | CC0 |
-| Dusk sky (`qwantani_dusk_2_puresky`), cloud pattern (`rocky_ridge_puresky`) | Poly Haven | CC0 |
-| Boulder, tree, grass (`boulder_01`, `jacaranda_tree`, `grass_medium_02`), used only as test loads | Poly Haven | CC0 |
+| The valley, 352 x 352 m plus its near hills | USGS 3DEP 1 m laser scan, Kickapoo River, Wisconsin | Public domain |
+| The hills beyond, to 14 km | USGS 3DEP 1/3 arc-second survey, tile n43w075, New York; turned and scaled so its ridges stand like the painted ones | Public domain |
+| Ground: fallen leaves, russet leaves, dry grass, dirt path, river pebbles, cliff rock | Poly Haven textures | CC0 |
+| Dusk sky (`qwantani_dusk_2_puresky`) and cloud pattern (`rocky_ridge_puresky`) | Poly Haven | CC0 |
+| Hero oak, oaks, ashes, maples (`island_tree_01/02`, `tree_small_02`, `jacaranda_tree` skeletons), spruces (`fir_tree_01`), ferns, shrubs, grasses, stones, stumps, roots, branches | Poly Haven models | CC0 |
+| Single leaves for the crowns and the litter | ambientCG leaf sets | CC0 |
+| Thatched farmhouse (Kraków Bronowice cottage), shingled granary (highlander's cottage clock), the Zbruch idol, common raven | Virtual Museums of Malopolska scans, through the Objaverse collection | CC0 |
 
-`tools/assets.json` is the list. To rebuild everything:
+## Rebuilding
 
 ```
 npm install
-node tools/fetch.mjs                     # raw downloads, kept out of git
-python tools/land.py                     # laser scan -> height map, river, ground masks
-python tools/blender/land.py             # needs `pip install bpy`
-python tools/blender/models.py boulder   # then tree, grass: 4 detail levels each
-python tools/sky.py qwantani_dusk_2_puresky rocky_ridge_puresky
-node tools/pack.mjs                      # KTX2 textures, compressed meshes
+pip install numpy scipy pillow rasterio bpy
+node tools/fetch.mjs
+python tools/hills.py                    # the hills beyond the valley, turned into place
+python tools/land.py                     # laser scan -> height map, river, footpath, close ground
+python tools/blender/firs.py sheet       # the scanned fir's boughs, photographed
+python tools/blender/firs.py trees
+python tools/blender/trees.py <kind>     # hero, oak, ash, maple
+python tools/blender/plants.py <kind>    # grass, fern, bush, stones, deadwood, litter
+python tools/blender/houses.py
+python tools/blender/relics.py           # idol and raven
+python tools/blender/pictures.py         # far-away pictures of trees and groves
+python tools/layout.py                   # where every plant and stone stands (tools/scene.json holds what is placed by hand)
+python tools/ground.py                   # which ground lies where, colours of the hills
+python tools/blender/land.py             # light land meshes
+python tools/sky.py sunset
+python tools/blender/bake.py sunset near # then ground, air, sun: about 12 minutes in all on 4 cores
+python tools/light.py sunset
+node tools/pack.mjs --list | xargs -P4 -n1 node tools/pack.mjs
 npm run build                            # also writes text copies for hosts that refuse binary files
 ```
 
-Python needs `numpy scipy pillow rasterio`.
+`tools/film.py` holds the film curve used by the game, forwards and backwards, so sky colours can be given as they should look on screen.

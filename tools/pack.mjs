@@ -38,7 +38,7 @@ for (const [name, id] of [['leaves', 'leaves_forest_ground'], ['russet', 'dry_de
     await ktx(`g_${name}_n`, await image(1024, normalRoughAo, T(id, 'nor_gl'), T(id, 'arm')), { uastc: true });
   };
 }
-jobs.land = async () => { await ktx('land_kinds', file('land/kinds.png'), { uastc: true }); await ktx('land_normal', file('land/normal.png'), { uastc: true }); };
+jobs.land = async () => { await ktx('land_kinds', file('land/kinds.png'), { uastc: true }); await ktx('land_normal', file('land/normal.png'), { uastc: true }); await ktx('land_tracks', file('land/tracks.png'), { uastc: true }); };
 jobs.colour = async () => { await ktx('land_colour', file('land/colour.png'), { srgb: true, q: 230 }); await ktx('hills', file('land/hills.png'), { srgb: true, q: 230 }); await ktx('hills_wide', file('land/hills_wide.png'), { srgb: true, q: 210 }); };
 jobs.leaf = () => ktx('leaf', file('leaves/sheet.png'), { srgb: true, uastc: true });
 jobs.needles = () => ktx('needles', file('firs/needles.png'), { srgb: true, uastc: true });
