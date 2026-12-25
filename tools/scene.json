@@ -8,7 +8,8 @@
   "fov": 40
  },
  "sun": {
-  "sunset": [56, 30]
+  "sunset": [56, 30],
+  "night": [116, 25]
  },
  "strips": {
   "slant": 0.75,

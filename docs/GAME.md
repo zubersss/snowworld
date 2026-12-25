@@ -28,3 +28,14 @@ They grab, tackle and pin him, drag him by the leg, drop from a crouch, circle, 
 ## How it changes the plan
 
 The place stays the same small valley until it is approved. The mood goes from a bit creepy to properly gloomy: the dusk of the paintings with a mist that rolls in and out on the wind, thick enough to hide a man at thirty steps.
+
+## How the dead look from afar
+
+From the owner's picture (a snowy wood under a veiled moon; kept out of this repository like the other paintings). Two kinds are in it, and the game has many of both:
+
+- **The walker**: hunched forward from the hips, hooded, wrapped in torn cloth to the knee, arms hanging wide and too long, fingers like claws, feet apart in the snow. One solid dark shape on the pale path; pale spots for eyes and mouth only when he is near.
+- **The wraith**: thin, upright, floating a hand's width above the snow, head bowed, long hair and a torn dress streaming on the wind. Half as dark as the walker, the trunks behind it show through; it is missed at first glance.
+
+Both are only a little darker than the mist behind them. They stand between trunks, never in the open.
+
+The light of that picture is the light of the night: a low moon behind bare branches, blue-grey mist that hides the wood after forty steps, black trunks with cold edges, snow the brightest thing in the picture. A run starts in the dusk of the overlook and goes into this night.

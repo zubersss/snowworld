@@ -54,7 +54,7 @@ jobs.magus = async () => { const px = await Promise.all(['colour', 'rough', 'nor
 jobs.wool = async () => { for (const [n, id] of [['wool', 'caban'], ['linen', 'rough_linen'], ['twill', 'poly_wool_herringbone']]) await ktx('cloth_' + n, await image(512, (a, b, c) => [a[0], a[1], c[0] * .3 + c[1] * .59 + c[2] * .11, b[1]], T(id, 'nor_gl'), T(id, 'arm'), T(id, 'Diffuse')), { uastc: true }); };
 jobs.house = () => ktx('house_a', file('houses/house_a.png'), { srgb: true, q: 230 });
 jobs.pictures = async () => { await ktx('pic_a', file('pictures/pic_a.png'), { srgb: true, uastc: true }); await ktx('pic_n', file('pictures/pic_n.png'), { uastc: true }); };
-for (const t of ['sunset']) for (const n of ['ground', 'near']) if (fs.existsSync(`${work}/light/${t}_${n}.png`)) jobs[`light_${t}_${n}`] = () => ktx(`light_${t}_${n}`, file(`light/${t}_${n}.png`), { uastc: true });
+for (const t of ['sunset', 'night']) for (const n of ['ground', 'near']) if (fs.existsSync(`${work}/light/${t}_${n}.png`)) jobs[`light_${t}_${n}`] = () => ktx(`light_${t}_${n}`, file(`light/${t}_${n}.png`), { uastc: true });
 const mesh = async list => {
   await MeshoptEncoder.ready;
   const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder });
