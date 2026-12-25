@@ -33,7 +33,22 @@ inside = nd.distance_transform_edt(river); outside = nd.distance_transform_edt(~
 bed = np.where(river, WATER - .12 - np.minimum(1.5, .28 * inside), z)
 z = np.where(outside < 6, nd.gaussian_filter(bed, .8), bed)
 z = nd.gaussian_filter(z, .45)
-np.save(WORK + 'core.npy', z - WATER); np.save(WORK + 'far.npy', nd.gaussian_filter(far, .5) - WATER)
+
+# --- by hand: a footpath worn into the slope and level ground under each house ----------------
+scene = json.load(open(ROOT + '/tools/scene.json')); yy, xx = np.mgrid[-CORE:CORE + 1, -CORE:CORE + 1].astype('f4')
+def spline(p, step=.5):
+    p = np.array(p, 'f8'); p = np.r_[[2 * p[0] - p[1]], p, [2 * p[-1] - p[-2]]]; out = []
+    for i in range(1, len(p) - 2):
+        a, b, c, d = p[i - 1:i + 3]; m = max(2, int(np.linalg.norm(c - b) / step)); t = np.arange(m)[:, None] / m; out.append(.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t ** 2 + (3 * b - a - 3 * c + d) * t ** 3))
+    return np.concatenate(out + [p[-2:-1]])
+path = spline(scene['path']['points']); hp = nd.map_coordinates(z, [path[:, 1] + CORE, path[:, 0] + CORE], order=1); hp = nd.gaussian_filter1d(hp, 9, mode='nearest')
+from scipy.spatial import cKDTree
+d, i = cKDTree(path).query(np.c_[xx.ravel(), yy.ravel()], distance_upper_bound=9); d = np.where(np.isinf(d), 9, d).reshape(z.shape); i = np.where(i == len(path), 0, i).reshape(z.shape); w = scene['path']['width'] / 2
+k = np.clip(1 - (d - w) / 2.6, 0, 1); k = k * k * (3 - 2 * k); z = z * (1 - k) + (hp[i] - .16 * np.clip(1 - d / (w + .4), 0, 1)) * k + np.where(d < 9, .10 * np.exp(-((d - w - 1.1) / .7) ** 2), 0); path_d = d
+for m in scene['mounds']: z = z + m['h'] * np.exp(-((xx - m['at'][0]) ** 2 + (yy - m['at'][1]) ** 2) / (m['r'] / 1.6) ** 2) * np.clip((path_d - w - .3) / 1.6, 0, 1)
+for h in scene['houses']:
+    a = np.radians(h['turn']); u, v = xx - h['at'][0], yy - h['at'][1]; e = np.maximum(abs(u * np.cos(a) + v * np.sin(a)) - h['size'][0] / 2, abs(-u * np.sin(a) + v * np.cos(a)) - h['size'][1] / 2); lv = float(np.median(z[e < 0])); k = np.clip(1 - (e - .8) / 5, 0, 1); k = k * k * (3 - 2 * k); z = z * (1 - k) + lv * k
+np.save(WORK + 'path.npy', path_d); np.save(WORK + 'core.npy', z - WATER); np.save(WORK + 'far.npy', nd.gaussian_filter(far, .5) - WATER)
 
 # --- sky visibility: how much sky each square metre sees (32 directions, 160 m) ---------------
 pad = 40; zz = np.pad(z, pad, mode='edge'); vis = np.zeros_like(z); yy, xx = np.mgrid[0:n, 0:n].astype('f4')

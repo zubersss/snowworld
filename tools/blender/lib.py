@@ -70,8 +70,8 @@ def arrays(ob):
     key = np.c_[vi, np.round(uv * 65536).astype('i8')]; _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); p = co[vi[first]]
     r = np.stack([p[:, 0], p[:, 2], -p[:, 1]], 1).astype('f4'), uv[first], inv.reshape(-1)[lt].reshape(-1, 3).astype('i4'); e.to_mesh_clear(); return r
 
-def reduce(ob, tris, merge=True):
-    if merge: w = ob.modifiers.new('w', 'WELD'); w.merge_threshold = 1e-4
+def reduce(ob, tris, merge=1e-4):
+    if merge: w = ob.modifiers.new('w', 'WELD'); w.merge_threshold = merge
     m = ob.modifiers.new('d', 'DECIMATE'); m.ratio = min(1, tris / max(1, len(ob.data.polygons)))
     dg = bpy.context.evaluated_depsgraph_get(); me = bpy.data.meshes.new_from_object(ob.evaluated_get(dg)); ob.modifiers.clear(); ob.data = me; return ob
 
@@ -109,7 +109,7 @@ def look(out, obs=None, azs=(30,), el=8, size=(560, 560), samples=16, threads=0,
     s = bpy.context.scene; obs = obs or [o for o in s.objects if o.type == 'MESH' and not o.hide_render]
     s.render.engine = 'CYCLES'; s.cycles.samples = samples; s.cycles.use_denoising = True; s.render.resolution_x, s.render.resolution_y = size; s.view_settings.view_transform = 'AgX'
     if threads: s.render.threads_mode = 'FIXED'; s.render.threads = threads
-    pts = [o.matrix_world @ mathutils.Vector(c) for o in obs for c in o.bound_box]; lo = mathutils.Vector([min(p[i] for p in pts) for i in range(3)]); hi = mathutils.Vector([max(p[i] for p in pts) for i in range(3)])
+    bpy.context.view_layer.update(); pts = [o.matrix_world @ mathutils.Vector(c) for o in obs for c in o.bound_box]; lo = mathutils.Vector([min(p[i] for p in pts) for i in range(3)]); hi = mathutils.Vector([max(p[i] for p in pts) for i in range(3)])
     c = mathutils.Vector(at) if at else (lo + hi) / 2; r = r or (hi - lo).length / 2
     if not s.world: w = bpy.data.worlds.new('w'); s.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[0].default_value = (.6, .68, .8, 1)
     l = bpy.data.objects.new('look_sun', bpy.data.lights.new('look_sun', 'SUN')); l.data.energy = sun[0]; l.data.angle = .03; l.rotation_euler = sun[1]; s.collection.objects.link(l)

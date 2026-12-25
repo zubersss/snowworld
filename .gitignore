@@ -5,3 +5,4 @@ assets/raw/
 assets/work/
 # Motion-capture source clips (licence allows use in a game, not re-sharing the raw files).
 assets/mocap/
+__pycache__/

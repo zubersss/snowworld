@@ -51,6 +51,28 @@
   "grass_medium_02": [
    "Alpha",
    "dry_diff"
+  ],
+  "grass_medium_01": [
+   "Alpha",
+   "dry_diff"
+  ],
+  "fern_02": [
+   "Alpha"
+  ],
+  "shrub_04": [
+   "Alpha"
+  ],
+  "shrub_02": [
+   "Alpha"
+  ],
+  "searsia_lucida": [
+   "Alpha"
+  ],
+  "searsia_burchellii": [
+   "Alpha"
+  ],
+  "wild_rooibos_bush": [
+   "Alpha"
   ]
  },
  "land": {
@@ -75,7 +97,8 @@
    "021",
    "027",
    "028",
-   "030"
+   "030",
+   "019"
   ]
  }
 }

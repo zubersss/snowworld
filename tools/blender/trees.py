@@ -15,6 +15,8 @@ SPEC = {
     'oak': dict(src='island_tree_02', scale=3.1, leaf='oak', keep=9000, size=.15, tris=(9000, 3000, 900, 260), twig=(.8, .4, .12, .03), bark=.9, clump=.8, seed=5),
     'ash': dict(src='tree_small_02', scale=3.5, leaf='elm', keep=6500, size=.15, tris=(7000, 2400, 800, 220), twig=(1, 1, .5, .15), bark=.8, clump=1.2, seed=7),
     'maple': dict(src='jacaranda_tree', scale=.82, leaf='maple', keep=8000, size=.16, tris=(9000, 3000, 900, 260), twig=(.1, .04, .012, .003), bark=.8, clump=.9, seed=9),
+    'fir': dict(src='fir_sapling_medium', part='medium_a', scale=2.05, leaf='fir', keep=9000, size=.5, tris=(1500, 600, 240, 90), twig=(1, .8, .3, .06), bark=.8, clump=0, seed=11, needles=True),
+    'fir2': dict(src='fir_sapling_medium', part='medium_c', scale=2.0, leaf='fir', keep=6000, size=.46, tris=(1500, 600, 240, 90), twig=(1, .8, .3, .06), bark=.8, clump=0, seed=12, needles=True),
 }
 
 def skeletons(P, T):
@@ -88,7 +90,7 @@ def leaves(kind, C, A, F, ln, tone, how, rs, crown):
     Ps, Ns, Us, Ts, Cs, n = [], [], [], [], [], 0; side = np.cross(A, F); side /= np.linalg.norm(side, axis=1, keepdims=True) + 1e-9
     for i in range(len(C)):
         j = int(tone[i] * 7.999); q, uv, t = kite(kind, j) if how == 'kite' else leaf_mesh(kind, j, how); q = q * ln[i]
-        fold = rs.uniform(.12, .5) * ln[i]; curl = rs.uniform(-.5, .6) / ln[i]; z = np.abs(q[:, 0]) / ln[i] * fold * 1.6 + curl * q[:, 1] ** 2 * .5
+        fold = rs.uniform(.12, .5) * ln[i] * (-1 if kind == 'fir' else 1); curl = rs.uniform(-.5, .6) / ln[i]; z = np.abs(q[:, 0]) / ln[i] * fold * 1.6 + curl * q[:, 1] ** 2 * .5
         p = C[i] + side[i] * q[:, :1] + A[i] * q[:, 1:] + F[i] * z[:, None]; f = np.cross(p[t[:, 1]] - p[t[:, 0]], p[t[:, 2]] - p[t[:, 0]]).sum(0); f /= np.linalg.norm(f) + 1e-9
         o = C[i] - crown; o = o / (np.linalg.norm(o) + 1e-9)
         if f @ o < 0: f = -f
@@ -111,13 +113,17 @@ def noise3(p, f, seed):
 
 def build(name):
     S = SPEC[name]; rs = np.random.default_rng(S['seed']); k = S['scale']; parts = {}
-    for _, m, P, U, T in load(S['src']): parts['leaf' if 'leav' in m else 'twig' if 'branch' in m else 'trunk'] = (P * k, U, T)
+    for mn, m, P, U, T in load(S['src']):
+        if S.get('part', '') not in mn or 'dead' in m: continue
+        parts['leaf' if 'leav' in m or 'twigs' in m else 'twig' if 'branch' in m else 'trunk'] = (P * k, U, T)
+    if 'trunk' not in parts:                            # firs: the tallest tube is the trunk
+        P, U, T = parts['twig']; n, l = islands(P, T); t = max(range(n), key=lambda i: np.ptp(P[l == i, 1])); parts['trunk'] = pick(P, U, T, l[T[:, 0]] == t); parts['twig'] = pick(P, U, T, l[T[:, 0]] != t)
     tP, tU, tT = parts['trunk']; low = tP[tP[:, 1] < tP[:, 1].min() + .15 * k * 1.5]; mid = np.r_[np.median(low[:, 0]), 0, np.median(low[:, 2])]; ground = np.percentile(tP[:, 1], .2)
     move = lambda P: (P - mid - [0, ground, 0]).astype('f4'); tP = move(tP); P, U, T = parts['twig']; sk = skeletons(move(P), T); lP, lU, lT = parts['leaf']; C, A, F, _ = leaf_frames(move(lP), lU, lT, np.concatenate([c for c, _, _ in sk] + [tP[::7]]), rs)
-    size = np.array([LL * r.max() ** .5 for c, r, LL in sk]); order = np.argsort(-size); sk = [sk[i] for i in order]; H = tP[:, 1].max() if name != 'ash' else C[:, 1].max(); crown = np.r_[C[:, 0].mean(), np.percentile(C[:, 1], 30), C[:, 2].mean()]; reach = np.linalg.norm(C - crown, axis=1); print(name, 'height', C[:, 1].max().round(1), 'twigs', len(sk), 'scan leaves', len(C))
+    size = np.array([LL * r.max() ** .5 for c, r, LL in sk]); order = np.argsort(-size); sk = [sk[i] for i in order]; H = max(tP[:, 1].max(), C[:, 1].max()); crown = np.r_[C[:, 0].mean(), np.percentile(C[:, 1], 30), C[:, 2].mean()]; reach = np.linalg.norm(C - crown, axis=1); print(name, 'height', C[:, 1].max().round(1), 'twigs', len(sk), 'scan leaves', len(C))
     # late autumn: leaves left in clumps, fewer at the windy top and tips
-    score = noise3(C, 1.1, S['seed']) * S['clump'] * 1.6 - reach / reach.max() * .9 - C[:, 1] / C[:, 1].max() * .35 + rs.normal(size=len(C)) * .3; pickd = np.argsort(-score)[:S['keep']]; pickd = pickd[rs.permutation(len(pickd))]; C, A, F = C[pickd], A[pickd], F[pickd]
-    A = A * .75 + np.array([0, -.62, 0]) + rs.normal(size=A.shape) * .22; A /= np.linalg.norm(A, axis=1, keepdims=True); F = F - A * (F * A).sum(1, keepdims=True); F /= np.linalg.norm(F, axis=1, keepdims=True) + 1e-9
+    score = rs.normal(size=len(C)) if S.get('needles') else noise3(C, 1.1, S['seed']) * S['clump'] * 1.6 - reach / reach.max() * .9 - C[:, 1] / C[:, 1].max() * .35 + rs.normal(size=len(C)) * .3; pickd = np.argsort(-score)[:S['keep']]; pickd = pickd[rs.permutation(len(pickd))]; C, A, F = C[pickd], A[pickd], F[pickd]
+    A = A * (.95 if S.get('needles') else .75) + np.array([0, -.18 if S.get('needles') else -.62, 0]) + rs.normal(size=A.shape) * .22; A /= np.linalg.norm(A, axis=1, keepdims=True); F = F - A * (F * A).sum(1, keepdims=True); F /= np.linalg.norm(F, axis=1, keepdims=True) + 1e-9
     ln = S['size'] * rs.uniform(.7, 1.25, len(C)); tone = np.clip(noise3(C, .9, S['seed'] + 50) * .75 + .5 + rs.normal(size=len(C)) * .2, 0, .999); box = (np.minimum(tP.min(0), C.min(0)) - 1, np.maximum(tP.max(0), C.max(0)) + 1)
     allc = np.concatenate([c for c, _, _ in sk]); allr = np.concatenate([np.r_[np.linalg.norm(np.diff(c, axis=0), axis=1), 0] * r * 2 for c, r, _ in sk]); sky = openness(C, ln ** 2 * .45, allc, allr, box)
     out = {}
