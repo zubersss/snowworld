@@ -49,6 +49,9 @@ def woodland(x, z):
 HW = np.load(ROOT + '/assets/raw/land/hills.npy'); wy, wx = np.gradient(HW, 25); WSL = np.hypot(wx, wy); r7 = nd.gaussian_filter(np.random.default_rng(3).standard_normal(HW.shape), 5); r7 /= r7.std(); wide = lambda A, x, z: nd.map_coordinates(A, [(np.asarray(z) + 14000) / 25, (np.asarray(x) + 14000) / 25], order=1, mode='nearest')
 def hillwood(x, z): return np.clip((wide(WSL, x, z) * 4 + wide(r7, x, z) * .35 + np.clip(wide(HW, x, z) / 60, 0, 1) * .4 + noise(x, z, .02, 5) * .14 - .46) * 6 + .5, 0, 1)      # out there: woods on slopes and tops, open fields between
 def woods(x, z): k = np.clip((np.hypot(np.asarray(x) + 20, z) - 330) / 160, 0, 1); return woodland(x, z) * (1 - k) + hillwood(x, z) * k
+def strips(x, z):      # the painting's dark woods cross the middle distance in slanting bands, rising to the right, with pale fields left open before and behind them
+    a = np.radians(98.2); u, v = np.asarray(x) + 116.5, np.asarray(z) - 5.2; d, l = u * np.sin(a) - v * np.cos(a), u * np.cos(a) + v * np.sin(a); s = d - l * S['strips']['slant'] + noise(x, z, .011, 9) * 34 + noise(x, z, .045, 11) * 12
+    return np.max([np.clip(1 - (np.abs(s - c) - w) / 16, 0, 1) for c, w in S['strips']['bands']], 0) * (noise(x, z, .006, 13) > -.45) * (np.hypot(np.asarray(x) + 116, z) > 300) * .9
 def clear(x, z, r=0):
     c = (abs(x) < 175) & (abs(z) < 175); ok = np.where(c, (at(D, x, z) > 2.6 + r) & (at(RIV, x, z) > 1.5), H(x, z) > .6); d = np.hypot(np.asarray(x)[..., None] - houses[:, 0], np.asarray(z)[..., None] - houses[:, 1]).min(-1); return ok & (d > 11 + r) & (np.hypot(x - hero[0], z - hero[1]) > 5.5 + r) & (away(x, z) > 6.5)
 def dress(P, scale=(.75, 1.2), firs=.16, free=False):
@@ -71,6 +74,11 @@ for x0, z0, rx, rz, n, f in S['copses']:
 cop = np.concatenate(cop); d = np.array([((cop[:, 0] - a) ** 2 + (cop[:, 2] - b) ** 2).min() for a, b in trees[:, [0, 2]]]); trees = np.concatenate([trees[d > 12], cop])
 out['trees'] = trees; print('trees', len(trees), {n: int((trees[:, 6] == i).sum()) for i, n in enumerate(names)}, 'within 60 m', int((away(trees[:, 0], trees[:, 2]) < 60).sum()))
 gr = scatter(4200, (250, -2300, 4200, 3600), lambda x, z: np.clip(away(x, z) * .021, 14, 60), lambda x, z: woods(x, z) * (away(x, z) > 480) * (away(x, z) < 4200) * np.clip(2400 / away(x, z), 0, 1) * (H(x, z) > .5) * ((bearing(x, z) > 58) & (bearing(x, z) < 140)), 30); x, z = gr.T; y = H(x, z); out['groves'] = np.c_[x, y, z, rs.uniform(0, 6.283, len(gr)), rs.uniform(.85, 1.2, len(gr)), rs.random(len(gr)), rs.integers(0, 4, len(gr))]; print('groves', len(gr))
+
+# the bands are a pass of their own, so changing them never re-deals the foreground
+kept, rs = rs, np.random.default_rng(77); seen = lambda x, z: (bearing(x, z) > 58) & (bearing(x, z) < 140)
+P = scatter(2600, (-700, -700, 700, 700), 7.5, lambda x, z: strips(x, z) * clear(x, z) * (np.hypot(x + 100, z) < 620) * seen(x, z), 40); P = P[[((trees[:, 0] - a) ** 2 + (trees[:, 2] - b) ** 2).min() > 40 for a, b in P]]; out['trees'] = trees = np.concatenate([trees, dress(P, (.8, 1.2), .34)])
+P = scatter(1500, (250, -2300, 4200, 3600), lambda x, z: np.clip(away(x, z) * .021, 14, 60), lambda x, z: strips(x, z) * (np.hypot(x + 100, z) > 600) * (away(x, z) < 4200) * (H(x, z) > .5) * seen(x, z), 60); g = out['groves']; P = P[[((g[:, 0] - a) ** 2 + (g[:, 2] - b) ** 2).min() > 300 for a, b in P]]; x, z = P.T; out['groves'] = np.r_[g, np.c_[x, H(x, z), z, rs.uniform(0, 6.283, len(P)), rs.uniform(.85, 1.2, len(P)), rs.random(len(P)), rs.integers(0, 4, len(P))]]; print('with bands', len(trees), len(out['groves'])); rs = kept
 
 # --- the ground's own dress, thick where the picture is close ----------------------------------
 D0 = lambda x, z: np.clip(1.25 - away(x, z) / 46, .04, 1); open_ = lambda x, z: 1 - woodland(x, z); offpath = lambda x, z, m: at(D, x, z) > m
@@ -100,4 +108,4 @@ for k, x, z, turn, s, *y in S['put']: q = one(x, z, turn, s); q[0, 1] = y[0] if 
 buf = []; idx = {}; n = 0
 for k, q in lists.items(): q = np.concatenate(q).astype('<f4'); buf.append(q); idx[k] = [n, len(q)]; n += len(q)
 np.concatenate(buf).tofile(ROOT + '/public/assets/scene/place.bin'); json.dump(dict(items=idx, view=dict(S['view'], y=round(ey, 3)), sun=S['sun'], near=S['near'], houses=[dict(h, y=round(float(H(np.array([h['at'][0]]), np.array([h['at'][1]]))[0]), 3)) for h in S['houses']]), open(ROOT + '/public/assets/scene/place.json', 'w')); print('\nplaces', n)
-a = np.arange(-1598, 1600, 4.); gx, gz = np.meshgrid(a, a); np.save(W + 'scene/woods.npy', woods(gx.ravel(), gz.ravel()).reshape(gx.shape).astype('f4')); a = np.arange(2048) * 7.8125 - 8000 + 3.9; gx, gz = np.meshgrid(a, a); np.save(W + 'scene/woods_wide.npy', woods(gx.ravel(), gz.ravel()).reshape(gx.shape).astype('f2'))
+every = lambda x, z: np.maximum(woods(x, z), strips(x, z)); a = np.arange(-1598, 1600, 4.); gx, gz = np.meshgrid(a, a); np.save(W + 'scene/woods.npy', every(gx.ravel(), gz.ravel()).reshape(gx.shape).astype('f4')); a = np.arange(2048) * 7.8125 - 8000 + 3.9; gx, gz = np.meshgrid(a, a); np.save(W + 'scene/woods_wide.npy', every(gx.ravel(), gz.ravel()).reshape(gx.shape).astype('f2'))

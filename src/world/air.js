@@ -3,7 +3,7 @@ import * as THREE from 'three/webgpu';
 import { Fn, vec2, vec3, vec4, float, uniform, attribute, texture, mix, max, positionGeometry, cameraPosition, normalize, smoothstep, clamp, sin, cos, dot, cross, time, varying, hash, instanceIndex, fract, select, uv, length, abs } from 'three/tsl';
 
 export function createAir(g, scene, sky, light, things, leafSheet, film, ground) {
-  const u = { leaves: uniform(1), motes: uniform(1), mist: uniform(1), eyes: uniform(1), look: uniform(new THREE.Vector3(0, 0, -1)), wind: uniform(new THREE.Vector3(1.0, -.42, .55)), centre: uniform(new THREE.Vector3()) };
+  const u = { leaves: uniform(1), motes: uniform(1), mist: uniform(1), eyes: uniform(1), watch: uniform(0), look: uniform(new THREE.Vector3(0, 0, -1)), wind: uniform(new THREE.Vector3(1.0, -.42, .55)), centre: uniform(new THREE.Vector3()) };
   const box = vec3(24, 11, 24), quad = () => { const e = new THREE.InstancedBufferGeometry(); e.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-.5, -.5, 0, .5, -.5, 0, .5, .5, 0, -.5, .5, 0]), 3)); e.setAttribute('uv', new THREE.BufferAttribute(new Float32Array([0, 1, 1, 1, 1, 0, 0, 0]), 2)); e.setIndex([0, 1, 2, 0, 2, 3]); return e; };
   const h = k => hash(instanceIndex.mul(7).add(k)), wrap = (seed, speed, size) => { const p = seed.mul(size).add(u.wind.mul(time).mul(speed)); return fract(p.sub(u.centre).div(size)).sub(.5).mul(size).add(u.centre); };
   { // leaves: a real leaf cut from the sheet, tumbling
@@ -36,10 +36,10 @@ export function createAir(g, scene, sky, light, things, leafSheet, film, ground)
     })();
     const o = new THREE.Mesh(e, m); o.frustumCulled = false; o.renderOrder = 93; scene.add(o); things.mist = o; }
   { // eyes: far back between the trunks, now and then, never when looked at for long
-    const spots = [[64.5, 27, .95, .0], [71.5, 33, 1.35, 2.4], [58, 24, .7, 4.4]], P = []; for (const [b, d, up, ph] of spots) { const a = b * Math.PI / 180, x = -116.5 + Math.sin(a) * d, z = 5.2 - Math.cos(a) * d; for (const s of [-1, 1]) P.push(x, ground.height(x, z) + up, z, ph + s * .0001 + (s > 0 ? 10 : 0)); }
+    const spots = [[70.45, 14.7, 2.15, .0], [133.6, 16.2, 1.25, 2.4], [41, 21, .9, 4.4]], P = []; for (const [b, d, up, ph] of spots) { const a = b * Math.PI / 180, x = -116.5 + Math.sin(a) * d, z = 5.2 - Math.cos(a) * d; for (const s of [-1, 1]) P.push(x, ground.height(x, z) + up, z, ph + s * .0001 + (s > 0 ? 10 : 0)); }
     const e = quad(); e.instanceCount = spots.length * 2; e.setAttribute('pair', new THREE.InstancedBufferAttribute(new Float32Array(P), 4)); const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthTest: false, depthWrite: false, fog: false }), f = attribute('pair', 'vec4'), side = select(f.w.greaterThan(9), float(1), float(-1)), ph = select(f.w.greaterThan(9), f.w.sub(10), f.w), d = f.xyz.sub(cameraPosition), far = d.length(), v = d.div(far), r = normalize(vec3(v.z.negate(), 0, v.x));
-    const there = smoothstep(.55, .75, sin(time.mul(.17).add(ph.mul(2)))), blink = smoothstep(0, .02, abs(fract(time.mul(.13).add(ph)).sub(.5))), s = far.mul(.0021), pos = f.xyz.add(r.mul(side.mul(.052).add(positionGeometry.x.mul(s)))).add(vec3(0, positionGeometry.y.mul(s).mul(blink), 0)), k = varying(there.mul(smoothstep(12, 18, far)).mul(smoothstep(.995, .97, dot(v, u.look)))), p = varying(pos); m.positionNode = pos;
-    m.colorNode = Fn(() => vec4(film.film(vec3(1.9, 1.35, .62)), smoothstep(1, .35, length(uv().sub(.5).mul(2))).mul(k).mul(.8).mul(u.eyes).mul(film.inFront(p))))();
+    const there = max(u.watch, smoothstep(.55, .75, sin(time.mul(.17).add(ph.mul(2))))), blink = smoothstep(0, .02, abs(fract(time.mul(.13).add(ph)).sub(.5))), s = far.mul(.0033), pos = f.xyz.add(r.mul(side.mul(.052).add(positionGeometry.x.mul(s)))).add(vec3(0, positionGeometry.y.mul(s).mul(.72).mul(blink), 0)), k = varying(there.mul(smoothstep(12, 18, far)).mul(smoothstep(.995, .97, dot(v, u.look)))), p = varying(pos); m.positionNode = pos;
+    m.colorNode = Fn(() => vec4(film.film(vec3(1.25, .70, .20)), smoothstep(1, .35, length(uv().sub(.5).mul(2))).mul(k).mul(.8).mul(u.eyes).mul(film.inFront(p))))();
     const o = new THREE.Mesh(e, m); o.frustumCulled = false; o.renderOrder = 3; film.overlay.add(o); things.eyes = o; }
   const F = new THREE.Vector3();
   return { u, follow(camera) { camera.getWorldDirection(F); u.look.value.copy(F); u.centre.value.copy(camera.position).addScaledVector(F, 11.5); } };

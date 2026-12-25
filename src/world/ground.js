@@ -14,7 +14,7 @@ export async function createGround(g, scene, sky, light) {
   const P = fit => positionGeometry.mul(fit.w).add(fit.xyz), hazed = (p, c) => { const f = varying(sky.amount(p)), k = varying(sky.colour(p)); return mix(c, k, f); };
 
   // frost: pale rime on whatever faces the sky, thickest on raised edges, thin where the sun has been
-  const rime = (up, high, sun, n1) => smoothstep(.14, .66, n1.mul(.60).add(high.sub(.5).mul(1.1)).add(.19).add(up.sub(.85).mul(1.0))).mul(mix(float(1), float(.72), sun)).mul(u.frost);
+  const rime = (up, high, sun, n1) => smoothstep(.14, .66, n1.mul(.60).add(high.sub(.5).mul(1.1)).add(.23).add(up.sub(.85).mul(1.0))).mul(mix(float(1), float(.72), sun)).mul(u.frost);
   const RIME = vec3(.74, .775, .84);
 
   const surface = (fit, fine) => {
