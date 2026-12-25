@@ -47,7 +47,7 @@ async function prepare() {
   const look = async (x, z, yaw, act, n = 3) => { play.place(x, z, yaw); act?.(); for (let i = 0; i < n; i++) play.update(1 / 30); draw(); draw(); await new Promise(r => setTimeout(r)); }, was = play.powers.power.id;
   await look(114, 44, -1.9, () => { play.powers.pick('wind'); play.raise(); }, 24); play.send(-1, 0); for (let i = 0; i < 6; i++) play.update(1 / 30); draw(); play.let_go();
   await look(114, 44, -1.9, () => { play.powers.pick('water'); play.raise(); }, 24); play.send(-1, 0); for (let i = 0; i < 6; i++) play.update(1 / 30); draw(); play.let_go();
-  await look(16, 37.5, .35, () => play.cast(1)); await look(-60, 30, 2.2); play.powers.pick(was); play.home(); setView(); draw();
+  await look(16, 37.5, .35, () => play.cast(1)); await look(-60, 30, 2.2); play.powers.pick(was); play.home(); setView(); mirror.cut(); draw(); if (g.gpu) await g.renderer.backend.device.queue.onSubmittedWorkDone();
 }
 async function boot() {
   try { g = await createGfx(canvas, { webgl: q.has('webgl') }); } catch (e) { note(e.message); $('say').textContent = 'This browser could not start its 3D graphics. Please open the page in Chrome.'; return; }

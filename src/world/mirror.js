@@ -10,7 +10,7 @@ export function createMirror(g, ground, things, LEVEL, u) {      // u: the water
   for (const h of things.houses) h.group.forEach(twin);
   const cards = things.mirrorCards(); scene.add(cards.mesh);
   return {
-    rt, scene, twin, get on() { return on > .01; }, enabled: true,
+    rt, scene, twin, get on() { return on > .01; }, enabled: true, cut() { fresh = true; },
     /** Decides whether the river is close enough to need a mirror, and takes the picture. */
     draw(camera, size, dt = 1 / 30) {
       const p = camera.position; let near = 1e9; camera.getWorldDirection(T); const l = Math.hypot(T.x, T.z) || 1; for (const d of [0, 8, 18, 30, 45]) near = Math.min(near, ground.riverDist(p.x + T.x / l * d, p.z + T.z / l * d) + d * .3); const want = this.enabled && near < 26 && p.y < 24 && p.y > LEVEL + .02 ? 1 : 0; on = fresh ? want : on + Math.max(-dt * 1.4, Math.min(dt * 1.4, want - on)); fresh = false; u.on.value = on; if (on <= .01) return;
