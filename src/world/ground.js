@@ -1,6 +1,7 @@
 // The ground: lidar hills under the first heavy snow, a trodden path and six scanned surfaces.
 import * as THREE from 'three/webgpu';
-import { Fn, vec2, vec3, vec4, float, int, uniform, uniformArray, texture, mix, max, min, positionGeometry, normalGeometry, cameraPosition, normalize, smoothstep, abs, clamp, sin, cos, dot, reflect, exp, time, Loop, If, Break, select, varying, step, dFdx, dFdy } from 'three/tsl';
+import { Fn, vec2, vec3, vec4, float, int, texture, mix, max, min, positionGeometry, normalGeometry, cameraPosition, normalize, smoothstep, abs, clamp, sin, cos, dot, reflect, exp, time, Loop, If, Break, select, varying, step, dFdx, dFdy } from 'three/tsl';
+import { uniform, uniformArray } from '../shared.js';
 
 import { SPAN } from '../magus/marks.js';
 

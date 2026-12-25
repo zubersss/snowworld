@@ -1,4 +1,5 @@
 // What the river shows of the world above it: a small second picture, taken from below the surface with the light far-away trees.
+import { len } from '../len.js';
 import * as THREE from 'three/webgpu';
 
 export function createMirror(g, ground, things, LEVEL, u) {      // u: the water's own mirror settings (map, mat, on)
@@ -13,7 +14,7 @@ export function createMirror(g, ground, things, LEVEL, u) {      // u: the water
     rt, scene, twin, get on() { return on > .01; }, enabled: true, cut() { fresh = true; },
     /** Decides whether the river is close enough to need a mirror, and takes the picture. */
     draw(camera, size, dt = 1 / 30) {
-      const p = camera.position; let near = 1e9; camera.getWorldDirection(T); const l = Math.hypot(T.x, T.z) || 1; for (const d of [0, 8, 18, 30, 45]) near = Math.min(near, ground.riverDist(p.x + T.x / l * d, p.z + T.z / l * d) + d * .3); const want = this.enabled && near < 26 && p.y < 24 && p.y > LEVEL + .02 ? 1 : 0; on = fresh ? want : on + Math.max(-dt * 1.4, Math.min(dt * 1.4, want - on)); fresh = false; u.on.value = on; if (on <= .01) return;
+      const p = camera.position; let near = 1e9; camera.getWorldDirection(T); const l = len(T.x, T.z) || 1; for (const d of [0, 8, 18, 30, 45]) near = Math.min(near, ground.riverDist(p.x + T.x / l * d, p.z + T.z / l * d) + d * .3); const want = this.enabled && near < 26 && p.y < 24 && p.y > LEVEL + .02 ? 1 : 0; on = fresh ? want : on + Math.max(-dt * 1.4, Math.min(dt * 1.4, want - on)); fresh = false; u.on.value = on; if (on <= .01) return;
       const a = Math.max(8, Math.round(size[0] * .5)), b = Math.max(8, Math.round(size[1] * .5)); if (a !== w || b !== h) rt.setSize(w = a, h = b);
       cam.fov = camera.fov + 5; cam.aspect = camera.aspect; cam.near = .15; cam.far = 900; cam.position.set(p.x, 2 * LEVEL - p.y, p.z); U.set(0, 1, 0).applyQuaternion(camera.quaternion); U.y *= -1; cam.up.copy(U).negate(); cam.lookAt(P.set(p.x + T.x, 2 * LEVEL - p.y - T.y, p.z + T.z)); cam.updateMatrixWorld(true); cam.updateProjectionMatrix(); u.mat.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
       for (const [m, o] of echo) m.visible = o.visible; cards.fill(camera);

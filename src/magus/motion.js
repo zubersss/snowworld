@@ -1,5 +1,6 @@
 // How he moves: a library of real motion capture, searched several times a second for the moment that best continues
 // what the body is doing now towards where the thumb wants it to go (motion matching). Every jump is smoothed out.
+import { len as dist3 } from '../len.js';
 import { mul, rot, norm, blend, wrap } from './quat.js';
 
 const AHEAD = [10, 20, 30], DIM = 26, WEIGHT = [.75, .75, .75, .75, .75, .75, 1, .6, 1, 1, .6, 1, 1.4, 1.4, 1, 1, 1, 1, 1, 1, 1.3, 1.3, 1.3, 1.3, 1.3, 1.3];
@@ -51,7 +52,7 @@ export function createWalker(db) {
   const { N, B, DIM, AHEAD, F, scale } = db, s = { x: 0, z: 0, yaw: 0, vx: 0, vz: 0, ax: 0, az: 0, turn: 0, frame: 0, clock: 0, speed: 0, rate: 1 };
   const L = new Float32Array(B * 4), hip = new Float32Array(3), off = new Float32Array(B * 3), vel = new Float32Array(B * 3), hOff = new Float32Array(3), hVel = new Float32Array(3), q = new Float32Array(DIM), A = new Float32Array(4), C = new Float32Array(4), D = new Float32Array(4), h0 = [0, 0, 0], h1 = [0, 0, 0], Last = new Float32Array(B * 4), Prev = new Float32Array(B * 4), lastHip = new Float32Array(3), prevHip = new Float32Array(3); let t0 = 1 / 30, since = 9, goalYaw = 0, wasGoal = [0, 0], fromCount = 0;
   const HALF = .24, TURN = .22;
-  const log = (o, i, x, y, z, w) => { if (w < 0) { x = -x; y = -y; z = -z; w = -w; } const l = Math.hypot(x, y, z), k = l < 1e-6 ? 2 : 2 * Math.atan2(l, w) / l; o[i] = x * k; o[i + 1] = y * k; o[i + 2] = z * k; };
+  const log = (o, i, x, y, z, w) => { if (w < 0) { x = -x; y = -y; z = -z; w = -w; } const l = dist3(x, y, z), k = l < 1e-6 ? 2 : 2 * Math.atan2(l, w) / l; o[i] = x * k; o[i + 1] = y * k; o[i + 2] = z * k; };
   const pose = (f, part, o, hipO) => { const g = Math.min(db.end(f), f + 1); for (let b = 0; b < B; b++) { db.read(f, b, A, 0); if (part > 0 && g !== f) { db.read(g, b, C, 0); blend(o, b * 4, A, 0, C, 0, part); } else o.set(A, b * 4); } db.hips(f, h0); db.hips(g, h1); for (let k = 0; k < 3; k++) hipO[k] = h0[k] + (h1[k] - h0[k]) * part; };
   const jump = f => { // keep the old pose as an offset that melts away
     const T = new Float32Array(B * 4), H = new Float32Array(3), T2 = new Float32Array(B * 4), H2 = new Float32Array(3); pose(f, 0, T, H); pose(Math.min(db.end(f), f + 1), 0, T2, H2);
@@ -65,10 +66,10 @@ export function createWalker(db) {
     s, L, hip, set(x, z, yaw, f) { Object.assign(s, { x, z, yaw, vx: 0, vz: 0, ax: 0, az: 0, turn: 0 }); goalYaw = yaw; if (f != null) s.frame = f; pose(s.frame, 0, L, hip); Last.set(L); Prev.set(L); lastHip.set(hip); prevHip.set(hip); off.fill(0); vel.fill(0); hOff.fill(0); hVel.fill(0); since = 9; },
     /** gx, gz: speed wanted on the ground; face: which way to look when standing (or null); block(x0, z0, x, z) → where he can really go */
     update(dt, gx, gz, face, block) {
-      const want = Math.hypot(gx, gz); if (want > .15) goalYaw = Math.atan2(gx, gz); else if (face != null) goalYaw = face;
-      const [x, vx, ax] = spring(s.x, s.vx, s.ax, gx, dt, HALF), [z, vz, az] = spring(s.z, s.vz, s.az, gz, dt, HALF), [yw, tn] = yawAt(dt, s.yaw + wrap(goalYaw - s.yaw)); const [nx, nz] = block ? block(s.x, s.z, x, z) : [x, z], hit = Math.hypot(nx - x, nz - z) > 1e-5; if (hit) { s.vx = (nx - s.x) / dt; s.vz = (nz - s.z) / dt; s.ax = s.az = 0; const l = Math.hypot(s.vx, s.vz), m = Math.max(want, .3); if (l > m) { s.vx *= m / l; s.vz *= m / l; } } else { s.vx = vx; s.vz = vz; s.ax = ax; s.az = az; } s.x = nx; s.z = nz; s.yaw = yw; s.turn = tn; s.speed = Math.hypot(s.vx, s.vz);
+      const want = dist3(gx, gz); if (want > .15) goalYaw = Math.atan2(gx, gz); else if (face != null) goalYaw = face;
+      const [x, vx, ax] = spring(s.x, s.vx, s.ax, gx, dt, HALF), [z, vz, az] = spring(s.z, s.vz, s.az, gz, dt, HALF), [yw, tn] = yawAt(dt, s.yaw + wrap(goalYaw - s.yaw)); const [nx, nz] = block ? block(s.x, s.z, x, z) : [x, z], hit = dist3(nx - x, nz - z) > 1e-5; if (hit) { s.vx = (nx - s.x) / dt; s.vz = (nz - s.z) / dt; s.ax = s.az = 0; const l = dist3(s.vx, s.vz), m = Math.max(want, .3); if (l > m) { s.vx *= m / l; s.vz *= m / l; } } else { s.vx = vx; s.vz = vz; s.ax = ax; s.az = az; } s.x = nx; s.z = nz; s.yaw = yw; s.turn = tn; s.speed = dist3(s.vx, s.vz);
       // --- search ---
-      since += dt; const turned = Math.hypot(gx - wasGoal[0], gz - wasGoal[1]) > .7, left = db.end(s.frame) - s.frame, slow = want < .1 && s.speed < .16 && Math.abs(wrap(goalYaw - s.yaw)) < .25, rest = slow && db.calm(s.frame) > 0; if (rest && left > 2) since = Math.min(since, 0); if (since > .16 || (turned && since > .05 && !rest) || left < 2) {
+      since += dt; const turned = dist3(gx - wasGoal[0], gz - wasGoal[1]) > .7, left = db.end(s.frame) - s.frame, slow = want < .1 && s.speed < .16 && Math.abs(wrap(goalYaw - s.yaw)) < .25, rest = slow && db.calm(s.frame) > 0; if (rest && left > 2) since = Math.min(since, 0); if (since > .16 || (turned && since > .05 && !rest) || left < 2) {
         since = 0; wasGoal = [gx, gz]; const o = s.frame * DIM, c = Math.cos(s.yaw), n = Math.sin(s.yaw), G = s.yaw + wrap(goalYaw - s.yaw); for (let k = 0; k < 14; k++) q[k] = F[o + k];
         q[12] = (s.vx * c - s.vz * n) * scale[12]; q[13] = (s.vx * n + s.vz * c) * scale[13];
         AHEAD.forEach((f, i) => { const t = f / 30, px = spring(0, s.vx, s.ax, gx, t, HALF)[0], pz = spring(0, s.vz, s.az, gz, t, HALF)[0], y = yawAt(t, G)[0] - s.yaw, k = 14 + i * 2; q[k] = (px * c - pz * n) * scale[k]; q[k + 1] = (px * n + pz * c) * scale[k + 1]; q[k + 6] = Math.sin(y) * scale[k + 6]; q[k + 7] = Math.cos(y) * scale[k + 7]; });
@@ -77,7 +78,7 @@ export function createWalker(db) {
       // --- play on, at the pace of the ground ---
       const own = db.speed(s.frame); s.rate += ((own > .35 && s.speed > .2 ? Math.max(.75, Math.min(1.3, s.speed / own)) : 1) - s.rate) * Math.min(1, dt * 10); s.clock += dt * 30 * s.rate; while (s.clock >= 1) { s.clock--; if (s.frame < db.end(s.frame)) s.frame++; }
       pose(s.frame, s.clock, L, hip); const y = LN / .13 / 2, e = Math.exp(-y * dt);
-      for (let b = 0; b < B; b++) { const j = b * 3; for (let k = j; k < j + 3; k++) { const j1 = vel[k] + off[k] * y; vel[k] = e * (vel[k] - j1 * y * dt); off[k] = e * (off[k] + j1 * dt); } const a = Math.hypot(off[j], off[j + 1], off[j + 2]); if (a > 1e-5) { const m = Math.sin(a / 2) / a; A[0] = off[j] * m; A[1] = off[j + 1] * m; A[2] = off[j + 2] * m; A[3] = Math.cos(a / 2); C.set(L.subarray(b * 4, b * 4 + 4)); mul(L, b * 4, A, 0, C, 0); norm(L, b * 4); } }
+      for (let b = 0; b < B; b++) { const j = b * 3; for (let k = j; k < j + 3; k++) { const j1 = vel[k] + off[k] * y; vel[k] = e * (vel[k] - j1 * y * dt); off[k] = e * (off[k] + j1 * dt); } const a = dist3(off[j], off[j + 1], off[j + 2]); if (a > 1e-5) { const m = Math.sin(a / 2) / a; A[0] = off[j] * m; A[1] = off[j + 1] * m; A[2] = off[j + 2] * m; A[3] = Math.cos(a / 2); C.set(L.subarray(b * 4, b * 4 + 4)); mul(L, b * 4, A, 0, C, 0); norm(L, b * 4); } }
       for (let k = 0; k < 3; k++) { const j1 = hVel[k] + hOff[k] * y; hVel[k] = e * (hVel[k] - j1 * y * dt); hOff[k] = e * (hOff[k] + j1 * dt); hip[k] += hOff[k]; }
       Prev.set(Last); Last.set(L); prevHip.set(lastHip); lastHip.set(hip); t0 = dt; s.touch = db.touch(s.frame);
     },

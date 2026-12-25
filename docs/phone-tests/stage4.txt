@@ -1,0 +1,32 @@
+Stage 4 speed test on the target phone (Adreno 7xx, Chrome, WebGPU). The figures as the page reported them.
+30 frames a second were held, but only at the lowest rung: picture size .30, detail distance .5.
+
+OVERLOOK SPEED TEST 2026-12-25T21-42-12-348Z
+WebGPU | qualcomm / adreno-7xx | 749x250 x3.75 | timers true | astc true
+load 7.0 s | 2314x1080
+The view as shown: 45.48 ms (chip 27.42, cpu 18.55, 1433k tris, 162 draws)
+Playing running, casting: 50.56 ms (chip 31.25, cpu 20.38, 1723k tris, 156 draws)
+Weather night: 45 ms (chip 28.32, cpu 18.77, 1433k tris, 162 draws)
+Weather thick mist: 44.7 ms (chip 27.92, cpu 17.8, 1433k tris, 162 draws)
+Weather strong wind: 44.44 ms (chip 27.81, cpu 17.53, 1433k tris, 162 draws)
+River at the bank: 43.55 ms (chip 30.61, cpu 18.29, 1515k tris, 176 draws)
+River no mirror: 44.71 ms (chip 31.77, cpu 18.3, 1230k tris, 121 draws)
+Powers nothing cast: 38.32 ms (chip 23.88, cpu 16.88, 1135k tris, 151 draws)
+Powers whirlwind: 39.07 ms (chip 26.22, cpu 17.23, 1109k tris, 149 draws)
+Powers falling water: 38.76 ms (chip 25.61, cpu 17.43, 1180k tris, 158 draws)
+Picture size 432p: 40.37 ms (chip 24.53, cpu 17.48, 1447k tris, 164 draws)
+Picture size 648p: 63.4 ms (chip 32.23, cpu 32.64, 1433k tris, 162 draws)
+Picture size 810p: 72.92 ms (chip 38.54, cpu 38.33, 1433k tris, 162 draws)
+Picture size 1080p: 91.57 ms (chip 48.85, cpu 41.64, 1433k tris, 162 draws)
+Detail distance 0.5 x: 34.29 ms (chip 20.94, cpu 16.07, 480k tris, 131 draws)
+Detail distance 0.75 x: 39.11 ms (chip 24.65, cpu 17.18, 1019k tris, 151 draws)
+Detail distance 1.5 x: 67.61 ms (chip 34.72, cpu 32, 2900k tris, 175 draws)
+Without light shafts: 44.55 ms (chip 26.35, cpu 18.51, 1433k tris, 161 draws)
+Without mist: 45.89 ms (chip 27.69, cpu 19.39, 1433k tris, 161 draws)
+Without grass, leaves: 38.66 ms (chip 26.48, cpu 16.22, 1281k tris, 126 draws)
+Without near trees: 33 ms (chip 19.1, cpu 15.39, 669k tris, 134 draws)
+Without far trees: 45.65 ms (chip 26.29, cpu 18.29, 1417k tris, 161 draws)
+Without motes, smoke: 46.3 ms (chip 27.12, cpu 18.64, 1423k tris, 156 draws)
+Without the magus: 45.55 ms (chip 25.85, cpu 18.91, 1363k tris, 158 draws)
+Without any things: 20.59 ms (chip 16.25, cpu 8.88, 372k tris, 41 draws)
+STEADY five minutes, unplugged: 30.0 fps, 0 to 0.45 % late, cpu 17.2 ms (95 %: 22), lag 37 ms, chip 20 ms at size .30 detail .5, from the 30th second to the end

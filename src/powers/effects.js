@@ -1,6 +1,7 @@
 // The shapes the powers share: a whirlwind, thrown and falling water, and the ring on the ground that shows size and charge.
 import * as THREE from 'three/webgpu';
-import { Fn, vec2, vec3, vec4, float, int, uniform, uniformArray, texture, mix, max, min, positionGeometry, cameraPosition, normalize, smoothstep, sin, cos, dot, cross, exp, varying, hash, instanceIndex, select, uv, length, abs, step, fract, attribute, time, atan, If } from 'three/tsl';
+import { Fn, vec2, vec3, vec4, float, int, texture, mix, max, min, positionGeometry, cameraPosition, normalize, smoothstep, sin, cos, dot, cross, exp, varying, hash, instanceIndex, select, uv, length, abs, step, fract, attribute, time, atan, If } from 'three/tsl';
+import { uniform, uniformArray } from '../shared.js';
 
 export function createEffects({ scene, sky, light, ground, film, gusts, weather }) {
   const h = k => hash(instanceIndex.mul(13).add(k)), floor = p => texture(ground.heightTex, ground.mapUV(p)).level(0).r.max(.06), tau = Math.PI * 2, tick = uniform(0), { fluff, quad } = gusts;

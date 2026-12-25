@@ -1,14 +1,16 @@
 // The river: it runs as the bed makes it run (tools/river.py), breaks white on the stones, freezes at its banks,
 // and shows the world above it.
+import { len } from '../len.js';
 import * as THREE from 'three/webgpu';
 import { createFlood } from './flood.js';
-import { Fn, vec2, vec3, vec4, float, uniform, texture, mix, max, min, positionGeometry, cameraPosition, normalize, smoothstep, abs, clamp, sin, cos, dot, reflect, exp, time, Loop, If, Break, select, varying, length, fract, sqrt, positionLocal } from 'three/tsl';
+import { Fn, vec2, vec3, vec4, float, texture, mix, max, min, positionGeometry, cameraPosition, normalize, smoothstep, abs, clamp, sin, cos, dot, reflect, exp, time, Loop, If, Break, select, varying, length, fract, sqrt, positionLocal } from 'three/tsl';
+import { uniform } from '../shared.js';
 
 const HALF = 176;
 /** A square of small waves that repeats: slope x, slope z, height, and a finer grain for foam and frost. Worked out once, at the start. */
 function ripples(n = 256) {
   let s = 11; const r = () => (s = s * 16807 % 2147483647) / 2147483647, W = [], F = [], H = new Float32Array(n * n), X = new Float32Array(n * n), Z = new Float32Array(n * n), G = new Float32Array(n * n);
-  for (let i = 0; i < 46; i++) { const k = 2 + Math.floor(20 * r() ** 1.6), a = (r() - .5) * 2.5, x = Math.round(Math.cos(a) * k), z = Math.round(Math.sin(a) * k), l = Math.hypot(x, z) || 1; W.push([x, z, r() * 6.283, 1 / l ** 1.25]); }
+  for (let i = 0; i < 46; i++) { const k = 2 + Math.floor(20 * r() ** 1.6), a = (r() - .5) * 2.5, x = Math.round(Math.cos(a) * k), z = Math.round(Math.sin(a) * k), l = len(x, z) || 1; W.push([x, z, r() * 6.283, 1 / l ** 1.25]); }
   for (let i = 0; i < 40; i++) { const k = 5 + 40 * r(), a = r() * 6.283; F.push([Math.round(Math.cos(a) * k), Math.round(Math.sin(a) * k), r() * 6.283, 1 / (4 + k)]); }
   const T = 6.283185 / n, lut = new Float32Array(4096); for (let i = 0; i < 4096; i++) lut[i] = Math.sin(i / 4096 * 6.283185); const sn = v => lut[(v / 6.283185 * 4096 & 4095)];
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { let h = 0, x = 0, z = 0, g = 0; for (const [a, b, p, w] of W) { const v = (a * i + b * j) * T + p + 62.83185, c = sn(v + 1.570796); h += w * sn(v); x += w * a * c; z += w * b * c; } for (const [a, b, p, w] of F) g += w * sn((a * i + b * j) * T + p + 628.3185); const o = j * n + i; H[o] = h; X[o] = x; Z[o] = z; G[o] = g; }
@@ -76,6 +78,6 @@ export async function createWater(g, scene, sky, light, ground, LEVEL, weather) 
       const A = mix(al, al.mul(smoothstep(.012, .07, high)), river), total = max(A, slush); return vec4(mix(mix(wetCol, col, A.div(max(total, .001)).min(1)), sky.colour(q), sky.amount(q)), total.mul(rim).mul(flood.u.on)); })();
     const o = out.sheet = new THREE.Mesh(e, sheet); o.frustumCulled = false; o.renderOrder = 81; o.matrixAutoUpdate = false; o.visible = false; scene.add(o); }
   /** What moves the water by itself: him, wading. */
-  out.update = (dt, x, z, s) => { const vx = s.vx, vz = s.vz, h = ground.height(s.x, s.z), wet = LEVEL - h; if (wet > .03 && Math.hypot(vx, vz) > .15) flood.stir(s.x + vx * .12, s.z + vz * .12, .55, vx * 16, vz * 16); flood.update(dt, x, z); out.sheet.visible = flood.awake; };
+  out.update = (dt, x, z, s) => { const vx = s.vx, vz = s.vz, h = ground.height(s.x, s.z), wet = LEVEL - h; if (wet > .03 && len(vx, vz) > .15) flood.stir(s.x + vx * .12, s.z + vz * .12, .55, vx * 16, vz * 16); flood.update(dt, x, z); out.sheet.visible = flood.awake; };
   return out;
 }

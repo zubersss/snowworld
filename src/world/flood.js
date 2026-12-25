@@ -1,7 +1,9 @@
 // Live water around him, 51 m square, worked out on the graphics chip: every cell holds a depth and hands water to its lower neighbours.
 // Waves in the river, his wading, a burst, a flood running downhill and the puddles it leaves are all this one thing.
+import { len } from '../len.js';
 import * as THREE from 'three/webgpu';
-import { Fn, vec2, vec4, float, ivec2, uniform, uniformArray, texture, max, min, uv, floor, smoothstep, length, clamp, select, exp, If, mix, abs, step } from 'three/tsl';
+import { Fn, vec2, vec4, float, ivec2, texture, max, min, uv, floor, smoothstep, length, clamp, select, exp, If, mix, abs, step } from 'three/tsl';
+import { uniform, uniformArray } from '../shared.js';
 
 export const CELLS = 256, SPREAD = 51.2; const N = CELLS, DX = SPREAD / N, SOURCES = 8;
 export function createFlood(g, ground, LEVEL) {
@@ -36,7 +38,7 @@ export function createFlood(g, ground, LEVEL) {
     /** Keeps the square on him; runs only while something moves the water. */
     update(dt, x, z) {
       busy = Math.max(0, busy - dt); u.on.value = busy > 0 ? Math.min(1, busy) : 0; if (!busy) { list.length = 0; cx = 1e9; return; }
-      const S = DX * 8, r = g.renderer, was = r.getRenderTarget(); let sx = 0, sz = 0; if (Math.hypot(x - cx, z - cz) > 6) { const a = Math.round(x / S) * S, b = Math.round(z / S) * S; if (Math.abs(a - cx) > SPREAD * .8 || Math.abs(b - cz) > SPREAD * .8) u.fresh.value = 1; else { sx = Math.round((a - cx) / DX); sz = Math.round((b - cz) / DX); } cx = a; cz = b; u.corner.value.set(cx - SPREAD / 2, cz - SPREAD / 2); }
+      const S = DX * 8, r = g.renderer, was = r.getRenderTarget(); let sx = 0, sz = 0; if (len(x - cx, z - cz) > 6) { const a = Math.round(x / S) * S, b = Math.round(z / S) * S; if (Math.abs(a - cx) > SPREAD * .8 || Math.abs(b - cz) > SPREAD * .8) u.fresh.value = 1; else { sx = Math.round((a - cx) / DX); sz = Math.round((b - cz) / DX); } cx = a; cz = b; u.corner.value.set(cx - SPREAD / 2, cz - SPREAD / 2); }
       u.n.value = list.length; list.forEach((s, i) => { u.at.array[i].set(s[0], s[1], s[2], s[3]); u.push.array[i].set(s[4], s[5], 0, 0); }); list.length = 0; carry = Math.min(carry + dt, 1 / 15); let steps = 0;
       while (carry >= 1 / 62 && steps < 2) { const h = Math.min(carry, 1 / 30); carry -= h; steps++; u.dt.value = h; u.shift.value.set(sx, sz); state.value = A[n].texture; flux.value = B[n].texture; r.setRenderTarget(B[1 - n]); flowPass.render(r); flux.value = B[1 - n].texture; r.setRenderTarget(A[1 - n]); depthPass.render(r); n = 1 - n; sx = sz = 0; u.fresh.value = 0; }
       if (sx || sz) { u.fresh.value = 0; carry = 0; const h = 1 / 240; u.dt.value = h; u.shift.value.set(sx, sz); state.value = A[n].texture; flux.value = B[n].texture; r.setRenderTarget(B[1 - n]); flowPass.render(r); flux.value = B[1 - n].texture; r.setRenderTarget(A[1 - n]); depthPass.render(r); n = 1 - n; }

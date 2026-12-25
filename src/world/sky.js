@@ -1,6 +1,7 @@
 // The sky picture (scans from Poly Haven, CC0, graded to the paintings), and the valley haze that takes its colour.
 import * as THREE from 'three/webgpu';
-import { Fn, vec2, vec3, vec4, uv, mix, float, uniform, texture, atan, asin, max, exp, cameraPosition, normalize, abs, select, positionLocal, positionWorld, clamp, sqrt, dot, smoothstep } from 'three/tsl';
+import { Fn, vec2, vec3, vec4, uv, mix, float, texture, atan, asin, max, exp, cameraPosition, normalize, abs, select, positionLocal, positionWorld, clamp, sqrt, dot, smoothstep } from 'three/tsl';
+import { uniform } from '../shared.js';
 
 export async function createSky(g, scene, names = ['sunset', 'night']) {
   const skies = await Promise.all(names.map(n => g.hdr(n))), size = skies[0].image, rt = new THREE.RenderTarget(size.width, size.height, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, wrapS: THREE.RepeatWrapping, wrapT: THREE.ClampToEdgeWrapping }), tex = rt.texture;

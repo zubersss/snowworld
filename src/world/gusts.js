@@ -1,6 +1,8 @@
 // Blasts of wind: a front that runs out over the ground. Grass, twigs, falling snow and his own cloak all feel the same front.
+import { len as dist3 } from '../len.js';
 import * as THREE from 'three/webgpu';
-import { Fn, If, vec2, vec3, vec4, float, int, uniform, uniformArray, texture, mix, max, min, positionGeometry, cameraPosition, normalize, smoothstep, sin, cos, dot, cross, exp, varying, hash, instanceIndex, select, uv, length, abs, step, attribute, time } from 'three/tsl';
+import { Fn, If, vec2, vec3, vec4, float, int, texture, mix, max, min, positionGeometry, cameraPosition, normalize, smoothstep, sin, cos, dot, cross, exp, varying, hash, instanceIndex, select, uv, length, abs, step, attribute, time } from 'three/tsl';
+import { uniform, uniformArray } from '../shared.js';
 
 export const SLOTS = 3;
 export function createGusts() {
@@ -13,9 +15,9 @@ export function createGusts() {
   return {
     from, now, clock, on, felt, live, eye, lean, spin: 0,
     /** power 1 = a push of the hands, 2 = the great gust */
-    cast(x, z, dx, dz, power = 1) { const l = Math.hypot(dx, dz) || 1, i = next++ % SLOTS, g = { i, x, z, dx: dx / l, dz: dz / l, t: 0, power, speed: 15 + power * 5, reach: 16 + power * 14, width: 1 + power * .9 }; live[i] = g; from.array[i].set(g.x, g.z, g.dx, g.dz); return g; },
+    cast(x, z, dx, dz, power = 1) { const l = dist3(dx, dz) || 1, i = next++ % SLOTS, g = { i, x, z, dx: dx / l, dz: dz / l, t: 0, power, speed: 15 + power * 5, reach: 16 + power * 14, width: 1 + power * .9 }; live[i] = g; from.array[i].set(g.x, g.z, g.dx, g.dz); return g; },
     update(dt) { let any = 0; for (const g of live) { if (!g) continue; g.t += dt; const run = g.reach * (1 - Math.exp(-g.t * g.speed / g.reach)); g.front = run; g.force = 3.4 * Math.sqrt(g.power) * Math.min(1, g.t * 14 + .25) * Math.exp(-g.t * .55) * Math.max(0, 1 - g.t / 5.5); now.array[g.i].set(run, g.force, g.width, g.reach); clock.array[g.i].set(g.t, g.speed, g.power, 0); if (g.t < 5.5) any = 1; } this.busy = any; on.value = any || eye.value.w > .01 ? 1 : 0; },
-    at(x, z, o = [0, 0]) { o[0] = o[1] = 0; for (const g of live) { if (!g || g.t > 5.5) continue; const X = x - g.x, Z = z - g.z, a = X * g.dx + Z * g.dz, b = Math.abs(X * g.dz - Z * g.dx), w = g.width + Math.max(a, 0) * .42, d = a - g.front, k = Math.max(0, Math.min(1, (1.8 - d) / 2.4)) * Math.max(0, Math.min(1, (d + 11) / 9.8)) * Math.max(0, 1 - b / w) * (a > -1.5 ? 1 : 0) * g.force; o[0] += g.dx * k; o[1] += g.dz * k; } const e = eye.value; if (e.w > .01) { const X = x - e.x, Z = z - e.y, l = Math.max(.05, Math.hypot(X, Z)), q = l / e.z, k = q * Math.exp(.5 * (1 - q * q)) * e.w; o[0] += (-Z - X * .42) / l * k; o[1] += (X - Z * .42) / l * k; } return o; },
+    at(x, z, o = [0, 0]) { o[0] = o[1] = 0; for (const g of live) { if (!g || g.t > 5.5) continue; const X = x - g.x, Z = z - g.z, a = X * g.dx + Z * g.dz, b = Math.abs(X * g.dz - Z * g.dx), w = g.width + Math.max(a, 0) * .42, d = a - g.front, k = Math.max(0, Math.min(1, (1.8 - d) / 2.4)) * Math.max(0, Math.min(1, (d + 11) / 9.8)) * Math.max(0, 1 - b / w) * (a > -1.5 ? 1 : 0) * g.force; o[0] += g.dx * k; o[1] += g.dz * k; } const e = eye.value; if (e.w > .01) { const X = x - e.x, Z = z - e.y, l = Math.max(.05, dist3(X, Z)), q = l / e.z, k = q * Math.exp(.5 * (1 - q * q)) * e.w; o[0] += (-Z - X * .42) / l * k; o[1] += (X - Z * .42) / l * k; } return o; },
   };
 }
 

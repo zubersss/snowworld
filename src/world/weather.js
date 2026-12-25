@@ -1,7 +1,9 @@
 // The weather everything shares: one wind whose gusts cross the valley as long fronts, and the mist it carries in and out.
 // The same field is read by the graphics chip (branches, snow, water, mist) and by the game (his cloth, sound, later the dead).
+import { len as dist3 } from '../len.js';
 import * as THREE from 'three/webgpu';
-import { Fn, vec2, vec3, float, uniform, texture, dot, smoothstep, mix, exp, max } from 'three/tsl';
+import { Fn, vec2, vec3, float, texture, dot, smoothstep, mix, exp, max } from 'three/tsl';
+import { uniform } from '../shared.js';
 
 const N = 128, LONG = 150, BROAD = 260;                    // one tile of the gust picture, in metres along and across the wind
 export function createWeather() {
@@ -32,7 +34,7 @@ export function createWeather() {
       // it breathes over minutes: mist gathers when the wind drops and is torn when it rises
       if (!w.hold) { const x = slow(.021, .6), y = slow(.0085, 2.2); w.goal.strength = .30 + .75 * x * x + .5 * Math.max(0, y - .62); w.goal.mist = Math.max(0, Math.min(1, .20 + .30 * w.gloom + .85 * y * (1.15 - .75 * x))); }
       const G = w.hold ?? w.goal, k = 1 - Math.exp(-dt * .35); { const s = u.strength.value - (w.was ?? 0); u.strength.value += ((G.strength ?? s) - s) * k; } u.mist.value += ((G.mist ?? u.mist.value) - u.mist.value) * k * .5;
-      const a = .37 + .22 * Math.sin(t * .013) + .10 * Math.sin(t * .041 + 1), D = u.dir.value; w.pushed = Math.max(0, (w.pushed ?? 0) - dt); if (!w.pushed) w.extra *= Math.exp(-dt * .5); const e = Math.min(1, w.extra), wx = Math.cos(a) * (1 - e) + w.ex * e, wz = Math.sin(a) * (1 - e) + w.ez * e, turn = Math.min(1, dt * 1.6); D.x += (wx - D.x) * turn; D.y += (wz - D.y) * turn; const len = Math.hypot(D.x, D.y) || 1; D.x /= len; D.y /= len; u.strength.value += (w.extra * 1.3 - (w.was ?? 0)); w.was = w.extra * 1.3; w.speed = 3 + 7.5 * u.strength.value; u.run.value = (u.run.value + w.speed * dt) % LONG; const q = u.strength.value * (1.1 + 3.0 * w.here) + .25; const b = u.blow.value; b.x += D.x * q * dt; b.z += D.y * q * dt; b.y -= dt * (.42 + .1 * u.strength.value);
+      const a = .37 + .22 * Math.sin(t * .013) + .10 * Math.sin(t * .041 + 1), D = u.dir.value; w.pushed = Math.max(0, (w.pushed ?? 0) - dt); if (!w.pushed) w.extra *= Math.exp(-dt * .5); const e = Math.min(1, w.extra), wx = Math.cos(a) * (1 - e) + w.ex * e, wz = Math.sin(a) * (1 - e) + w.ez * e, turn = Math.min(1, dt * 1.6); D.x += (wx - D.x) * turn; D.y += (wz - D.y) * turn; const len = dist3(D.x, D.y) || 1; D.x /= len; D.y /= len; u.strength.value += (w.extra * 1.3 - (w.was ?? 0)); w.was = w.extra * 1.3; w.speed = 3 + 7.5 * u.strength.value; u.run.value = (u.run.value + w.speed * dt) % LONG; const q = u.strength.value * (1.1 + 3.0 * w.here) + .25; const b = u.blow.value; b.x += D.x * q * dt; b.z += D.y * q * dt; b.y -= dt * (.42 + .1 * u.strength.value);
     },
   };
   return w;

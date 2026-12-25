@@ -1,6 +1,7 @@
 // Footprints and the trail of his hem, pressed into a 20 metre patch of snow that travels with him.
 import * as THREE from 'three/webgpu';
-import { Fn, vec2, vec3, vec4, float, uniform, uv, attribute, smoothstep, length, max, min, step, sin, cos, positionGeometry, select, abs, mix, texture, varying } from 'three/tsl';
+import { Fn, vec2, vec3, vec4, float, uv, attribute, smoothstep, length, max, min, step, sin, cos, positionGeometry, select, abs, mix, texture, varying } from 'three/tsl';
+import { uniform } from '../shared.js';
 
 export const SPAN = 20.48, SIZE = 2048;
 export function createMarks(g) {

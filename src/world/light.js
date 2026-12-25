@@ -1,6 +1,7 @@
 // The valley's light: one live sun with soft shadows close by, and Blender's baked light everywhere else.
 import * as THREE from 'three/webgpu';
-import { Fn, vec2, vec3, vec4, uv, float, int, uniform, uniformArray, texture, texture3D, mix, max, min, abs, dot, clamp, sqrt, smoothstep, step, normalize, sin, cos, select, exp, time, screenCoordinate, If } from 'three/tsl';
+import { Fn, vec2, vec3, vec4, uv, float, int, texture, texture3D, mix, max, min, abs, dot, clamp, sqrt, smoothstep, step, normalize, sin, cos, select, exp, time, screenCoordinate, If } from 'three/tsl';
+import { uniform, uniformArray } from '../shared.js';
 
 const TOP = 1.2, HALF = 176, SIZE = 2048;
 export async function createLight(g, sky, names = ['sunset', 'night']) {

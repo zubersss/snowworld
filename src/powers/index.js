@@ -1,5 +1,6 @@
 // What all powers share: one button that opens them, where a cast lands, how wide it is, how long it was gathered, and the three ways to cast.
 //   tap: quick.  hold: it builds up where he looks.  hold and slide: it is sent the way the thumb goes, and keeps listening to the thumb.
+import { len } from '../len.js';
 import { createWind } from './wind.js';
 import { createWaterPower } from './water.js';
 import { createNoise } from './noise.js';
@@ -11,7 +12,7 @@ export function createPowers(o) {
   const { root, camera, ground, gusts, weather, sound, fx, water, marks, buzz, shake } = o, noise = createNoise(weather, ground), flood = water.flood, S = { ...o, flood, noise, LEVEL }, list = [createWind(S), createWaterPower(S)];
   let now = list[0], size = 9, charge = 0, held = null, slid = null, show = 0, preview = 0, open = false; const a = { x: 0, z: 0, ax: 0, az: 0, dx: 0, dz: 1, size, mark: MARK };
   /** The place on the ground he looks at, near enough to matter. */
-  const aim = (s, yaw) => { const m = camera.matrixWorld.elements, fx = -m[8], fy = -m[9], fz = -m[10], l = Math.hypot(fx, fz) || 1, p = camera.position, reach = 26 + size * .3; let d = 4; for (; d < reach + 5; d += .5) { const k = d / l; if (p.y + fy * k < ground.height(p.x + fx * k, p.z + fz * k)) break; } d = Math.max(4 + size * .22, Math.min(reach, d - Math.hypot(p.x - s.x, p.z - s.z) * .9)); a.x = s.x; a.z = s.z; a.dx = Math.sin(yaw); a.dz = Math.cos(yaw); a.ax = s.x + a.dx * d; a.az = s.z + a.dz * d; a.size = size; };
+  const aim = (s, yaw) => { const m = camera.matrixWorld.elements, fx = -m[8], fy = -m[9], fz = -m[10], l = len(fx, fz) || 1, p = camera.position, reach = 26 + size * .3; let d = 4; for (; d < reach + 5; d += .5) { const k = d / l; if (p.y + fy * k < ground.height(p.x + fx * k, p.z + fz * k)) break; } d = Math.max(4 + size * .22, Math.min(reach, d - len(p.x - s.x, p.z - s.z) * .9)); a.x = s.x; a.z = s.z; a.dx = Math.sin(yaw); a.dz = Math.cos(yaw); a.ax = s.x + a.dx * d; a.az = s.z + a.dz * d; a.size = size; };
 
   // --- the one button, and what it opens ----------------------------------------------------------------
   const el = document.createElement('div'); el.id = 'powers'; el.hidden = true; el.innerHTML = `<button id="power" aria-label="Powers"></button><div id="choose">${list.map(p => `<button data-id="${p.id}" aria-label="${NAME[p.id]}"><svg viewBox="0 0 32 32">${ICON[p.id]}</svg><span>${NAME[p.id]}</span></button>`).join('')}<label><span>Size</span><input type="range" min="0" max="100" value="30" aria-label="Size"><output></output></label></div>`; root.parentNode.insertBefore(el, root.nextSibling);

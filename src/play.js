@@ -1,5 +1,6 @@
 // Playing him: the left thumb walks, the right thumb looks, a tap on the right pushes the air, a held thumb gathers it first.
 // Also the camera: it hangs behind his shoulder with a weight of its own, and starts in the painting.
+import { len } from './len.js';
 import * as THREE from 'three/webgpu';
 import { wrap, smooth } from './magus/quat.js';
 import { createPowers } from './powers/index.js';
@@ -15,8 +16,8 @@ export function createPlay({ root, camera, light, ground, things, magus, solids,
   // --- thumbs ---------------------------------------------------------------------------------------
   const down = e => { if (!on || (e.clientY < innerHeight * .2 && e.clientX > innerWidth * .8)) return; e.preventDefault?.(); used++; if (e.clientX < innerWidth * .45 && !move) { move = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0 }; stick.style.transform = `translate(${e.clientX}px,${e.clientY}px)`; stick.classList.add('on'); knob.style.transform = ''; } else if (!look) look = { id: e.pointerId, x: e.clientX, y: e.clientY, far: 0, t: 0, raised: false }; };
   const drag = e => {
-    if (move?.id === e.pointerId) { let x = e.clientX - move.x, y = e.clientY - move.y, l = Math.hypot(x, y), m = 52; if (l > m) { x *= m / l; y *= m / l; } move.dx = x / m; move.dy = y / m; knob.style.transform = `translate(${x}px,${y}px)`; }
-    else if (look?.id === e.pointerId) { const x = e.clientX - look.x, y = e.clientY - look.y; look.far += Math.hypot(x, y); look.x = e.clientX; look.y = e.clientY; if (look.raised) { look.sx += x; look.sy += y; const l = Math.hypot(look.sx, look.sy); if (l > 74) { look.sx *= 74 / l; look.sy *= 74 / l; } if (l > 30) { const X = look.sx / l, Y = -look.sy / l, s = Math.sin(cam.a), c = Math.cos(cam.a); send(s * Y - c * X, c * Y + s * X); } } else if (look.far > 10) { cam.va -= x * .0052; cam.vp -= y * .0040; cam.idle = 0; } }
+    if (move?.id === e.pointerId) { let x = e.clientX - move.x, y = e.clientY - move.y, l = len(x, y), m = 52; if (l > m) { x *= m / l; y *= m / l; } move.dx = x / m; move.dy = y / m; knob.style.transform = `translate(${x}px,${y}px)`; }
+    else if (look?.id === e.pointerId) { const x = e.clientX - look.x, y = e.clientY - look.y; look.far += len(x, y); look.x = e.clientX; look.y = e.clientY; if (look.raised) { look.sx += x; look.sy += y; const l = len(look.sx, look.sy); if (l > 74) { look.sx *= 74 / l; look.sy *= 74 / l; } if (l > 30) { const X = look.sx / l, Y = -look.sy / l, s = Math.sin(cam.a), c = Math.cos(cam.a); send(s * Y - c * X, c * Y + s * X); } } else if (look.far > 10) { cam.va -= x * .0052; cam.vp -= y * .0040; cam.idle = 0; } }
   };
   const up = e => { if (move?.id === e.pointerId) { move = null; stick.classList.remove('on'); } if (look?.id === e.pointerId) { const l = look; look = null; if (e.type !== 'pointercancel') { if (l.raised) let_go(); else if (l.far < 14 && l.t < .45) cast(1); } else if (l.raised) lower(); } };
   root.addEventListener('pointerdown', down); addEventListener('pointermove', drag); addEventListener('pointerup', up); addEventListener('pointercancel', up);
@@ -60,8 +61,8 @@ export function createPlay({ root, camera, light, ground, things, magus, solids,
   const springTo = (x, v, goal, dt, half) => { const y = LN / half / 2, j0 = x - goal, j1 = v + j0 * y, e = Math.exp(-y * dt); return [e * (j0 + j1 * dt) + goal, e * (v - j1 * y * dt)]; };
   const air = [0, 0]; let gustHere = 0;
   function world(dt) { // wind and blasts on his clothes; the marks and the flying snow
-    const s = walker.s; gusts.update(dt); gusts.at(s.x, s.z, air); const sway = 1 + .25 * Math.sin(t * .7) + .2 * Math.sin(t * 1.9), W = [0, 0]; gustHere = weather.airAt(s.x, s.z, W); weather.near = gustHere; magus.air[0] = W[0] * 3 * sway + air[0] * 2.4; magus.air[2] = W[1] * 3 * sway + air[1] * 2.4; sound.wind(weather.u.strength.value * (.32 + 1.25 * gustHere)); const rd = ground.riverDist(s.x, s.z), rf = water.flowAt(s.x, s.z); sound.river(Math.max(0, 1 - Math.max(0, rd) / 34) * Math.exp(-Math.max(0, ground.height(s.x, s.z) - 4) / 9), Math.min(1, Math.hypot(rf[0], rf[1]))); magus.air[1] = coil * (act?.kind === 'raise' ? 2.2 : 0) + Math.hypot(air[0], air[1]) * .35;
-    if (Math.hypot(s.x - trail[0], s.z - trail[1]) > .22) { if (trail[0] < 1e8) marks.hem(s.x - Math.sin(s.yaw) * .22, s.z - Math.cos(s.yaw) * .22, .26); trail[0] = s.x; trail[1] = s.z; } for (const b of gusts.live) if (b && b.t < 2.2 && b.front < 15) { b.laid ??= .8; while (b.laid < b.front) { const w = (b.width + b.laid * .42) * 1.5; marks.comb(b.x + b.dx * b.laid, b.z + b.dz * b.laid, Math.atan2(b.dx, b.dz), w, 1.8, .62 * Math.max(.15, 1 - b.laid / 15), b.laid); b.laid += .9; } }
+    const s = walker.s; gusts.update(dt); gusts.at(s.x, s.z, air); const sway = 1 + .25 * Math.sin(t * .7) + .2 * Math.sin(t * 1.9), W = [0, 0]; gustHere = weather.airAt(s.x, s.z, W); weather.near = gustHere; magus.air[0] = W[0] * 3 * sway + air[0] * 2.4; magus.air[2] = W[1] * 3 * sway + air[1] * 2.4; sound.wind(weather.u.strength.value * (.32 + 1.25 * gustHere)); const rd = ground.riverDist(s.x, s.z), rf = water.flowAt(s.x, s.z); sound.river(Math.max(0, 1 - Math.max(0, rd) / 34) * Math.exp(-Math.max(0, ground.height(s.x, s.z) - 4) / 9), Math.min(1, len(rf[0], rf[1]))); magus.air[1] = coil * (act?.kind === 'raise' ? 2.2 : 0) + len(air[0], air[1]) * .35;
+    if (len(s.x - trail[0], s.z - trail[1]) > .22) { if (trail[0] < 1e8) marks.hem(s.x - Math.sin(s.yaw) * .22, s.z - Math.cos(s.yaw) * .22, .26); trail[0] = s.x; trail[1] = s.z; } for (const b of gusts.live) if (b && b.t < 2.2 && b.front < 15) { b.laid ??= .8; while (b.laid < b.front) { const w = (b.width + b.laid * .42) * 1.5; marks.comb(b.x + b.dx * b.laid, b.z + b.dz * b.laid, Math.atan2(b.dx, b.dz), w, 1.8, .62 * Math.max(.15, 1 - b.laid / 15), b.laid); b.laid += .9; } }
     things.u.man.value.set(s.x, ground.height(s.x, s.z), s.z, .75); marks.update(s.x, s.z); powder.update(dt); water.update(dt, s.x + Math.sin(cam.a) * 9, s.z + Math.cos(cam.a) * 9, s);
   }
   function follow(dt) {
@@ -82,7 +83,7 @@ export function createPlay({ root, camera, light, ground, things, magus, solids,
   const HOME = [-109.0, 4.2, 1.62];
   // the walk used by the speed test: down the trodden path and back, running, with a blast now and then
   const ROUTE = [[-106, 5.4], [-99.8, 5.7], [-95, 3.2], [-92, -2], [-95, 2.6], [-99.8, 5.2], [-106, 4.9], [-113, 4.7]]; let leg = 0, beat = 0;
-  const pilot = dt => { const s = walker.s, p = ROUTE[leg % ROUTE.length], x = p[0] - s.x, z = p[1] - s.z, l = Math.hypot(x, z); if (l < 1.6) leg++; beat += dt; if (beat > 2.6) { beat = 0; cast(leg % 3 ? 1 : 2); } return [x / l * RUN, z / l * RUN]; };
+  const pilot = dt => { const s = walker.s, p = ROUTE[leg % ROUTE.length], x = p[0] - s.x, z = p[1] - s.z, l = len(x, z); if (l < 1.6) leg++; beat += dt; if (beat > 2.6) { beat = 0; cast(leg % 3 ? 1 : 2); } return [x / l * RUN, z / l * RUN]; };
   settle();
   return {
     cam, solids, powers, raise, let_go, send, get act() { return act; }, cast, lower, ROUTE,
@@ -94,8 +95,8 @@ export function createPlay({ root, camera, light, ground, things, magus, solids,
     update(dt) {
       t += dt; weather.gloom = hours.t; weather.update(dt); hours.update(dt); let gx = 0, gz = 0;
       if (auto) [gx, gz] = pilot(dt); else if (on) {
-        let dx = move?.dx ?? 0, dy = move?.dy ?? 0, fast = false; if (keys.size) { const k = c => keys.has(c) ? 1 : 0, X = k('KeyD') - k('KeyA'), Y = k('KeyS') - k('KeyW'), l = Math.hypot(X, Y); if (l) { dx = X / l * .85; dy = Y / l * .85; fast = keys.has('ShiftLeft'); } }
-        const l = Math.hypot(dx, dy), v = l < .12 ? 0 : fast || l > .93 ? RUN : WALK * smooth(.05, .6, l); if (v) { const x = dx / l, y = -dy / l, fx = Math.sin(cam.a), fz = Math.cos(cam.a); wx = (fx * y - fz * x) * v; wz = (fz * y + fx * x) * v; } else wx = wz = 0; gx = wx; gz = wz;
+        let dx = move?.dx ?? 0, dy = move?.dy ?? 0, fast = false; if (keys.size) { const k = c => keys.has(c) ? 1 : 0, X = k('KeyD') - k('KeyA'), Y = k('KeyS') - k('KeyW'), l = len(X, Y); if (l) { dx = X / l * .85; dy = Y / l * .85; fast = keys.has('ShiftLeft'); } }
+        const l = len(dx, dy), v = l < .12 ? 0 : fast || l > .93 ? RUN : WALK * smooth(.05, .6, l); if (v) { const x = dx / l, y = -dy / l, fx = Math.sin(cam.a), fz = Math.cos(cam.a); wx = (fx * y - fz * x) * v; wz = (fz * y + fx * x) * v; } else wx = wz = 0; gx = wx; gz = wz;
         if (look) { look.t += dt; if (!look.raised && look.t > .30 && look.far < 14) { look.raised = true; look.sx = look.sy = 0; raise(); } }
       }
       { const deep = .06 - ground.height(walker.s.x, walker.s.z), k = deep > .05 ? 1 - .62 * Math.min(1, deep / .7) : 1; gx *= k; gz *= k; } if (act?.kind === 'raise') { gx *= .35; gz *= .35; } faceFor = Math.max(0, faceFor - dt); const face = faceFor > 0 || act?.kind === 'raise' ? (act?.kind === 'cast' ? faceYaw : cam.a) : null;

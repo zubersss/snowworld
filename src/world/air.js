@@ -1,6 +1,8 @@
 // What drifts through the air: a few falling leaves, pale motes that catch the sun, smoke from the chimneys.
+import { len } from '../len.js';
 import * as THREE from 'three/webgpu';
-import { Fn, vec2, vec3, vec4, float, uniform, attribute, texture, mix, max, positionGeometry, cameraPosition, normalize, smoothstep, clamp, sin, cos, dot, cross, time, varying, hash, instanceIndex, fract, select, uv, length, abs } from 'three/tsl';
+import { Fn, vec2, vec3, vec4, float, attribute, texture, mix, max, positionGeometry, cameraPosition, normalize, smoothstep, clamp, sin, cos, dot, cross, time, varying, hash, instanceIndex, fract, select, uv, length, abs } from 'three/tsl';
+import { uniform } from '../shared.js';
 
 export function createAir(g, scene, sky, light, things, leafSheet, film, ground, gusts, weather) {
   const u = { leaves: uniform(1), motes: uniform(1), mist: uniform(1), eyes: uniform(1), watch: uniform(0), look: uniform(new THREE.Vector3(0, 0, -1)), centre: uniform(new THREE.Vector3()) };
@@ -24,7 +26,7 @@ export function createAir(g, scene, sky, light, things, leafSheet, film, ground,
     const o = new THREE.Mesh(e, m); o.frustumCulled = false; o.renderOrder = 94; scene.add(o); things.smoke = o; }
   { // mist: lies on the river and the low meadows, and between the trunks behind the oak; it creeps, it never clears
     let seed = 5; const r = () => (seed = seed * 16807 % 2147483647) / 2147483647, L = [];
-    for (let i = 0; i < 4000 && L.length < 30; i++) { const x = r() * 176, z = r() * 200 - 62, y = ground.height(x, z), near = ground.riverDist(x, z); if (y > 3.5 || (near > 14 && r() > .25) || L.some(q => Math.hypot(q[0] - x, q[2] - z) < 15)) continue; L.push([x, Math.max(y, 0), z, r(), 26 + r() * 34, 3.2 + r() * 3.6, .75, 0]); }
+    for (let i = 0; i < 4000 && L.length < 30; i++) { const x = r() * 176, z = r() * 200 - 62, y = ground.height(x, z), near = ground.riverDist(x, z); if (y > 3.5 || (near > 14 && r() > .25) || L.some(q => len(q[0] - x, q[2] - z) < 15)) continue; L.push([x, Math.max(y, 0), z, r(), 26 + r() * 34, 3.2 + r() * 3.6, .75, 0]); }
     for (let i = 0; i < 16; i++) { const a = (84 + r() * 46) * Math.PI / 180, d = 330 + r() * 700; L.push([-116 + Math.sin(a) * d, 1, 5 - Math.cos(a) * d, r(), 90 + r() * 120, 7 + r() * 8, .8, 0]); }
     for (let i = 0; i < 9; i++) { const a = (52 + r() * 34) * Math.PI / 180, d = 26 + i * 4.5, x = -116.5 + Math.sin(a) * d, z = 5.2 - Math.cos(a) * d; L.push([x, ground.height(x, z), z, r(), 16 + r() * 10, 3 + r() * 1.8, .62, 0]); }
     const e = quad(); e.instanceCount = L.length; e.setAttribute('lie', new THREE.InstancedBufferAttribute(new Float32Array(L.flatMap(q => q.slice(0, 4))), 4)); e.setAttribute('span', new THREE.InstancedBufferAttribute(new Float32Array(L.flatMap(q => q.slice(4))), 4));
@@ -50,5 +52,5 @@ export function createAir(g, scene, sky, light, things, leafSheet, film, ground,
     m.positionNode = pos; m.colorNode = Fn(() => { const a = uv(), b = texture(fluff, vec2(a.x.mul(.9).sub(time.mul(.35)).add(sd.mul(5)), a.y.mul(.30).add(sd.mul(3)))).r.mul(.55).add(texture(fluff, vec2(a.x.mul(2.1).sub(time.mul(.8)), a.y.mul(.8).add(sd))).r.mul(.45)), al = smoothstep(.24, .60, b).mul(smoothstep(0, .25, a.x)).mul(smoothstep(1, .7, a.x)).mul(smoothstep(0, .35, a.y)).mul(smoothstep(1, .65, a.y)).mul(k).mul(smoothstep(27, 18, q0)).mul(smoothstep(1.6, 4, length(p.sub(cameraPosition)))); return vec4(mix(vec3(.62, .69, .82).mul(light.u.level).add(light.u.sun.mul(sun).mul(.42)), sky.colour(p), sky.amount(p)), al.mul(.80)); })(); m.side = THREE.DoubleSide;
     const o = new THREE.Mesh(e, m); o.frustumCulled = false; o.renderOrder = 92; scene.add(o); things.snakes = o; }
   const F = new THREE.Vector3(); let crownsAt = [1e9, 0];
-  return { u, follow(camera) { camera.getWorldDirection(F); u.look.value.copy(F); u.centre.value.copy(camera.position).addScaledVector(F, 11.5); const p = camera.position; if (Math.hypot(p.x - crownsAt[0], p.z - crownsAt[1]) > 14) { crownsAt = [p.x, p.z]; const P = things.crowns(26, p.x + F.x * 22, p.z + F.z * 22), a = things.crownAt, per = a.count / P.length; for (let i = 0; i < a.count; i++) a.array.set(P[i / per | 0], i * 4); a.needsUpdate = true; } } };
+  return { u, follow(camera) { camera.getWorldDirection(F); u.look.value.copy(F); u.centre.value.copy(camera.position).addScaledVector(F, 11.5); const p = camera.position; if (len(p.x - crownsAt[0], p.z - crownsAt[1]) > 14) { crownsAt = [p.x, p.z]; const P = things.crowns(26, p.x + F.x * 22, p.z + F.z * 22), a = things.crownAt, per = a.count / P.length; for (let i = 0; i < a.count; i++) a.array.set(P[i / per | 0], i * 4); a.needsUpdate = true; } } };
 }

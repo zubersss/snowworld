@@ -1,14 +1,16 @@
 // Everything that stands on the ground: scanned trees, plants, stones and houses in 4 detail levels, and pictures of trees far away.
 // Each kind and level is one draw. Lists are rebuilt only when the view has moved enough to matter.
+import { len } from '../len.js';
 import * as THREE from 'three/webgpu';
-import { Fn, int, vec2, vec3, vec4, float, uniform, attribute, texture, mix, max, min, positionGeometry, normalGeometry, uv, cameraPosition, normalize, smoothstep, abs, clamp, sin, cos, dot, cross, time, select, varying, floor, fract, atan, round, sign, dFdx, dFdy, fwidth, Discard, frontFacing, positionWorld, step, length } from 'three/tsl';
+import { Fn, int, vec2, vec3, vec4, float, attribute, texture, mix, max, min, positionGeometry, normalGeometry, uv, cameraPosition, normalize, smoothstep, abs, clamp, sin, cos, dot, cross, time, select, varying, floor, fract, atan, round, sign, dFdx, dFdy, fwidth, Discard, frontFacing, positionWorld, step, length, uniform as own } from 'three/tsl';
+import { uniform } from '../shared.js';
 
 const F = Infinity;
 // kind -> [mesh file, name with {p} part and {l} level, texture, sink, level distances, reach in metres, casts a shadow, roomy radius, height]
-const tree = (n, t, r, h) => ({ file: n, name: n + '_{p}{l}', tex: t, sink: .25, steps: [20, 46, 74, 110], cast: true, r, h, parts: ['wood', 'leaf'] });
+const tree = (n, t, r, h) => ({ file: n, name: n + '_{p}{l}', tex: t, sink: .25, steps: [6, 28, 56, 110], cast: true, r, h, parts: ['wood', 'leaf'] });
 const small = (file, name, tex, steps, o) => ({ file, name, tex, sink: .02, steps, cast: false, r: .8, h: 1, parts: [''], ...o });
 const KINDS = {
-  hero: { ...tree('hero', 'hero', 10, 15), steps: [34, 70, 130, F] }, oak: tree('oak', 'oak', 8, 11), ash: tree('ash', 'ash', 8, 16), maple: tree('maple', 'maple', 9, 16), fir: { ...tree('fir', 'fir', 5, 18), steps: [22, 40, 84, 110] }, fir2: { ...tree('fir2', 'fir', 4, 12), steps: [20, 38, 80, 110] },
+  hero: { ...tree('hero', 'hero', 10, 15), steps: [10, 44, 110, F] }, oak: tree('oak', 'oak', 8, 11), ash: tree('ash', 'ash', 8, 16), maple: tree('maple', 'maple', 9, 16), fir: { ...tree('fir', 'fir', 5, 18), steps: [9, 28, 66, 110] }, fir2: { ...tree('fir2', 'fir', 4, 12), steps: [8, 26, 62, 110] },
   ...Object.fromEntries(['a', 'b', 'c'].map(v => ['bush_' + v, { file: 'bush', name: `bush_${v}_{p}{l}`, tex: null, sink: .03, steps: [9, 20, 48, 170], cast: true, r: 1.6, h: 2.4, parts: ['wood', 'leaf'] }])),
   ...Object.fromEntries(['a', 'b'].map(v => ['fern_' + v, small('fern', `fern_${v}{l}`, 'fern', [7, 15, 30, 60], { cast: true, thin: .5 })])),
   ...Object.fromEntries([0, 1, 2].map(v => ['litter' + v, small('litter', `litter${v}_{l}`, 'leaf', [13, 22, 34, 52], { sink: 0, flat: true, thin: .25 })])),
@@ -35,7 +37,7 @@ export async function createThings(g, scene, sky, light, ground, gusts, weather)
   // branches between the camera and him thin out, so he is never lost behind a fir
   const veil = p => { const a = cameraPosition, d = u.man.xyz.add(vec3(0, 1.15, 0)).sub(a), t = p.sub(a).dot(d).div(d.dot(d)).clamp(0, 1), r = mix(float(1.5), float(.8), t); return varying(smoothstep(r.add(.7), r, p.sub(a.add(d.mul(t))).length()).mul(step(d.dot(d), 900))); };
   const swayed = (p, k, base) => { const t = time.mul(1.1), W = weather.air(p.xz).toVar(), w = sin(p.x.mul(.09).add(p.z.mul(.06)).sub(t)).mul(.22).add(1), f = sin(p.x.mul(1.7).add(p.y.mul(2.1)).add(t.mul(4.1))).mul(.35).add(sin(p.z.mul(2.3).sub(t.mul(3.1))).mul(.25)); const b = gusts.felt(p).toVar(), shudder = sin(p.x.mul(5.1).add(p.y.mul(7.3)).add(time.mul(31))).mul(.32).add(1), hard = b.mul(shudder).mul(k).mul(base).mul(1.15).toVar(), d = p.xz.sub(u.man.xz), l = d.length().max(.05), low = smoothstep(u.man.w, u.man.w.mul(.25), l).mul(smoothstep(1.3, .5, p.y.sub(u.man.y))).mul(k).mul(base).mul(3.2), by = hard.add(d.div(l).mul(low)); return p.add(vec3(W.x, W.xy.length().mul(-.10), W.y).mul(w.add(f.mul(W.z.mul(.75).add(.35)))).mul(k).mul(u.wind).mul(base).mul(1.25)).add(vec3(by.x, by.length().mul(-.38), by.y)); };      // the wind, a blast passing through, and his own knees pushing the grass aside
-  const fit = uniform(new THREE.Vector4()).onObjectUpdate(({ object }) => object.userData.fit);
+  const fit = own(new THREE.Vector4()).onObjectUpdate(({ object }) => object.userData.fit);
   // a twig thinner than a pixel is drawn one pixel wide, so it stays a clean line at any distance (c.a: the twig's own radius, 1 = 5 cm)
   const vertex = (bend, bare = 0, stem = false) => { const c = attribute('color', 'vec4'), l0 = positionGeometry.mul(fit.w).add(fit.xyz).mul(iB.x), slim = c.a.mul(.05).mul(iB.x), l = stem ? l0.add(normalGeometry.mul(max(length(turn(l0, iA.w).add(iA.xyz).sub(cameraPosition)).mul(light.u.pixel).mul(u.hair).sub(slim), 0).mul(step(c.a, .5)))) : l0, p = turn(l, iA.w).add(iA.xyz); return { pos: bare ? mix(iA.xyz, swayed(p, c.g, bend), step(bare, fract(c.b.mul(13.7).add(iB.y)))) : bend ? swayed(p, c.g, bend) : p, nor: turn(normalGeometry, iA.w), c }; };
   const lamps = (pos, base) => { const h = max(pos.y.sub(base), 0), A = light.airAt(pos, h); return { up: varying(A.up), down: varying(A.down), slant: varying(A.slant), sun: varying(light.sunBaked(pos, h)) }; };
@@ -108,12 +110,12 @@ export async function createThings(g, scene, sky, light, ground, gusts, weather)
     })();
     const c = m.colorNode; m.colorNode = vec4(ground.hazed(pos, c.rgb), c.a); m.alphaTestNode = mix(.10, .72, light.noise()); const o = new THREE.Mesh(e, m); o.frustumCulled = false; o.matrixAutoUpdate = false; o.renderOrder = 50; scene.add(o); s.meshes.push(o); pics.s = s; pics.o = o; }
   /** The tops of the trees nearest to a place (snow is blown off them). */
-  const crowns = (n, x = -100, z = 5) => { const T = []; for (const [kind, k] of Object.entries(pictures)) { const at = place.items[kind]; if (!at) continue; for (let i = at[0]; i < at[0] + at[1]; i++) { const j = i * 6, d = Math.hypot(S[j] - x, S[j + 2] - z), h = k.half * 2 * S[j + 4]; if (d < 80 && h > 4) T.push([d, S[j], S[j + 1] + h * (/^fir/.test(kind) ? .72 : .80), S[j + 2]]); } } T.sort((a, b) => a[0] - b[0]); const o = T.slice(0, n).map(t => t.slice(1)); while (o.length < n) o.push([0, -999, 0]); return o; };
+  const crowns = (n, x = -100, z = 5) => { const T = []; for (const [kind, k] of Object.entries(pictures)) { const at = place.items[kind]; if (!at) continue; for (let i = at[0]; i < at[0] + at[1]; i++) { const j = i * 6, d = len(S[j] - x, S[j + 2] - z), h = k.half * 2 * S[j + 4]; if (d < 80 && h > 4) T.push([d, S[j], S[j + 1] + h * (/^fir/.test(kind) ? .72 : .80), S[j + 2]]); } } T.sort((a, b) => a[0] - b[0]); const o = T.slice(0, n).map(t => t.slice(1)); while (o.length < n) o.push([0, -999, 0]); return o; };
   /** For the river's mirror: every tree near the water as its picture, however close. */
   const mirrorCards = () => {
     const e = card(), s = slot(1400), o = new THREE.Mesh(e, pics.o.material), F2 = new THREE.Vector3(); e.setAttribute('spot', s.a); e.setAttribute('look', s.b); e.instanceCount = 0; o.frustumCulled = false; o.matrixAutoUpdate = false; s.meshes.push(o); let x0 = 1e9, z0 = 0, a0 = 9;
     return { mesh: o, fill(camera) {
-      camera.getWorldDirection(F2); const a = Math.atan2(F2.x, F2.z), p = camera.position; if (Math.hypot(p.x - x0, p.z - z0) < 1.2 && Math.abs(a - a0) < .06) return; x0 = p.x; z0 = p.z; a0 = a; s.n = 0; const dx = Math.sin(a), dz = Math.cos(a), wide = Math.tan(Math.min(1.45, camera.fov * Math.PI / 360 * 1.0) ) * camera.aspect * 1.12;
+      camera.getWorldDirection(F2); const a = Math.atan2(F2.x, F2.z), p = camera.position; if (len(p.x - x0, p.z - z0) < 1.2 && Math.abs(a - a0) < .06) return; x0 = p.x; z0 = p.z; a0 = a; s.n = 0; const dx = Math.sin(a), dz = Math.cos(a), wide = Math.tan(Math.min(1.45, camera.fov * Math.PI / 360 * 1.0) ) * camera.aspect * 1.12;
       for (let isTree = 0; isTree < LAYER.length; isTree++) { const kind = LAYER[isTree], at = place.items[kind]; if (!at) continue; const H = pictures[kind].half; for (let i = at[0]; i < at[0] + at[1] && s.n < 1400; i++) { const j = i * 6, x = S[j] - p.x, z = S[j + 2] - p.z, sc = S[j + 4], along = x * dx + z * dz; if (along < -4 || along > 210 || Math.abs(x * dz - z * dx) > Math.max(along, 0) * wide + 9) continue; const n = s.n++ * 4, A = s.a.array, B = s.b.array, h = H * sc; A[n] = S[j]; A[n + 1] = S[j + 1]; A[n + 2] = S[j + 2]; A[n + 3] = S[j + 3]; B[n] = h; B[n + 1] = h * 2; B[n + 2] = isTree * 8; B[n + 3] = S[j + 5]; } }
       flush(s);
     } };
@@ -148,7 +150,7 @@ export async function createThings(g, scene, sky, light, ground, gusts, weather)
     for (const L of lists) {
       for (const v of L.level) v.n = 0; if (hidden.some(h => L.kind.startsWith(h))) { L.level.forEach(flush); continue; } const { k } = L, z = u.lod, d0 = k.steps.map(x => x * z), isTree = LAYER.indexOf(L.kind), P = isTree >= 0 ? pictures[L.kind] : null;
       for (let i = L.from; i < L.from + L.n; i++) {
-        const j = i * 6, x = S[j], y = S[j + 1], zz = S[j + 2], sc = S[j + 4], d = Math.hypot(x - p.x, y - p.y, zz - p.z) / (P && sc < 1 ? Math.sqrt(sc) : 1) - (P ? 3 : 0); if (!P && d > d0[3]) continue;
+        const j = i * 6, x = S[j], y = S[j + 1], zz = S[j + 2], sc = S[j + 4], d = len(x - p.x, y - p.y, zz - p.z) / (P && sc < 1 ? Math.sqrt(sc) : 1) - (P ? 3 : 0); if (!P && d > d0[3]) continue;
         ball.center.set(x, y + k.h * sc * .5, zz); ball.radius = Math.max(k.r, k.h * .5) * sc * 1.1; if (!planes.intersectsSphere(ball)) continue;
         if (d < d0[3]) put(L.level[d < d0[0] ? 0 : d < d0[1] ? 1 : d < d0[2] ? 2 : 3], i, k.sink);
         else { const n = s.n++ * 4, a = s.a.array, b = s.b.array, h = P.half * sc; a[n] = x; a[n + 1] = y; a[n + 2] = zz; a[n + 3] = S[j + 3]; b[n] = h; b[n + 1] = h * 2; b[n + 2] = isTree * 8; b[n + 3] = S[j + 5]; }
@@ -161,9 +163,10 @@ export async function createThings(g, scene, sky, light, ground, gusts, weather)
     return true;
   }
   const V3 = new THREE.Vector3();
+  const P0 = L => LAYER.includes(L.kind);
   function chooseCasters(p) { // what can throw a shadow into the live area, one level simpler than the picture
     const { cam, half } = light.shadow; for (const L of lists) { if (!L.k.cast) continue; const { k } = L; for (const v of L.shade) v.n = 0;
-      for (let i = L.from; i < L.from + L.n; i++) { const j = i * 6, sc = S[j + 4], r = Math.max(k.r, k.h * .5) * sc; V3.set(S[j], S[j + 1] + k.h * sc * .5, S[j + 2]).applyMatrix4(cam.matrixWorldInverse); if (Math.abs(V3.x) > half + r || Math.abs(V3.y) > half + r || V3.z > -90) continue; const d = Math.hypot(S[j] - p.x, S[j + 2] - p.z), t = k.steps; if (k.h < 1.2 && d > t[2]) continue; put(L.shade[L.kind === 'hero' ? 1 : d < t[0] * 1.2 ? 1 : d < t[1] * 1.8 ? 2 : 3], i, k.sink); }
+      for (let i = L.from; i < L.from + L.n; i++) { const j = i * 6, sc = S[j + 4], r = Math.max(k.r, k.h * .5) * sc; V3.set(S[j], S[j + 1] + k.h * sc * .5, S[j + 2]).applyMatrix4(cam.matrixWorldInverse); if (Math.abs(V3.x) > half + r || Math.abs(V3.y) > half + r || V3.z > -90) continue; const d = len(S[j] - p.x, S[j + 2] - p.z), t = k.steps; if (k.h < 1.2 && d > t[2]) continue; put(L.shade[L.kind === 'hero' ? 1 : d < (P0(L) ? 13 : t[0] * 1.2) ? 1 : d < (P0(L) ? 60 : t[1] * 1.8) ? 2 : 3], i, k.sink); }
       L.shade.forEach(flush); }
   }
   return Object.assign(out, { u, lists, pics, houses, place, choose, chooseCasters, hide, mirrorCards, crowns, spots: S, texOf });

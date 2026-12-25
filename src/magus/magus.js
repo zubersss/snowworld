@@ -1,6 +1,7 @@
 // The magus: his body, clothes and beard as the game draws them, his shadow, and the marks he leaves.
 import * as THREE from 'three/webgpu';
-import { Fn, vec2, vec3, vec4, float, int, ivec2, uniform, attribute, texture, textureLoad, mix, max, min, uv, cameraPosition, normalize, smoothstep, abs, sin, cos, dot, cross, select, varyingProperty, floor, fract, sign, dFdx, dFdy, step, length, positionGeometry } from 'three/tsl';
+import { Fn, vec2, vec3, vec4, float, int, ivec2, attribute, texture, textureLoad, mix, max, min, uv, cameraPosition, normalize, smoothstep, abs, sin, cos, dot, cross, select, varyingProperty, floor, fract, sign, dFdx, dFdy, step, length, positionGeometry } from 'three/tsl';
+import { uniform } from '../shared.js';
 import { loadMotion, createWalker } from './motion.js';
 import { createBody } from './body.js';
 import { createCloth } from './cloth.js';

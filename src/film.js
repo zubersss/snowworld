@@ -1,7 +1,8 @@
 // The camera's film: small sharp frames, each nudged by part of a pixel and gathered over time into a full-size picture,
 // then sun shafts through the haze, a soft glow, a filmic curve and the paintings' palette.
 import * as THREE from 'three/webgpu';
-import { Fn, vec2, vec3, vec4, float, ivec2, uniform, uv, texture, mix, min, max, exp, clamp, dot, smoothstep, normalize, getViewPosition, getScreenPosition, interleavedGradientNoise, screenCoordinate, screenUV, Loop, If, sqrt, select, abs, sin, length, luminance } from 'three/tsl';
+import { Fn, vec2, vec3, vec4, float, ivec2, uv, texture, mix, min, max, exp, clamp, dot, smoothstep, normalize, getViewPosition, getScreenPosition, interleavedGradientNoise, screenCoordinate, screenUV, Loop, If, sqrt, select, abs, sin, length, luminance } from 'three/tsl';
+import { uniform } from './shared.js';
 import { SLOTS } from './world/gusts.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 
