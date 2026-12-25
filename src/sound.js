@@ -2,7 +2,7 @@
 export function createSound() {
   let C = null, out, room, noise, soft, gather = null, last = 0, on = true; const R = Math.random;
   const start = () => {
-    if (C) { C.resume?.().catch(() => {}); return; } const A = self.AudioContext ?? self.webkitAudioContext; if (!A) return; try { C = new A({ latencyHint: 'interactive' }); } catch { return; }
+    on = true; if (C) { C.resume?.().catch(() => {}); return; } const A = self.AudioContext ?? self.webkitAudioContext; if (!A) return; try { C = new A({ latencyHint: 'interactive' }); } catch { return; }
     const rate = C.sampleRate, squash = C.createDynamicsCompressor(); squash.threshold.value = -14; squash.ratio.value = 5; out = C.createGain(); out.gain.value = .9; out.connect(squash).connect(C.destination);
     const fill = (s, f) => { const b = C.createBuffer(1, Math.floor(rate * s), rate), d = b.getChannelData(0); f(d); return b; }; noise = fill(2.5, d => { for (let i = 0; i < d.length; i++) d[i] = R() * 2 - 1; });
     soft = fill(9, d => { let a = 0, b = 0, c = 0; const n = d.length, m = Math.floor(rate * .5); for (let i = 0; i < n; i++) { const w = R() * 2 - 1; a = .997 * a + w * .029; b = .985 * b + w * .032; c = .950 * c + w * .048; d[i] = (a + b + c) * 1.1; } for (let i = 0; i < m; i++) { const k = i / m; d[i] = d[i] * k + d[n - m + i] * (1 - k); } });
@@ -15,7 +15,7 @@ export function createSound() {
   const burst = (at, len, type, f0, f1, q, peak, attack, to, src = noise) => { const s = C.createBufferSource(), b = C.createBiquadFilter(), g = C.createGain(); s.buffer = src; b.type = type; b.Q.value = q; b.frequency.setValueAtTime(f0, at); b.frequency.exponentialRampToValueAtTime(f1, at + len); g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(peak, at + attack); g.gain.exponentialRampToValueAtTime(.0004, at + len); s.connect(b).connect(g); for (const d of to) g.connect(d); s.start(at, R() * 1.2); s.stop(at + len + .02); return g; };
   const ready = () => C && on && C.state === 'running';
   return {
-    start, get running() { return !!C && C.state === 'running'; }, quiet(v) { on = !v; if (C) v ? C.suspend() : C.resume(); },
+    start, get running() { return !!C && C.state === 'running'; }, quiet(v) { on = !v; if (C) (v ? C.suspend() : C.resume()).catch(() => {}); },
     /** a boot pressing dry snow: a run of tiny creaks and a dull weight */
     step(speed, side) { if (!ready()) return; const t = C.currentTime, k = Math.min(1, .35 + speed * .19), pan = C.createStereoPanner(); pan.pan.value = side ? .16 : -.16; pan.connect(out); const n = 5 + Math.floor(R() * 3), len = .15 - Math.min(.07, speed * .015); for (let i = 0; i < n; i++) { const a = t + len * (i / n) + R() * .012; burst(a, .034 + R() * .03, 'bandpass', 1500 + R() * 1900, 900 + R() * 700, 1.6 + R() * 2.2, k * (.055 + R() * .07), .003, [pan]); } burst(t, .11, 'lowpass', 260, 90, .5, k * .34, .006, [pan]); },
     /** the blast: a crack of pressed air, a long breath rolling away, twigs and snow hissing after it */

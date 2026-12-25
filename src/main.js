@@ -21,7 +21,7 @@ const note = m => { m = String(m).slice(0, 300); if (errors.length < 12 && !erro
 addEventListener('error', e => note(e.message)); addEventListener('unhandledrejection', e => note(e.reason?.message ?? e.reason));
 
 // --- test results: kept on this phone, and in the page's own store when it has one -----------------
-const KEY = 'overlook-run-1'; let last = null; try { last = JSON.parse(localStorage.getItem(KEY)); } catch { /* storage may be off */ }
+const KEY = 'overlook-run-2'; let last = null; try { last = JSON.parse(localStorage.getItem(KEY)); } catch { /* storage may be off */ }
 let db = null; Promise.resolve(self.claude?.use?.('db')).then(v => { db = v ?? null; if (last?.now) push({ ...last, stoppedAt: last.now }); }).catch(() => {});
 let writing = false, queued = null, savedOk = false;
 async function push(r) { if (!db) return; queued = r; if (writing) return; writing = true; while (queued) { const x = JSON.parse(JSON.stringify(queued)); queued = null; try { await db.doc('runs/' + x.id).set(x); savedOk = true; } catch (e) { savedOk = false; note('save: ' + (e?.message ?? e)); } } writing = false; }
@@ -45,7 +45,7 @@ async function boot() {
   sky = await createSky(g, scene); light = await createLight(g, sky); sky.u.sunDir.value.copy(light.dir); marks = createMarks(g); gusts = createGusts(); ground = await createGround(g, scene, sky, light, marks); things = await createThings(g, scene, sky, light, ground, gusts);
   view = things.place.view; film = createFilm(g, scene, camera, sky, light, ground, gusts); magus = await createMagus(g, scene, sky, light, ground, film); air = createAir(g, scene, sky, light, things, things.texOf.leaf[0], film, ground, gusts); powder = createPowder(scene, sky, light, ground, film, gusts); governor = createGovernor({ g, film, things }); let t; addEventListener('resize', () => { clearTimeout(t); t = setTimeout(size, 120); }); play = createPlay({ root: $('pad'), camera, ground, things, magus, solids: createSolids(things, ground), gusts, powder, marks, sound, film, view }); size(); play.home(); setView();
   if (q.has('scale')) { film.scale = +q.get('scale'); things.u.lod = +(q.get('lod') ?? 1); governor.step = () => {}; } if (q.has('quick')) g.quickMs = +q.get('quick') || 60;
-  bench = createBench({ g, film, things, governor, camera, draw, play }); facts = await g.facts(); draw();
+  bench = createBench({ g, film, things, governor, camera, draw, play, magus }); facts = await g.facts(); draw();
   Object.assign(self, { dbg: { g, scene, camera, sky, light, ground, things, air, film, magus, governor, bench, play, gusts, powder, marks, sound, THREE, errors, frame: draw, setView, asText } }); loadSeconds = (performance.now() - began) / 1000; mode = 'idle'; let was = 0;
   const tick = now => { requestAnimationFrame(tick); if (self.pause || mode === 'test' || mode === 'load' || !governor.due(now)) return; const dt = Math.min(.05, (now - was) / 1000); was = now; play.update(dt); g.renderer.info.reset(); draw(); governor.sent(); governor.step(); self.drawn = (self.drawn ?? 0) + 1; };
   requestAnimationFrame(tick); intro();
@@ -56,21 +56,21 @@ function intro() {
 }
 const full = async () => { try { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); } catch { /* not allowed here */ } try { await screen.orientation.lock('landscape'); } catch { $('turn').classList.remove('off'); } };
 let wake = null; const awake = async on => { if (!on) { wake?.release?.().catch(() => {}); wake = null; $('awake').pause(); return 'off'; } try { wake = await navigator.wakeLock.request('screen'); return 'lock'; } catch { try { await $('awake').play(); return 'video'; } catch { return 'none'; } } };
-document.addEventListener('visibilitychange', () => { if (!document.hidden && (mode === 'test' || mode === 'view')) awake(true); });
+document.addEventListener('visibilitychange', () => { if (mode === 'view') sound.quiet(document.hidden); if (!document.hidden && (mode === 'test' || mode === 'view')) awake(true); });
 const hud = (text, part) => { const h = $('hud'); h.firstElementChild.textContent = text; h.lastElementChild.firstElementChild.style.width = part * 100 + '%'; };
 let fade; const corner = (label, fn) => { const c = $('corner'); c.hidden = !label; clearTimeout(fade); if (!label) return; c.textContent = label; c.onclick = fn; c.classList.remove('gone'); fade = setTimeout(() => c.classList.add('gone'), 2500); };
 $('pad').addEventListener('pointerdown', () => { const c = $('corner'); if (c.hidden) return; c.classList.remove('gone'); clearTimeout(fade); fade = setTimeout(() => c.classList.add('gone'), 2500); });
 
 function openView() { $('start').hidden = $('out').hidden = true; full(); awake(true); sound.start(); play.home(); play.on = true; mode = 'view'; corner('Menu', () => { play.on = false; play.home(); sound.quiet(true); mode = 'idle'; awake(false); corner(null); $('start').hidden = false; intro(); }); }
 async function test() {
-  $('start').hidden = $('out').hidden = true; $('hud').hidden = false; hud('Getting ready', 0); full(); mode = 'test'; const kept = await awake(true); await new Promise(r => setTimeout(r, 900)); size(); setView(); bench.reset();
-  const r = { v: 2, stage: 2, id: new Date().toISOString().replace(/[:.]/g, '-'), facts, loadSeconds, canvas: `${canvas.width}x${canvas.height}`, awake: kept, tests: [], skip: last?.now ? [...(last.skip ?? []), last.now] : [] }; last = null; corner('Stop', () => { bench.halt(); hud('Stopping', 0); });
+  $('start').hidden = $('out').hidden = true; $('hud').hidden = false; hud('Getting ready', 0); full(); mode = 'test'; const kept = await awake(true); await new Promise(r => setTimeout(r, 900)); size(); play.on = false; play.home(); bench.reset();
+  const r = { v: 3, stage: 3, id: new Date().toISOString().replace(/[:.]/g, '-'), facts, loadSeconds, canvas: `${canvas.width}x${canvas.height}`, awake: kept, tests: [], skip: last?.now ? [...(last.skip ?? []), last.now] : [] }; last = null; corner('Stop', () => { bench.halt(); hud('Stopping', 0); });
   const mm = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`; let shown = 0;
   try {
     await bench.warm(+(q.get('warm') ?? 25), p => hud('Warming the chip up', p)); if (!bench.stopped) await bench.quick(PLAN, r, (n, i, k) => hud(`${n}  ${i + 1} of ${k}`, i / k), save);
     if (!bench.stopped) await bench.steady(+(q.get('min') ?? 5), r, (el, total, s, scale) => { if (performance.now() - shown < 500) return; shown = performance.now(); const b = s.bins.at(-1); hud(`${mm(el)} of ${mm(total)}   ${b ? b.fps.toFixed(1) + ' frames a second   ' : ''}${Math.round(1080 * scale)}p`, el / total); }, save);
   } catch (e) { note(e.stack ?? e.message); }
-  r.now = null; save(r); awake(false); corner(null); $('hud').hidden = true; bench.apply({}); governor.set(3); film.cut(); mode = 'idle'; self.lastReport = r;
+  r.now = null; save(r); awake(false); corner(null); $('hud').hidden = true; bench.apply({}); governor.set(3); play.home(); mode = 'idle'; self.lastReport = r;
   for (let i = 0; i < 20 && db && (writing || queued); i++) await new Promise(k => setTimeout(k, 150)); show($('out'), r, { saved: savedOk, onWalk: openView, onAgain: test }); $('out').hidden = false;
 }
 $('test').onclick = test; $('open').onclick = openView;

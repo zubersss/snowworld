@@ -30,7 +30,7 @@ export function createPlay({ root, camera, ground, things, magus, solids, gusts,
     const s = walker.s, [dx, dz] = dirOf(); if (act?.kind === 'cast' && act.t < .28) return false; const strong = power > 1 ? 1 + Math.min(1, coil) : 1; swap ^= 1; act = { kind: 'cast', t: 0, power: strong, both: power > 1, side: swap, dx, dz, w: g.weight }; sound.gather(false); body.hold(power > 1 ? [0, 1] : [swap], 'open'); faceFor = .9; coil = 0;
     gusts.cast(s.x + dx * .55, s.z + dz * .55, dx, dz, strong); sound.blast(strong); buzz(power > 1 ? [28, 30, 70, 40, 24] : [16, 24, 34]); cam.vk += 2.1 + strong * 1.3; cam.shake = Math.min(1, cam.shake + .28 + strong * .22); magus.u.glow.value = 1; faceYaw = Math.atan2(dx, dz); return true;
   }
-  let faceYaw = 0; const arm = body.arms;
+  let faceYaw = 0, held = ''; const arm = body.arms;
   function gestures(dt) {
     coil = act?.kind === 'raise' ? Math.min(1, coil + dt / 1.1) : coil; aim.pitch = cam.p + .17; aim.yaw = act?.kind === 'cast' ? faceYaw : cam.a; for (const a of arm) a.k = 0; let W = 0;
     if (act) {
@@ -41,6 +41,7 @@ export function createPlay({ root, camera, ground, things, magus, solids, gusts,
       } else if (a.kind === 'raise') { const f = 9 + a.t * 26, top = 20 + Math.abs(((a.t * 14) % 20) - 10); const x = f < 20 ? f : top; g.frame = RAISE.from + Math.min(RAISE.n - 2, Math.floor(x)); g.part = x % 1; W = smooth(0, .22, a.t); }
       else { W = a.w * smooth(.4, 0, a.t); if (a.t > .4) act = null; }
     }
+    if (!act) { const h = walker.s.speed > 2.4 ? 'loose' : 'rest'; if (h !== held) body.hold([0, 1], held = h); } else held = '';
     g.weight = W; aim.weight = Math.max(act?.kind === 'cast' ? smooth(0, .08, act.t) * smooth(1, .6, act.t) : act?.kind === 'raise' ? .7 : 0, 0); magus.gesture = W > 0 ? g : null; aim.look = Math.max(-.7, Math.min(.7, wrap(cam.a - walker.s.yaw))) * (walker.s.speed < .3 ? .55 : .35) * cam.mix; magus.aim = aim;
     const u = magus.u.glow; u.value = act?.kind === 'raise' ? Math.max(u.value, coil * .8) : u.value * Math.exp(-dt * 3.2);
   }
@@ -67,7 +68,7 @@ export function createPlay({ root, camera, ground, things, magus, solids, gusts,
     const fov = view.fov + cam.fov * cam.mix; if (camera.aspect > 1 && Math.abs(camera.fov - fov) > .01) { camera.fov = fov; camera.updateProjectionMatrix(); } camera.updateMatrixWorld(true);
   }
   const settle = () => { const s = walker.s; Object.assign(cam, { x: s.x, z: s.z, y: ground.height(s.x, s.z) + 1.52, vx: 0, vy: 0, vz: 0, va: 0, vp: 0, kick: 0, vk: 0, shake: 0, jolt: 0, far: 4.5, room: 1, fov: 0, idle: 9 }); };
-  const HOME = [-110.4, 3.9, 1.70];
+  const HOME = [-108.0, 4.75, 1.62];
   // the walk used by the speed test: down the trodden path and back, running, with a blast now and then
   const ROUTE = [[-104, 6], [-97, 9], [-90, 12], [-97, 9], [-106, 3], [-113, 1]]; let leg = 0, beat = 0;
   const pilot = dt => { const s = walker.s, p = ROUTE[leg % ROUTE.length], x = p[0] - s.x, z = p[1] - s.z, l = Math.hypot(x, z); if (l < 1.6) leg++; beat += dt; if (beat > 2.6) { beat = 0; cast(leg % 3 ? 1 : 2); } return [x / l * RUN, z / l * RUN]; };
@@ -76,7 +77,7 @@ export function createPlay({ root, camera, ground, things, magus, solids, gusts,
     cam, solids, get act() { return act; }, cast, raise, lower, ROUTE,
     set on(v) { on = v; if (!v) { move = look = null; stick.classList.remove('on'); lower(); } }, get on() { return on; }, set auto(v) { auto = v; if (v) { used++; cam.mix = 1; } }, get auto() { return auto; },
     /** back to the painting: he stands on the path, the camera in the painter's place */
-    home() { act = null; coil = 0; used = 0; leg = 0; beat = 0; cam.mix = 0; cam.a = 1.427; cam.p = -.17; move = look = null; magus.gesture = magus.aim = null; for (const a of arm) a.k = 0; magus.set(...HOME); settle(); trail[0] = 1e9; marks.clear(); for (const x of gusts.live) if (x) x.t = 9; follow(1 / 30); film.cut(); },
+    home() { act = null; coil = 0; used = 0; leg = 0; beat = 0; cam.mix = 0; cam.a = 1.427; cam.p = -.17; move = look = null; magus.gesture = magus.aim = null; for (const a of arm) a.k = 0; magus.set(...HOME); settle(); trail[0] = 1e9; marks.clear(); marks.update(HOME[0], HOME[1]); for (let i = 0; i < 9; i++) { const k = i * .66 + .5, side = i & 1, bend = Math.sin(k * .55) * .30; marks.step(HOME[0] - k * 1.0 + (side ? -.03 : .03), HOME[1] + bend + k * .10 + (side ? .13 : -.13), 1.62 + (side ? -.09 : .09), side, .95); marks.hem(HOME[0] - k, HOME[1] + bend + k * .10, .26); } for (const x of gusts.live) if (x) x.t = 9; follow(1 / 30); film.cut(); },
     update(dt) {
       t += dt; let gx = 0, gz = 0;
       if (auto) [gx, gz] = pilot(dt); else if (on) {
