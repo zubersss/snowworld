@@ -9,7 +9,7 @@ const list = JSON.parse(fs.readFileSync(new URL('./assets.json', import.meta.url
 const raw = path.resolve(new URL('../assets/raw', import.meta.url).pathname);
 const jobs = [];
 const add = (url, to) => { if (!fs.existsSync(to)) jobs.push([url, to]); };
-const files = async id => JSON.parse((await run('curl', ['-sfA', 'snowworld-assets/1.0', `https://api.polyhaven.com/files/${id}`], { maxBuffer: 1e8 })).stdout);
+const files = async id => JSON.parse((await run('curl', ['-sfLA', 'snowworld-assets/1.0', `https://api.polyhaven.com/files/${id}`], { maxBuffer: 1e8 })).stdout);
 
 for (const [id, res] of Object.entries(list.textures)) {
   const f = await files(id);
@@ -30,12 +30,15 @@ for (const [id, maps] of Object.entries(list.extraMaps ?? {})) {
 }
 for (const t of list.land.tiles) add(`https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1m/Projects/${t}`, `${raw}/land/${path.basename(t)}`);
 
+for (const id of list.leaves?.sets ?? []) add(`https://ambientcg.com/get?file=LeafSet${id}_1K-JPG.zip`, `${raw}/leaves/LeafSet${id}.zip`);
+
 let n = 0;
 await Promise.all(Array.from({ length: 6 }, async () => {
   for (let j; (j = jobs.shift());) {
     fs.mkdirSync(path.dirname(j[1]), { recursive: true });
-    await run('curl', ['-sfA', 'snowworld-assets/1.0', '--retry', '3', j[0], '-o', j[1] + '.part']);
+    await run('curl', ['-sfLA', 'snowworld-assets/1.0', '--retry', '3', j[0], '-o', j[1] + '.part']);
     fs.renameSync(j[1] + '.part', j[1]); n++;
+    if (j[1].endsWith('.zip')) await run('unzip', ['-qo', j[1], '-d', j[1].slice(0, -4)]);
   }
 }));
 console.log(`fetched ${n} files into ${raw}`);

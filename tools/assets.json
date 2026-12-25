@@ -1,16 +1,81 @@
 {
-  "textures": {
-    "leaves_forest_ground": "2k",
-    "withered_grass": "2k",
-    "ganges_river_pebbles": "2k",
-    "cliff_side": "2k"
-  },
-  "hdris": { "qwantani_dusk_2_puresky": "4k", "rocky_ridge_puresky": "4k" },
-  "models": { "boulder_01": "2k", "jacaranda_tree": "2k", "grass_medium_02": "2k" },
-  "extraMaps": { "jacaranda_tree": ["leaves_alpha"], "grass_medium_02": ["Alpha", "dry_diff"] },
-  "land": {
-    "note": "USGS 3DEP 1 m lidar, public domain. Kickapoo River valley, Wisconsin (UTM 15N).",
-    "tiles": ["WI_8County_2020_A20/TIFF/USGS_1M_15_x69y484_WI_8County_2020_A20.tif", "WI_8County_2020_A20/TIFF/USGS_1M_15_x69y485_WI_8County_2020_A20.tif"],
-    "centre": [693378, 4839594]
-  }
+ "textures": {
+  "leaves_forest_ground": "2k",
+  "withered_grass": "2k",
+  "ganges_river_pebbles": "2k",
+  "cliff_side": "2k",
+  "stony_dirt_path": "2k",
+  "dry_decay_leaves": "2k",
+  "forest_leaves_02": "2k",
+  "forest_leaves_03": "2k",
+  "brown_mud_leaves_01": "2k",
+  "rock_path": "2k",
+  "bark_willow": "2k",
+  "jolcham_oak_bark_01": "2k",
+  "reed_roof_04": "2k",
+  "weathered_brown_planks": "2k"
+ },
+ "hdris": {
+  "qwantani_dusk_2_puresky": "4k",
+  "rocky_ridge_puresky": "4k"
+ },
+ "models": {
+  "boulder_01": "2k",
+  "jacaranda_tree": "2k",
+  "grass_medium_02": "2k",
+  "island_tree_01": "2k",
+  "island_tree_02": "2k",
+  "tree_small_02": "2k",
+  "fir_sapling_medium": "2k",
+  "fir_tree_01": "2k",
+  "rock_moss_set_01": "2k",
+  "rock_moss_set_02": "2k",
+  "tree_stump_01": "2k",
+  "dead_tree_trunk_02": "2k",
+  "fern_02": "2k",
+  "shrub_02": "2k",
+  "shrub_04": "2k",
+  "searsia_lucida": "2k",
+  "searsia_burchellii": "2k",
+  "wild_rooibos_bush": "2k",
+  "dry_branches_medium_01": "2k",
+  "grass_medium_01": "2k",
+  "grass_bermuda_01": "2k",
+  "root_cluster_02": "2k",
+  "bark_debris_01": "2k"
+ },
+ "extraMaps": {
+  "jacaranda_tree": [
+   "leaves_alpha"
+  ],
+  "grass_medium_02": [
+   "Alpha",
+   "dry_diff"
+  ]
+ },
+ "land": {
+  "note": "USGS 3DEP 1 m lidar, public domain. Kickapoo River valley, Wisconsin (UTM 15N).",
+  "tiles": [
+   "WI_8County_2020_A20/TIFF/USGS_1M_15_x69y484_WI_8County_2020_A20.tif",
+   "WI_8County_2020_A20/TIFF/USGS_1M_15_x69y485_WI_8County_2020_A20.tif"
+  ],
+  "centre": [
+   693378,
+   4839594
+  ]
+ },
+ "leaves": {
+  "note": "ambientCG leaf scans, CC0, 1K",
+  "sets": [
+   "007",
+   "008",
+   "011",
+   "012",
+   "015",
+   "021",
+   "027",
+   "028",
+   "030"
+  ]
+ }
 }
