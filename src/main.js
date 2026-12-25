@@ -21,7 +21,7 @@ async function push(r) { if (!db) return; queued = r; if (writing) return; writi
 const save = (r, small) => { r.errors = errors; try { localStorage.setItem(KEY, JSON.stringify(r)); } catch { /* full or off */ } if (!small) push(r); };
 
 let g, scene, camera, sky, land, post, loads, bench, controls, mode = 'load', facts, loadSeconds;
-const EYE = num('eye', '-75,3,30'), AT = num('at', '40,-6,75'), SUN = num('sun', '84,12');
+const EYE = num('eye', '-75,3,30'), AT = num('at', '40,2,75'), SUN = num('sun', '84,12');
 const setView = () => { camera.position.set(EYE[0], land.height(EYE[0], EYE[2]) + EYE[1], EYE[2]); camera.lookAt(...AT); sky.follow(new THREE.Vector3(AT[0] * .6, 0, AT[2])); };
 const swayTo = t => { const a = t / 15 * Math.PI * 2; setView(); camera.position.x += Math.sin(a) * 1.6; camera.position.z += Math.cos(a) * 1.2; camera.rotateY(Math.sin(a) * .16); camera.rotateX(Math.sin(a * 2) * .03); };
 const size = () => { const w = innerWidth, h = innerHeight; if (!w || !h) return; g.renderer.setPixelRatio(Math.min(devicePixelRatio * (q.has('ss') ? +q.get('ss') : 1), 1080 / Math.min(w, h))); g.renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w > h ? 42 : 60; camera.updateProjectionMatrix(); };

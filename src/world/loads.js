@@ -69,7 +69,7 @@ export async function createLoads(g, scene, land, sky, eye, look) {
       const t = texture(bladeA), root = varying(smoothstep(-.02, .16, positionLocal.y)), tone = varying(hash(instanceIndex.add(uint(from)))), c = t.rgb.mul(mix(vec3(.72, .56, .5), vec3(1.35, 1.12, .82), tone)).mul(root.mul(.75).add(.25)); mm.colorNode = vec4(c, t.a); mm.emissiveNode = back(c, .8).mul(root);
       const q = new THREE.Mesh(g0, mm); q.count = cnt; q.frustumCulled = false; q.receiveShadow = true; o.add(q);
     };
-    const near = Math.round(n * .16), mid = Math.round(n * .5); mk(G.grass_lod1, 0, near); mk(G.grass_lod2, near, mid - near); mk(G.grass_lod3, mid, n - mid);
+    const near = Math.round(n * .06), mid = Math.round(n * .3); mk(G.grass_lod1, 0, near); mk(G.grass_lod2, near, mid - near); mk(G.grass_lod3, mid, n - mid);
   };
 
   // --- leaves in the wind, all on the graphics chip -------------------------------------------------

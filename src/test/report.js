@@ -40,8 +40,8 @@ export function show(root, r, { saved, onWalk, onAgain }) {
   }
   const sec = el('section'); sec.append(el('h2', '', 'What each thing costs'), el('p', 'sub', `Milliseconds added to one frame. The empty valley alone takes ${f1(j.base)} ms, and the limit is 24 ms.`));
   const rows = r.tests.filter(t => t.group !== 'Empty valley' && !t.error).map(t => ({ ...t, add: t.group === 'Falling stones' ? t.physics : t.ms - j.base, cpuOnly: t.group === 'Falling stones' })), top = Math.max(1, ...rows.map(t => Math.abs(t.add)));
-  let g = '', table = el('div', 'bars');
-  for (const t of rows) { if (t.group !== g) { g = t.group; table.append(el('h3', '', t.cpuOnly ? g + ' (game logic, limit 8 ms)' : g)); } const w = el('div', 'bar'), k = el('i'); k.style.width = Math.max(.6, Math.abs(t.add) / top * 100) + '%'; if (t.add < 0) k.className = 'less'; const tr = el('span', 'track'); tr.append(k); w.append(el('span', 'name', t.label), tr, el('span', 'val', (t.add < 0 ? '−' : '+') + f1(Math.abs(t.add)))); table.append(w); }
+  let g = '', box, table = el('div', 'bars');
+  for (const t of rows) { if (t.group !== g) { g = t.group; box = el('div', 'set'); table.append(box); box.append(el('h3', '', t.cpuOnly ? g + ' (game logic, limit 8 ms)' : g)); } const w = el('div', 'bar'), k = el('i'); k.style.width = Math.max(.6, Math.abs(t.add) / top * 100) + '%'; if (t.add < 0) k.className = 'less'; const tr = el('span', 'track'); tr.append(k); w.append(el('span', 'name', t.label), tr, el('span', 'val', (t.add < 0 ? '−' : '+') + f1(Math.abs(t.add)))); box.append(w); }
   sec.append(table); for (const t of r.tests.filter(t => t.error)) sec.append(el('p', 'sub', `${t.group} ${t.label} failed: ${t.error}`)); root.append(sec); root.scrollTop = 0;
 }
 

@@ -3,7 +3,7 @@
 //     Cost = time between finished frames. Needs no special timers and includes everything.
 //  2. steady: 30 frames a second for 15 minutes, as in play, with the picture size adjusting itself.
 const BASE = { scale: .75, msaa: 4, shadow: 2048, shafts: 0, bloom: false };
-const FULL = { scale: .75, msaa: 4, shadow: 2048, shafts: 24, bloom: true, tris: 150000, draws: 110, trees: 26, grass: 20000, leaves: 40000, water: 256, bodies: 120 };
+const FULL = { scale: .75, msaa: 4, shadow: 2048, shafts: 24, bloom: true, tris: 100000, draws: 110, trees: 22, grass: 11000, leaves: 40000, water: 256, bodies: 120 };
 const T = (group, label, o) => ({ group, label, o });
 export const PLAN = [
   T('Empty valley', 'as shown', {}),

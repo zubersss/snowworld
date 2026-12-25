@@ -8,7 +8,7 @@ export async function createSky(g, scene) {
   sky.wrapS = THREE.RepeatWrapping; sky.minFilter = sky.magFilter = THREE.LinearFilter; sky.generateMipmaps = false;
   light.mapping = THREE.EquirectangularReflectionMapping;
 
-  const u = { sunDir: uniform(new THREE.Vector3(0, .3, -1)), turn: uniform(0), haze: uniform(.0013), hazeFall: uniform(.022), hazeTint: uniform(new THREE.Color(.88, .96, 1.08)), gain: uniform(.4), glow: uniform(1), core: uniform(.55), warm: uniform(.1), low: uniform(new THREE.Vector3(.96, .92, 1.04)), high: uniform(new THREE.Vector3(.5, .68, 1.0)), near: uniform(new THREE.Vector3(1.24, 1.04, .7)) };
+  const u = { sunDir: uniform(new THREE.Vector3(0, .3, -1)), turn: uniform(0), haze: uniform(.0013), hazeFall: uniform(.022), hazeTint: uniform(new THREE.Color(.78, .92, 1.16)), gain: uniform(.4), glow: uniform(1), core: uniform(.55), warm: uniform(.1), low: uniform(new THREE.Vector3(.96, .92, 1.04)), high: uniform(new THREE.Vector3(.5, .68, 1.0)), near: uniform(new THREE.Vector3(1.24, 1.04, .7)) };
 
   const sample = Fn(([d]) => {
     const c = cos(u.turn), s = sin(u.turn), x = d.x.mul(c).sub(d.z.mul(s)), z = d.x.mul(s).add(d.z.mul(c));
@@ -22,7 +22,7 @@ export async function createSky(g, scene) {
     return s.mul(tint).mul(u.gain).add(vec3(1.0, .8, .55).mul(core.mul(u.core)).add(vec3(1, .68, .4).mul(warm.mul(u.warm))).mul(u.glow));
   });
 
-  const sun = new THREE.DirectionalLight(new THREE.Color(1, .74, .43), 6.2);
+  const sun = new THREE.DirectionalLight(new THREE.Color(1, .79, .52), 6.8);
   sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
   const sc = sun.shadow.camera; sc.left = sc.bottom = -75; sc.right = sc.top = 75; sc.near = 1; sc.far = 420;
   sun.shadow.bias = -.0006; sun.shadow.normalBias = .25; sun.shadow.radius = 3.5;

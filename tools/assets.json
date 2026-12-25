@@ -5,7 +5,7 @@
     "ganges_river_pebbles": "2k",
     "cliff_side": "2k"
   },
-  "hdris": { "qwantani_dusk_2_puresky": "4k", "belfast_sunset_puresky": "4k" },
+  "hdris": { "qwantani_dusk_2_puresky": "4k", "rocky_ridge_puresky": "4k" },
   "models": { "boulder_01": "2k", "jacaranda_tree": "2k", "grass_medium_02": "2k" },
   "extraMaps": { "jacaranda_tree": ["leaves_alpha"], "grass_medium_02": ["Alpha", "dry_diff"] },
   "land": {

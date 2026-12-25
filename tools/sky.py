@@ -1,5 +1,5 @@
 """HDR sky -> (1) small HDR for lighting, (2) sharper HDR of the sky half for the picture. Prints its colours.
-Run: python -I tools/sky.py <hdri name>"""
+Run: python -I tools/sky.py <hdri name> [hdri whose clouds are painted in as soft peach and blue bands]"""
 import sys, os, numpy as np
 from PIL import Image
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); name = sys.argv[1]
@@ -30,4 +30,11 @@ for el in (70, 40, 20, 8, 2): r = s[int((90 - el) / 180 * s.shape[0])]; print(' 
 l = box(a, 16); h = l.shape[0] // 2; up = l[:h] * np.sin(np.linspace(np.pi / 2, 0, h))[:, None, None]
 l[h:] = up.mean((0, 1)) * 2 * np.array([.30, .215, .16]); write_hdr(OUT + 'light.hdr', l)
 b = box(a, 4)[:H // 8 + 16]                       # sky half only, plus a few rows under the horizon
+if len(sys.argv) > 2:                            # cloud pattern of a second scan, lined up on the sun
+    from scipy.ndimage import gaussian_filter
+    c = box(read_hdr(f'{ROOT}/assets/raw/hdris/{sys.argv[2]}.hdr'), 4) @ [.2126, .7152, .0722]
+    cl = gaussian_filter(c, 4, mode='wrap'); sun2 = cl[:H // 8].max(0).argmax(); c = np.roll(c, int((x + .5) / lum.shape[1] * c.shape[1]) - sun2, 1)[:b.shape[0]]
+    lg = np.log(np.maximum(c, 1e-4)); d = gaussian_filter(lg, (1.2, 2), mode=('nearest', 'wrap')) - gaussian_filter(lg, (26, 60), mode=('nearest', 'wrap'))
+    el = np.clip(1 - np.arange(b.shape[0]) / (H / 8), 0, 1); m = 1 / (1 + np.exp(-np.clip(d / d[: H // 8 - 12].std(), -3, 3) * 1.5)); k = (np.clip((el - .02) / .1, 0, 1) * np.clip(1.6 - el * 1.4, 0, 1))[:, None, None]
+    tint = np.array([.80, .93, 1.22]) * (1 - m[..., None]) + np.array([1.42, 1.13, .98]) * m[..., None]; b = b * (1 + (tint - 1) * k)
 write_hdr(OUT + 'sky.hdr', b); print(' sky', b.shape, os.path.getsize(OUT + 'sky.hdr') // 1024, 'KB')

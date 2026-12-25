@@ -6,7 +6,7 @@ import { godrays } from 'three/addons/tsl/display/GodraysNode.js';
 
 export function createPost(g, scene, camera, sky) {
   const pipe = new THREE.RenderPipeline(g.renderer); pipe.outputColorTransform = false;
-  const u = { exposure: uniform(.55), shafts: uniform(.025), bloom: uniform(.22), contrast: uniform(1.55), sat: uniform(.68), shadow: uniform(new THREE.Vector3(.09, .07, .13)), light: uniform(new THREE.Vector3(.915, .895, .872)), vignette: uniform(.2), sharpen: uniform(.35) };
+  const u = { exposure: uniform(.74), shafts: uniform(.025), bloom: uniform(.22), contrast: uniform(1.95), sat: uniform(.78), shadow: uniform(new THREE.Vector3(.09, .07, .13)), light: uniform(new THREE.Vector3(.925, .912, .878)), mid: uniform(new THREE.Vector3(-.045, -.012, .05)), vignette: uniform(.2), sharpen: uniform(.35) };
   let scenePass, rays, glow, scale = 1, opt = {};
   const dispose = () => { for (const x of [scenePass, rays, glow]) x?.dispose?.(); scenePass = rays = glow = null; };
   const build = o => {
@@ -23,7 +23,8 @@ export function createPost(g, scene, camera, sky) {
     const out = Fn(() => {
       const film = renderOutput(vec4(c.mul(u.exposure), 1), THREE.AgXToneMapping, THREE.SRGBColorSpace).rgb.toVar();
       const l = dot(film, vec3(.3, .59, .11));
-      film.assign(mix(vec3(l), film, u.sat)); film.assign(clamp(film, .0001, .9999)); const a = film.pow(u.contrast), b = vec3(1).sub(film).pow(u.contrast); film.assign(a.div(a.add(b)));   // smooth S-curve: no hard edge in the sky film.assign(mix(u.shadow, u.light, film));   // measured from the paintings: darks end in plum, lights in soft cream
+      film.assign(mix(vec3(l), film, u.sat)); film.assign(clamp(film, .0001, .9999)); const a = film.pow(u.contrast), b = vec3(1).sub(film).pow(u.contrast); film.assign(a.div(a.add(b))); // smooth S-curve: no hard edge in the sky
+      { const g1 = dot(film, vec3(.3, .59, .11)), half = g1.mul(float(1).sub(g1)).mul(4); film.assign(mix(u.shadow, u.light, film).add(u.mid.mul(half))); } // measured from the paintings: darks end in plum, half tones in lavender, lights in soft cream
       const q = screenUV.sub(.5); film.mulAssign(float(1).sub(dot(q, q).mul(u.vignette)));
       return vec4(film.add(interleavedGradientNoise(screenCoordinate.xy).sub(.5).div(255)), 1);
     });

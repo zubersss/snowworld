@@ -16,7 +16,7 @@ export async function createLand(g, scene, sky) {
   const lerp2 = (A, x, z) => { x = Math.min(n - 1.001, Math.max(0, x + HALF)); z = Math.min(n - 1.001, Math.max(0, z + HALF)); const i = x | 0, j = z | 0, a = x - i, b = z - j, k = j * n + i; return (A[k] * (1 - a) + A[k + 1] * a) * (1 - b) + (A[k + n] * (1 - a) + A[k + n + 1] * a) * b; };
   const mapUV = p => p.add(HALF + .5).div(n);
 
-  const u = { wet: uniform(.55), detail: uniform(1) };
+  const u = { shine: uniform(1.3), detail: uniform(1) };
   const [leafA, leafN, grassA, grassN, pebA, pebN, cliffA, cliffN] = tex;
 
   const surface = far => {
@@ -43,7 +43,7 @@ export async function createLand(g, scene, sky) {
     const rgh = lA.a.mul(W.x).add(gA.a.mul(W.y)).add(sA.a.mul(W.z)).add(cA.a.mul(W.w)), ao = lN.b.mul(W.x).add(gN.b.mul(W.y)).add(sN.b.mul(W.z)).add(cN.b.mul(W.w));
     const wet = clamp(wetMap.mul(.95), 0, 1);
     m.colorNode = col.mul(mix(float(1), float(.42), wet));
-    m.roughnessNode = mix(rgh, float(.42), wet);
+    m.roughnessNode = max(mix(rgh, float(.5), wet), smoothstep(8, 60, dist).mul(.78));   // far stones are too small to see: their glints average out
     m.aoNode = ao.mul(vis.pow(1.6));
     const flat = t => t.xy.mul(2).sub(1), fade = float(1).sub(smoothstep(30, 120, dist)).mul(u.detail);
     const f = flat(lN).mul(W.x).add(flat(gN).mul(W.y)).add(flat(sN).mul(W.z)).mul(fade), fc = flat(cN).mul(W.w).mul(fade.mul(1.2).add(.25));
@@ -75,8 +75,8 @@ export async function createLand(g, scene, sky) {
     const hit = smoothstep(-1, 1, deep);
     const land = mix(vec3(.115, .078, .062), sky.skyColor(normalize(vec3(r.x, .06, r.z))), float(1).sub(exp(at.add(far).mul(-.0062))));
     const refl = mix(sky.skyColor(r), land, hit.mul(.92)), fres = float(.03).add(float(.97).mul(float(1).sub(max(dot(d.negate(), nn), 0)).pow(5)));
-    const body = mix(vec3(.13, .098, .062), vec3(.018, .032, .034), smoothstep(0, 1.3, depth));
-    return vec4(mix(body, refl, fres), max(smoothstep(0, .5, depth).mul(.92), fres).mul(smoothstep(0, .05, depth)));
+    const body = mix(vec3(.13, .098, .062), vec3(.02, .036, .042), smoothstep(0, 1.3, depth));
+    return vec4(mix(body, refl.mul(u.shine), fres), max(smoothstep(0, .5, depth).mul(.92), fres).mul(smoothstep(0, .05, depth)));
   });
   const wb = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
   const build = () => { wb.colorNode = water(); wb.needsUpdate = true; };
