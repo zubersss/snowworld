@@ -15,7 +15,7 @@ export async function createGround(g, scene, sky, light) {
 
   // frost: pale rime on whatever faces the sky, thickest on raised edges, thin where the sun has been
   const rime = (up, high, sun, n1) => smoothstep(.14, .66, n1.mul(.66).add(high.mul(.26)).add(up.sub(.85).mul(1.0))).mul(mix(float(1), float(.72), sun)).mul(u.frost);
-  const RIME = vec3(.74, .765, .84);
+  const RIME = vec3(.74, .775, .84);
 
   const surface = (fit, fine) => {
     const m = new THREE.MeshBasicNodeMaterial({ fog: false }); const pos = P(fit); m.positionNode = pos; const p = varying(pos), gn = varying(normalGeometry);
@@ -30,7 +30,7 @@ export async function createGround(g, scene, sky, light) {
         const i1 = int(0).toVar(), w1 = w[0].toVar(), i2 = int(0).toVar(), w2 = float(-1).toVar();
         for (let i = 1; i < 6; i++) If(w[i].greaterThan(w1), () => { i2.assign(i1); w2.assign(w1); i1.assign(int(i)); w1.assign(w[i]); }).ElseIf(w[i].greaterThan(w2), () => { i2.assign(int(i)); w2.assign(w[i]); });
         const flat = p.xz.div(u.size), side = vec2(select(abs(base.x).greaterThan(abs(base.z)), p.z, p.x), p.y.negate()).div(5), steep = rock.greaterThan(.4), uv1 = select(steep, side, flat).toVar(), uv2 = flat.yx.mul(.87).add(.31).toVar();
-        const g1 = [gx, gy].map(d => select(steep, vec2(select(abs(base.x).greaterThan(abs(base.z)), d.z, d.x), d.y.negate()).div(5), d.xz.div(u.size))), g2 = [gx, gy].map(d => d.zx.div(u.size).mul(.87)), at = (T, uv, i, d) => texture(T, uv).depth(i).grad(d[0], d[1]);
+        const g1 = [gx, gy].map(d => select(steep, vec2(select(abs(base.x).greaterThan(abs(base.z)), d.z, d.x), d.y.negate()).div(5), d.xz.div(u.size))), g2 = [gx, gy].map(d => d.zx.div(u.size).mul(.87)), at = (T, uv, i, d) => texture(T, uv).depth(i).grad(d[0].mul(light.u.fine), d[1].mul(light.u.fine));
         const a1 = at(A, uv1, i1, g1).toVar(), a2 = at(A, uv2, i2, g2).toVar(), h1 = a1.a.mul(.55).add(w1.mul(1.3)), h2 = a2.a.mul(.55).add(w2.mul(1.3)), t = smoothstep(-.11, .11, h2.sub(h1)).toVar();
         const n1s = at(N, uv1, i1, g1).toVar(), n2s = at(N, uv2, i2, g2).toVar(), s1 = n1s.xy.mul(2).sub(1), s2 = n2s.yx.mul(2).sub(1).mul(vec2(-1, -1)), s = mix(s1, s2, t).mul(near).mul(u.bump);
         const c = mix(a1.rgb.div(means.element(i1)), a2.rgb.div(means.element(i2)), t); col.assign(big.mul(mix(vec3(1), c, near.mul(u.detail)))); high.assign(mix(float(.5), mix(a1.a, a2.a, t), near)); ao.assign(mix(float(1), mix(n1s.a, n2s.a, t), near)); rough.assign(mix(float(.92), mix(n1s.b, n2s.b, t), near));
