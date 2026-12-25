@@ -50,7 +50,7 @@ Darks end in plum `#615763`, half tones in lavender grey `#8d8793`, lights in so
 
 - **River**: `tools/river.py` frees the bed under the overlook and solves how water runs round every bend and stone; the game carries its ripples along that flow, breaks it white at stones and rapids, and freezes the slack edges. A small second picture, taken from below the surface, is what it mirrors (only when he is near it).
 - **Live water**: 51 m around him, 256 x 256 cells that each hold a depth and pass water to their lower neighbours (`src/world/flood.js`). Wading, bursts, floods, puddles and the waterspout are all this one thing. It sleeps when nothing stirs it. It stays steady while 9.8 x depth x dt2 / dx2 + 2 x smoothing is under a half.
-- **Wind**: one field for everything (`src/world/weather.js`): gust fronts 150 m long cross the valley, and branches, grass, flakes, cloth, mist, water and sound read the same front. Snow is blown off the crowns and runs along the ground while a gust passes.
+- **Wind**: one field for everything (`src/world/weather.js`): gust fronts 150 m long cross the valley, about six a minute at any one place, and branches, grass, flakes, cloth, mist, water and sound read the same front. Snow is blown off the crowns and runs along the ground while a gust passes.
 - **Mist**: marched through the air at a quarter of the picture's size and kept as four depths, so edges stay sharp. It breathes over minutes, lies thickest low and near the river, is carried by the wind and torn by blasts. At its thickest a figure is gone at thirty steps.
 - **Hours**: a run starts at the last light, the sun is gone after about two minutes, and after four the night stands under a veiled moon. Two complete light bakes are mixed into one set of pictures, so nothing else has to know the time (`src/world/hours.js`).
 - **Powers**: shared parts in `src/powers`: where a cast lands, how wide it is, the ring that shows both and fills while he gathers, tap / hold / hold and slide, one set of effects, and how loud he is. Wind and Water use them.
@@ -67,5 +67,7 @@ The night against the owner's night picture:
 ## Speed test
 
 About eight minutes: the chip is warmed up first, then each row is measured flat out (frames sent back to back, so the chip never rests): the view as shown, the magus running and casting, four picture sizes, three detail distances, and the view without one part at a time, night, thick mist, strong wind, the river bank with and without its mirror, and both powers. Five steady minutes of him running and casting at 30 frames a second follow, with the governor free to trade picture size and detail. The opening view is about 1,450,000 triangles in 159 draw calls (his nearest level has 87,000 for the clothes).
+
+`#speedtest` at the end of the page's link opens straight on the test.
 
 Developer switches in the address: `?webgl` (fallback), `?time=1` (0 evening, 1 night, held), `?skip` (does not draw everything once while loading), `?scale=.6&lod=1` (fixed picture size and detail), `?quick=60&warm=1&min=.2` (short run on a slow computer).

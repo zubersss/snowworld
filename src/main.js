@@ -63,10 +63,10 @@ async function boot() {
   requestAnimationFrame(tick); intro();
 }
 function intro() {
-  $('load').hidden = true; $('go').hidden = $('credit').hidden = false;
-  $('say').textContent = last?.now ? `The last test stopped during “${last.now}”. The next one will skip it.` : 'The magus is on the path at the last light. Night comes after four minutes. Sound on, if you can. The speed test takes about eight minutes: unplug the charger and leave the page open.';
+  $('load').hidden = true; $('go').hidden = $('credit').hidden = $('upright').hidden = false; $('wide').textContent = 'The valley is made for a wide screen.'; const only = location.hash === '#speedtest'; document.body.classList.toggle('justtest', only); $('start').firstElementChild.textContent = only ? 'Speed test' : 'The overlook';
+  $('say').textContent = only && !last?.now ? 'It takes about eight minutes. Unplug the charger, press Speed test and leave the page open. The result is saved by itself.' : last?.now ? `The last test stopped during “${last.now}”. The next one will skip it.` : 'The magus is on the path at the last light. Night comes after four minutes. Sound on, if you can. The speed test takes about eight minutes: unplug the charger and leave the page open.';
 }
-const full = async () => { try { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); } catch { /* not allowed here */ } try { await screen.orientation.lock('landscape'); } catch { $('turn').classList.remove('off'); } };
+let upright = false; const full = async () => { try { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); } catch { /* not allowed here */ } try { await screen.orientation.lock('landscape'); } catch { if (!upright) $('turn').classList.remove('off'); } };
 let wake = null; const awake = async on => { if (!on) { wake?.release?.().catch(() => {}); wake = null; $('awake').pause(); return 'off'; } try { wake = await navigator.wakeLock.request('screen'); return 'lock'; } catch { try { await $('awake').play(); return 'video'; } catch { return 'none'; } } };
 document.addEventListener('visibilitychange', () => { if (mode === 'view') sound.quiet(document.hidden); if (!document.hidden && (mode === 'test' || mode === 'view')) awake(true); });
 const hud = (text, part) => { const h = $('hud'); h.firstElementChild.textContent = text; h.lastElementChild.firstElementChild.style.width = part * 100 + '%'; };
@@ -87,5 +87,5 @@ async function test() {
   r.now = null; save(r); awake(false); corner(null); $('hud').hidden = true; bench.apply({}); weather.set(null); governor.set(3); play.home(); mode = 'idle'; self.lastReport = r;
   for (let i = 0; i < 20 && db && (writing || queued); i++) await new Promise(k => setTimeout(k, 150)); show($('out'), r, { saved: savedOk, onWalk: () => openView(), onAgain: test }); $('out').hidden = false;
 }
-$('test').onclick = test; $('open').onclick = () => openView(); $('night').onclick = () => openView(true);
+$('test').onclick = test; $('open').onclick = () => openView(); $('night').onclick = () => openView(true); for (const [b, f] of [['test2', test], ['open2', openView]]) $(b).onclick = () => { upright = true; $('turn').classList.add('off'); f(); }; addEventListener('hashchange', () => { if (mode === 'idle' && !$('start').hidden) intro(); });
 boot().catch(e => { note(e.stack ?? e.message); $('say').textContent = 'Loading failed: ' + (e.message ?? e); console.error(e); });

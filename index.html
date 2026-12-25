@@ -12,7 +12,7 @@ canvas,#pad{position:fixed;inset:0;width:100%;height:100%;display:block}
 h1{font:700 40px/1.04 Alegreya,Georgia,serif;margin:0 0 10px;text-wrap:balance}h2{font:700 21px/1.2 Alegreya,Georgia,serif;margin:0}h3{font-size:16px;font-weight:700;margin:16px 0 4px}p{margin:0 0 14px;max-width:62ch}.sub{color:var(--soft);margin:4px 0 6px}
 button{font:700 17px/1 "Alegreya Sans",system-ui,sans-serif;color:var(--ink);background:transparent;border:1.5px solid var(--ink);border-radius:8px;min-height:48px;padding:0 20px;cursor:pointer}button.main{background:var(--ink);color:var(--paper)}button:focus-visible{outline:3px solid var(--mark);outline-offset:2px}button:active{transform:translateY(1px)}
 .row{display:flex;flex-wrap:wrap;gap:10px;margin:4px 0 0}
-#start{position:fixed;inset:0 auto 0 0;width:min(430px,62vw);padding:max(22px,env(safe-area-inset-top)) 28px 22px max(28px,calc(env(safe-area-inset-left) + 14px));display:flex;flex-direction:column;justify-content:center;background:linear-gradient(90deg,#e9e2dcf2 62%,#e9e2dc00)}
+#start{position:fixed;inset:0 auto 0 0;width:min(430px,62vw);padding:max(22px,env(safe-area-inset-top)) 28px 22px max(28px,calc(env(safe-area-inset-left) + 14px));display:flex;flex-direction:column;justify-content:safe center;overflow-y:auto;background:linear-gradient(90deg,#e9e2dcf2 62%,#e9e2dc00)}#upright{justify-content:center}.justtest #test{order:-1;background:var(--ink);color:var(--paper)}.justtest #open{background:transparent;color:var(--ink)}
 #start p{max-width:35ch}
 #load{height:3px;background:#3a2c3a2e;width:220px;margin-top:8px}#load i{display:block;height:100%;width:0;background:var(--ink);transition:width .2s}
 #hud{position:fixed;left:max(18px,env(safe-area-inset-left));bottom:max(14px,env(safe-area-inset-bottom));color:#f1ebe6;text-shadow:0 1px 5px #2b2230cc,0 0 2px #2b2230;pointer-events:none;font-size:16px;font-variant-numeric:tabular-nums}
@@ -35,6 +35,6 @@ svg text{font:500 13px "Alegreya Sans",sans-serif;fill:var(--soft)}.line{fill:no
 <div id="start"><h1>The overlook</h1><p id="say">Loading the valley.</p><div id="load"><i></i></div><div class="row" id="go" hidden><button class="main" id="open">Walk out</button><button id="night">At night</button><button id="test">Speed test</button></div><p class="credit" id="credit" hidden>Motion capture: Carnegie Mellon University (mocap.cs.cmu.edu), funded by NSF EIA&#8209;0196217.</p></div>
 <div id="hint" hidden><span>Move here</span><span>Look here. Tap to cast. Hold to gather, then slide to send it.</span></div>
 <div id="hud" hidden><span></span><div class="t"><i></i></div></div><button id="corner" hidden>Stop</button><div id="out" hidden></div>
-<div id="turn"><h1>Turn the phone sideways</h1><p>The valley is made for a wide screen.</p></div>
+<div id="turn"><h1>Turn the phone sideways</h1><p id="wide">The valley is made for a wide screen. It is loading.</p><div class="row" id="upright" hidden><button class="main" id="test2">Speed test</button><button id="open2">Walk out</button></div></div>
 <video id="awake" src="assets/awake.mp4" playsinline loop style="position:fixed;width:2px;height:2px;opacity:.01;left:0;bottom:0;pointer-events:none"></video>
 <script type="module" src="/src/main.js"></script></body></html>
