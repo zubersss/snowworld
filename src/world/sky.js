@@ -4,7 +4,7 @@ import { Fn, vec2, vec3, float, uniform, texture, atan, asin, max, exp, cameraPo
 
 export async function createSky(g, scene, name = 'sunset') {
   const tex = await g.hdr(name); tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.ClampToEdgeWrapping; tex.generateMipmaps = false;
-  const u = { haze: uniform(.00062), fall: uniform(.016), tint: uniform(new THREE.Vector3(.62, .77, .98)), start: uniform(14), gain: uniform(1), sunDir: uniform(new THREE.Vector3(0, 1, 0)), glow: uniform(.5) };
+  const u = { haze: uniform(.00036), fall: uniform(.016), tint: uniform(new THREE.Vector3(.62, .77, .98)), start: uniform(14), gain: uniform(1), sunDir: uniform(new THREE.Vector3(0, 1, 0)), glow: uniform(.5) };
   // rows are packed towards the skyline: v = sqrt(height / 90 degrees)
   const at = Fn(([d]) => { const el = asin(clamp(d.y, 0, 1)).div(Math.PI / 2); return texture(tex, vec2(atan(d.x, d.z.negate()).div(Math.PI * 2), sqrt(el).mul(399 / 400).add(.5 / 400))).level(0).rgb.mul(u.gain); });
   const dome = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide, depthWrite: false, fog: false }));

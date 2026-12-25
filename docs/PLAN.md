@@ -2,19 +2,27 @@
 
 One small place first: a 250 x 250 m valley with a river, a hamlet of 5 houses, one hero tree and one cliff. Nothing else until it is approved. Work stops after every stage for an OK.
 
-1. **Empty scene and speed test on the phone** (this stage)
-2. One still view that matches a painting
+1. Empty scene and speed test on the phone (done, approved)
+2. **One still view that matches a painting** (this stage)
 3. The magus walking, running and casting in that view
 4. Wind and water, finished to the last detail
 5. Villagers and animals
-6. The other powers, one at a time
+6. The other powers, a few at a time
 
-## Limits, checked on the phone at every stage
+The powers follow [POWERS.md](POWERS.md), the owner's full list and rules. Stage 4 builds its shared parts (aiming, size ring, charge meter, the three casts, one effects system, how the world reacts) together with Wind and Water. Fire and Gravity come first in stage 6, then Ice, Storm, Mist, Bloom, Time, Space, Light and the Dash Cut, a few at a time.
 
-- 30 frames a second, still steady after 15 minutes
-- graphics up to 24 ms and game logic up to 8 ms per frame
-- up to 1 million triangles and 200 draw calls per frame
-- KTX2 textures, download under 150 MB
+Mood: a bit creepy, through the place itself (creeping mist, bare trees, ravens, an old idol, one lit window, eyes in the wood), never through gore or jump scares.
+
+What the powers need from the world, kept in mind from now on:
+
+- one shared map of the ground's state (wet, frozen, burnt, frost, cut height, dug height) that every power writes and every surface reads
+- a way back in time for that map and for loose pieces (rewind)
+- the height map can be changed while playing (craters, cuts, floods), and baked light near a change is refreshed
+- trees and houses that come apart along real joints, and a capped pool of loose pieces
+
+## Limits
+
+The only limit is the phone itself: 30 frames a second, still steady after 15 minutes. Measured on it (docs/phone-tests/stage1.txt): the graphics chip drops to about half its speed after 20 to 30 seconds and stays there, so everything is planned for the warm chip. A governor trades picture size and detail distance to hold the 30.
 
 ## Measured from the paintings
 

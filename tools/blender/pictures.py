@@ -34,32 +34,35 @@ def load_col(file):
 def make(name, r, col):
     P, N, U, C, T = r; o = obj(name, P, U, T, colors=C / 255., link=False); a = o.data.attributes.new('facing', 'FLOAT_VECTOR', 'POINT'); a.data.foreach_set('vector', np.stack([N[:, 0], -N[:, 2], N[:, 1]], 1).astype('f4').ravel()); col.objects.link(o); return o
 
-mats = {}; TINT = {}; maps = ('colour', 'facing', 'shade'); lib = {}; info = {}
+def white(nt, into):                                    # plain white, lit from straight above: shows what lies open to the sky
+    d = nt.nodes.new('ShaderNodeBsdfDiffuse'); d.inputs[0].default_value = (1, 1, 1, 1); t = nt.nodes.new('ShaderNodeBsdfTranslucent'); t.inputs[0].default_value = (1, 1, 1, 1); a = nt.nodes.new('ShaderNodeAddShader'); nt.links.new(d.outputs[0], a.inputs[0]); nt.links.new(t.outputs[0], a.inputs[1]); nt.links.new(a.outputs[0], next(n for n in nt.nodes if n.type == 'OUTPUT_MATERIAL').inputs[0])
+mats = {}; TINT = {}; maps = ('colour', 'facing', 'shade', 'open'); lib = {}; info = {}
 hidden = bpy.data.collections.new('src')
 for k in KINDS:
     M = load_col(WORK + k + '.glb'); lib[k] = {}
     for lod in ((0, 1) if k in CUT else (1, 2)): lib[k][lod] = [(make(f'{k}_{p}{lod}', M[f'{k}_{p}{lod}'], hidden), p) for p in ('wood', 'leaf')]
     a = np.concatenate([M[f'{k}_{p}1'][0] for p in ('wood', 'leaf')]); r = float(np.percentile(np.hypot(a[:, 0], a[:, 2]), 99.5)); info[k] = dict(half=round(float(max(r, a[:, 1].max() / 2)) * 1.03, 3), height=round(float(a[:, 1].max()), 3))
-    keep = lambda m, p: cut(m) if k in CUT and p == 'leaf' else m; mats[k] = {(m, p): keep(emit(f'{k}{m}{p}', pic((NEEDLES if k in CUT else sheet) if p == 'leaf' else WORK + ('fir' if k == 'fir2' else k) + '_wood_a.png', TINT.get(k, (1, 1, 1)) if p == 'leaf' else (1, 1, 1)) if m == 'colour' else facing if m == 'facing' else shade(1.0 if p == 'leaf' else 0.0)), p) for m in maps for p in ('wood', 'leaf')}
+    keep = lambda m, p: cut(m) if k in CUT and p == 'leaf' else m; mats[k] = {(m, p): keep(emit(f'{k}{m}{p}', pic((NEEDLES if k in CUT else sheet) if p == 'leaf' else WORK + ('fir' if k == 'fir2' else k) + '_wood_a.png', TINT.get(k, (1, 1, 1)) if p == 'leaf' else (1, 1, 1)) if m == 'colour' else facing if m == 'facing' else white if m == 'open' else shade(1.0 if p == 'leaf' else 0.0)), p) for m in maps for p in ('wood', 'leaf')}
 placed = []
 def put(k, lod, x, z, yaw, sc, y=0.):
     for o, p in lib[k][lod]: q = bpy.data.objects.new('i', o.data); q.location = (x, y, z); q.rotation_euler = (0, 0, yaw); q.scale = (sc,) * 3; s.collection.objects.link(q); q.data.materials.clear(); q.data.materials.append(None); q.material_slots[0].link = 'OBJECT'; placed.append((q, k, p))
 # tiles are laid out as 10 x 10 squares: column = side, row = kind; feet stand on the tile's lower edge
 for r, k in enumerate(KINDS):
-    h = info[k]['half']; sc = 5 / h
-    for c in range(8): put(k, 0 if k in CUT else 1, c * 10 + 5, 70 - r * 10 + .06, -c * math.pi / 4, sc)
+    h = info[k]['half']; sc = 4.6 / h; info[k]['half'] = round(h * 5 / 4.6, 3)
+    for c in range(8): put(k, 0 if k in CUT else 1, c * 10 + 5, 70 - r * 10 + .4, -c * math.pi / 4, sc)
 rs = np.random.default_rng(6); G = []                    # groves: 40 m wide strips, 2 tiles x 1 tile, 4 to a row, 3 rows
 for i in range(12):
-    row = 5 + i // 4; x0 = (i % 4) * 20; mix = [(.5, .3, .12, .05, .03), (.3, .2, .45, .03, .02), (.10, .08, .06, .46, .30), (.35, .35, .2, .05, .05)][i % 4]; w = 44.; sc = 20 / w; n = 26
-    for j in range(n): d = rs.uniform(-1, 1); k = KINDS[rs.choice(5, p=mix)]; t = rs.uniform(.75, 1.2); e = max(0, 1 - (abs(j / (n - 1) * 2 - 1)) ** 4); put(k, 1 if k in CUT else 2, x0 + 2.2 + (j + rs.uniform(-.4, .4)) / (n - 1) * 15.6, 70 - row * 10 + .05 + (d + 1) * .55, rs.uniform(0, 6.28), sc * t * (.55 + .45 * e), y=d * 3 + 4)
+    row = 5 + i // 4; x0 = (i % 4) * 20; mix = [(.5, .3, .12, .05, .03), (.3, .2, .45, .03, .02), (.10, .08, .06, .46, .30), (.35, .35, .2, .05, .05)][i % 4]; w = 50.; sc = 20 / w; n = 26
+    for j in range(n): d = rs.uniform(-1, 1); k = KINDS[rs.choice(5, p=mix)]; t = rs.uniform(.7, 1.1); e = max(0, 1 - (abs(j / (n - 1) * 2 - 1)) ** 4); put(k, 1 if k in CUT else 2, x0 + 2.2 + (j + rs.uniform(-.4, .4)) / (n - 1) * 15.6, 70 - row * 10 + .4 + (d + 1) * .4, rs.uniform(0, 6.28), sc * t * (.55 + .45 * e), y=d * 3 + 4)
 cam = bpy.data.objects.new('c', bpy.data.cameras.new('c')); cam.data.type = 'ORTHO'; cam.data.ortho_scale = 80; cam.location = (40, -60, 40); cam.rotation_euler = (math.pi / 2, 0, 0); cam.data.clip_end = 200; s.collection.objects.link(cam); s.camera = cam
 s.render.engine = 'CYCLES'; s.cycles.samples = 24; s.cycles.use_denoising = False; s.cycles.max_bounces = 0; s.cycles.transparent_max_bounces = 96; s.render.film_transparent = True; s.render.resolution_x = s.render.resolution_y = 8 * TILE; s.cycles.filter_width = 1.2; s.render.image_settings.color_mode = 'RGBA'; s.render.image_settings.color_depth = '16'
+lamp = bpy.data.objects.new('above', bpy.data.lights.new('above', 'SUN')); lamp.data.angle = math.radians(75); lamp.data.energy = math.pi; s.collection.objects.link(lamp)        # shines straight down
 for m in maps:
     for q, k, p in placed: q.material_slots[0].material = mats[k][(m, p)]
     s.view_settings.view_transform = 'Standard' if m == 'colour' else 'Raw'; s.render.filepath = OUT + m + '.png'; bpy.ops.render.render(write_still=True)
 from scipy import ndimage as nd
 def spread(f):                                           # carry colour past the edges, so shrunken copies have no dark rim
     im = np.asarray(Image.open(OUT + f + '.png').convert('RGBA')).astype('f4'); a = im[..., 3]; i = nd.distance_transform_edt(a < 90, return_distances=False, return_indices=True); c = im[..., :3][i[0], i[1]]; return c, a
-c, a = spread('colour'); n, _ = spread('facing'); h, _ = spread('shade'); u8 = lambda x: np.clip(x + .5, 0, 255).astype('u1')
+c, a = spread('colour'); n, _ = spread('facing'); h, _ = spread('shade'); o, _ = spread('open'); h[..., 0] = np.clip(h[..., 0] * .30 + (o[..., 0] / 255.) ** .8 * 255 * .85, 0, 255); u8 = lambda x: np.clip(x + .5, 0, 255).astype('u1')
 Image.fromarray(np.dstack([u8(c), u8(a)]), 'RGBA').save(OUT + 'pic_a.png'); Image.fromarray(np.dstack([u8(n[..., :2]), u8(h[..., 0]), u8(h[..., 1])]), 'RGBA').save(OUT + 'pic_n.png'); json.dump(info, open(OUT + 'pictures.json', 'w')); print(info)
 bg = Image.new('RGBA', (2048, 2048), (150, 155, 175, 255)); bg.alpha_composite(Image.open(OUT + 'pic_a.png')); bg.convert('RGB').resize((1400, 1400)).save(OUT + 'check.jpg')

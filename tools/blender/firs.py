@@ -76,7 +76,7 @@ def hang(ax, H, R, low, rs):
 
 def trees():
     info = json.load(open(CACHE + 'needles.json')); A = scan('a'); axA, _ = axis(A['trunkP']); HA = A['trunkP'][:, 1].max(); lens = np.array([q['L'] for q in info[:7]])
-    for name, H, R, low, seed in (('fir', 18.0, 3.1, 1.7, 3), ('fir2', 12.0, 2.45, .55, 4)):
+    for name, H, R, low, seed in (('fir', 18.0, 4.5, 1.5, 3), ('fir2', 12.0, 3.5, .45, 4)):
         rs = np.random.default_rng(seed); tP = A['trunkP'].copy(); g = np.percentile(tP[:, 1], .1); bend = .45; ax = lambda y: axA(np.asarray(y) / H * HA) * bend; h1 = H - .3
         y = (tP[:, 1] - g) / HA * h1; k = H / 18.8 * 1.02; tP = np.c_[ax(y)[:, 0] + (tP[:, 0] - axA(tP[:, 1])[:, 0]) * k, y, ax(y)[:, 1] + (tP[:, 2] - axA(tP[:, 1])[:, 1]) * k].astype('f4'); out = {}; D = A; dead = skeletons(D['deadP'], D['deadT']); dead = [(c * [H / 18.8 * .6] * 3, r, l) for c, r, l in dead if c[:, 1].max() * H / 18.8 * .6 < low * 1.7]; dead.sort(key=lambda q: -q[2]); bs = hang(ax, H, R, low, rs); order = [bs[-1]] + [bs[i] for i in rs.permutation(len(bs) - 1)]
         for lod in range(4):

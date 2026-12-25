@@ -27,7 +27,7 @@ ss = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 
 def ramp(x, stops): xs = [q[0] for q in stops]; cs = np.log(film.light([q[1] for q in stops])); return np.exp(np.stack([np.interp(x, xs, cs[:, i]) for i in range(3)], -1))      # stops are colours as they must appear on screen
 # per time of day: warm bands and cool bands by height above the skyline (screen colours read off the paintings), and the sun itself
 TIMES = dict(
-    sunset=dict(warm=[(0, (238, 226, 206)), (2, (238, 219, 202)), (4, (232, 206, 195)), (6.5, (222, 192, 190)), (10, (208, 187, 194)), (32, (176, 178, 204)), (90, (134, 152, 190))], cool=[(0, (230, 215, 204)), (2, (216, 201, 198)), (4, (194, 188, 198)), (6.5, (175, 180, 201)), (10, (163, 175, 204)), (32, (146, 164, 203)), (90, (120, 143, 188))], contrast=1.6, sun=[1, .83, .66], power=5.0, glow=.22, soft=.95))
+    sunset=dict(warm=[(0, (238, 226, 206)), (2, (238, 219, 202)), (4, (229, 206, 197)), (6.5, (213, 191, 193)), (10, (194, 182, 196)), (32, (176, 178, 204)), (90, (134, 152, 190))], cool=[(0, (230, 215, 204)), (2, (216, 201, 198)), (4, (186, 183, 196)), (6.5, (163, 170, 192)), (10, (148, 160, 188)), (32, (146, 164, 203)), (90, (120, 143, 188))], contrast=1.6, sun=[1, .83, .66], power=5.0, glow=.22, soft=.95))
 def make(time):
     t = TIMES[time]; az, el = SC['sun'][time]; W, H = 2048, 400
     v = (np.arange(H) + .5) / H; e = 90 * v ** 2; a = (np.arange(W) + .5) / W * 360; E, A = np.meshgrid(e, a, indexing='ij')                       # rows start at the skyline
@@ -36,7 +36,7 @@ def make(time):
     bank = f(np.log(np.maximum(q, 1e-3)) - np.log(np.maximum(nd.gaussian_filter(q, (30, 80), mode=('nearest', 'wrap')), 1e-3)), A - az + bz, np.clip(E * .9 + 1.2, 0, 89)); low = np.exp(np.clip(bank, -.5, .5) * .35)[..., None]        # the real scan's low cloud bank
     cl, cz = scan(CLOUD); q = np.log(np.maximum(cl.mean(-1), 1e-3)); hi = nd.gaussian_filter(q, (1.4, 3), mode=('nearest', 'wrap')) - nd.gaussian_filter(q, (34, 90), mode=('nearest', 'wrap')); hi /= hi[:480].std()
     # high streaks: the scan's upper sky brought down to where the picture looks, slanting like the painted ones
-    m = f(hi, (A - az) * .8 + cz + E * 1.1 + 18, np.clip(10 + 52 * (1 - np.exp(-E / 15)), 1, 88)); m = m + .5 * f(hi, (A - az) * 1.6 + cz + 140 - E * 2.2, np.clip(14 + 48 * (1 - np.exp(-E / 11)), 1, 88)); m = (1 / (1 + np.exp(-(m * 1.5 * t['contrast'] - .75))))[..., None]; m = m * ss(0, 2.5, E)[..., None] + .75 * (1 - ss(0, 2.5, E)[..., None]); c = np.exp(np.log(ramp(E, t['warm'])) * m + np.log(ramp(E, t['cool'])) * (1 - m)) * low
+    m = f(hi, (A - az) * .8 + cz + E * 1.1 + 18, np.clip(10 + 52 * (1 - np.exp(-E / 15)), 1, 88)); m = m + .5 * f(hi, (A - az) * 1.6 + cz + 140 - E * 2.2, np.clip(14 + 48 * (1 - np.exp(-E / 11)), 1, 88)); m = (1 / (1 + np.exp(-(m * 1.5 * t['contrast'] - 1.0))))[..., None]; m = m * ss(0, 2.5, E)[..., None] + .75 * (1 - ss(0, 2.5, E)[..., None]); c = np.exp(np.log(ramp(E, t['warm'])) * m + np.log(ramp(E, t['cool'])) * (1 - m)) * low
     cs = np.clip(D @ sun, 0, 1); warm = np.array([1, .72, .45], 'f4'); c = c + warm * (cs ** 6 * .10 + cs ** 40 * .22 + cs ** 400 * 1.2)[..., None] * t['glow']; c = np.maximum(c, 1e-4).astype('f4')
     mx = c.max(-1); ex = np.ceil(np.log2(mx)); r = np.dstack([np.clip(c * (np.exp2(-ex) * 256)[..., None], 0, 255), ex + 128]).astype('u1'); open(f'{OUT}{time}.bin', 'wb').write(np.array([W, H], '<u4').tobytes() + r.tobytes())
     # for Blender: ordinary round-the-world picture, 512 x 256, dark earth below, no sun disc

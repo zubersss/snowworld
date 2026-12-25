@@ -1,0 +1,97 @@
+# The powers
+
+The owner's brief for the powers, kept word for word. It replaces the earlier list of powers in the plan.
+The owner later dropped every power after number 12 (the other sword strikes, the combat spells and flight), so those are taken out here.
+Where the main rules mention flying while casting, that falls away with it.
+It starts when the plan reaches the powers; the stages before that stay as they are.
+
+---
+
+Add the powers below to my game. First look at the game as it is (engine, camera,
+controls, world size, enemies, art style) and fit the powers to it. Build them
+your own way. Distances are from a large open world, so scale them to this one.
+
+MAIN RULES
+- Powers act on the world itself, not just on enemies. Grass, trees, water, snow,
+  sand, fire, clouds, buildings, animals and people should all react.
+- Powers combine because they change the same world, not through scripted combos.
+- Every power has a size slider and gets stronger while held. Show a ring on the
+  ground for the size and a meter for the charge.
+- The player can walk, run, jump and fly while casting.
+- Three basic casts: TAP (quick), HOLD (builds up), SLIDE (sent the way I drag).
+  Some powers add: HOLD THEN SLIDE (throw what I built), DOUBLE TAP AND HOLD
+  (second ability), SMALLEST SIZE AND HOLD (special form).
+- Things have weight: they speed up, curve, fall, bounce and settle. Nothing
+  snaps, pops or stops dead.
+
+ELEMENTS
+1. WIND. Tap: a gust runs across the area. Hold: a whirlwind. Slide: a stream
+   that builds to a storm wind. Hold then slide: a tornado walks off, steered
+   while I hold, for about 12 seconds; it is a waterspout over water and a fire
+   whirl over fire. Size: 4 m to the whole map.
+2. FIRE. Tap: a flash of flame. Hold: growing heat that burns, melts, boils and
+   turns sand to glass. Slide: fire driven that way. Hold then slide: a fireball
+   that arcs and bursts. Double tap and hold: puts out all fire in the area.
+   Fire spreads by itself through dry plants and with the wind. Up to 50 m.
+3. WATER. Tap: a burst. Hold: pours down, fills hollows and flows downhill.
+   Slide: a surge or flood wave. Very large sizes become rain, up to a cloudburst.
+4. GRAVITY. Tap: a slam. Hold: gathers everything loose into a floating mass,
+   pulling harder the longer I hold, then drops it with a shockwave. Slide up:
+   lift. Slide down: crush. Hold then slide: throw the mass. Smallest size and
+   hold: a black hole I can lead, which swallows things and leaves a deep pit.
+   Double tap and hold: a gravity field for 30 seconds (weightless, light, heavy
+   or crushing), up to three at once. Aimed at clouds: squeezes them into a giant
+   water ball I can throw as a flood or release back into clouds.
+5. ICE. Tap: an ice burst. Hold: ice spreads outward and freezes water. Slide:
+   raises a wall of ice. Large sizes bring frost and snowfall.
+6. STORM. Tap: one lightning bolt that hits the tallest thing nearby. At the
+   smallest size it is one giant bolt with a huge shockwave; at about 100 m it is
+   a volley of 24 branching bolts. Hold: builds a storm with dark clouds, rain,
+   gusts and lightning that lives on for 1 to 2 minutes. Slide: bolts strike one
+   after another that way. Double tap and hold: ball lightning that floats and
+   stuns everyone near it but never kills.
+7. MIST. Tap: a puff. Hold: fog settles over the area. Slide: a fog bank drifts
+   that way. It pools in low ground, hides things and damps small fires.
+8. BLOOM. Tap: a burst of growth. Hold: grass, flowers and burnt trees grow back,
+   spreading outward. Hold then slide: a front of grass 4 m tall. Smallest size
+   and hold on trees: they grow to three times their size. Double tap and hold:
+   revives fallen people and animals and repairs houses. It also heals me.
+9. TIME. Tap: time stops there for 3 seconds. Hold: slow motion in the area.
+   Slide away: fast forward, faster the longer I hold. Slide toward me: rewind
+   the area to how it was, undoing fire, floods, cuts and damage.
+10. SPACE. Tap: teleport to where I aim (up to 150 m). Hold: fold the land so a
+   faraway place comes close and I can walk there in a few steps. Slide toward
+   me: stretch the land so crossing it takes much longer.
+11. LIGHT. Tap: place a small floating sun that lights its surroundings and casts
+   shadows. Hold: brighter and wider. Flick: send it gliding. A second mode turns
+   one area to day or night.
+
+SWORD
+12. DASH CUT. I aim up to 500 m away and cross in a blur, slicing everything on
+   the way. A short moment later the sheath clicks and it all falls apart.
+
+HOW THEY MEET
+- Wind fans big fires, blows out small ones, clears mist and pushes clouds.
+- Water puts out fire with steam. Lightning spreads through water.
+- Ice freezes water and mist. Fire melts ice and boils water.
+- Gravity and the black hole pull in loose objects, water, mist and lightning.
+- Rain feeds a storm. Strong heat or a gravity slam weakens it.
+- Slow, stopped or rewound time affects the other powers inside the area too.
+- People and animals react: they run, get knocked over, are stunned, and get up.
+
+LOOK, SOUND AND SPEED
+- Each power needs its own shape, colour, casting pose and sound, readable at a
+  glance. Large impacts shake the camera and light up the surroundings.
+- Leave marks: scorched ground, craters, puddles, ice, cut trees, rubble.
+- Limit how many effects and loose pieces exist at once so the frame rate stays
+  steady, and share one effects system instead of building one per power.
+
+HOW TO WORK
+1. Tell me in plain words which powers fit this game as they are, which need
+   changing, and what the world is missing (for example water or loose objects).
+2. Build the shared parts first: aiming, size, charge, the three casts, and how
+   the world reacts.
+3. Then add Wind, Fire, Water and Gravity, and test them together.
+4. Add the rest a few at a time. After each group, play it, check the frame rate
+   and fix problems before going on.
+5. Do not break what already works in the game. Use only original art and sound.

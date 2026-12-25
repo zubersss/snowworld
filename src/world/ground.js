@@ -5,7 +5,7 @@ import { Fn, vec2, vec3, vec4, float, int, uniform, uniformArray, texture, mix, 
 export const HALF = 176, LAYERS = ['leaves', 'russet', 'straw', 'dirt', 'pebbles', 'rock'], LEVEL = .06;
 const MEANS = [[0.2918, 0.1878, 0.1529], [0.3325, 0.1621, 0.1119], [0.5151, 0.4177, 0.3419], [0.305, 0.227, 0.2086], [0.305, 0.2789, 0.2874], [0.305, 0.2307, 0.2086]];
 export async function createGround(g, scene, sky, light) {
-  const [meta, buf, meshes, kinds, slopes, macro, hills, A, N] = await Promise.all([g.json('assets/land/height.json'), g.bin('assets/land/height.bin'), g.mesh('land'), g.tex('land_kinds', { repeat: false }), g.tex('land_normal', { repeat: false }), g.tex('land_colour', { srgb: true, repeat: false }), g.tex('hills', { srgb: true }), g.stack(LAYERS.map(n => `g_${n}_a`), { srgb: true, aniso: 8 }), g.stack(LAYERS.map(n => `g_${n}_n`), { aniso: 4 })]);
+  const [meta, buf, meshes, kinds, slopes, macro, hills, far2, A, N] = await Promise.all([g.json('assets/land/height.json'), g.bin('assets/land/height.bin'), g.mesh('land'), g.tex('land_kinds', { repeat: false }), g.tex('land_normal', { repeat: false }), g.tex('land_colour', { srgb: true, repeat: false }), g.tex('hills', { srgb: true }), g.tex('hills_wide', { srgb: true, repeat: false }), g.stack(LAYERS.map(n => `g_${n}_a`), { srgb: true, aniso: 8 }), g.stack(LAYERS.map(n => `g_${n}_n`), { aniso: 4 })]);
   const n = meta.size, q = new Uint16Array(buf), H = new Float32Array(n * n), R = new Float32Array(n * n), hf = new Uint16Array(n * n * 2);
   for (let i = 0; i < n * n; i++) { H[i] = q[i * 2] / 65535 * (meta.hi - meta.lo) + meta.lo; R[i] = (q[i * 2 + 1] - 16000) / 1000; hf[i * 2] = THREE.DataUtils.toHalfFloat(H[i]); hf[i * 2 + 1] = THREE.DataUtils.toHalfFloat(R[i]); }
   const heightTex = new THREE.DataTexture(hf, n, n, THREE.RGFormat, THREE.HalfFloatType); heightTex.minFilter = heightTex.magFilter = THREE.LinearFilter; heightTex.needsUpdate = true;
@@ -49,7 +49,7 @@ export async function createGround(g, scene, sky, light) {
   const distant = (fit, wide) => {
     const m = new THREE.MeshBasicNodeMaterial({ fog: false }), pos = P(fit), p = varying(pos), gn = varying(normalGeometry); m.positionNode = pos;
     m.colorNode = Fn(() => {
-      const t = wide ? texture(hills, p.xz.div(5200)) : texture(hills, p.xz.div(3200).add(.5)), b = normalize(gn), c = t.rgb, bump = texture(hills, p.xz.div(410)).g.sub(.2).mul(.9);
+      const t = wide ? texture(far2, p.xz.div(16000).add(.5)) : texture(hills, p.xz.div(3200).add(.5)), b = normalize(gn), c = t.rgb, bump = texture(hills, p.xz.div(410)).g.sub(.2).mul(.9);
       const nl = max(dot(b, light.u.sunDir), 0); return light.shade({ albedo: c.mul(float(1).add(bump)), n: b, v: vec3(0, 1, 0), sun: smoothstep(.02, .12, nl), soft: flatAir.mul(light.u.ambient), rough: float(1), spec: float(0) });
     })();
     m.colorNode = hazed(pos, m.colorNode); return m;
@@ -74,5 +74,5 @@ export async function createGround(g, scene, sky, light) {
     const body = mix(vec3(.10, .085, .07), vec3(.03, .045, .06), smoothstep(0, 1.3, deepness)).mul(.8), c = mix(body, refl, max(fres, .12)); return vec4(mix(c, sky.colour(p), sky.amount(p)), max(smoothstep(0, .5, deepness).mul(.94), fres).mul(smoothstep(0, .05, deepness)));
   })();
   const river = new THREE.Mesh(new THREE.PlaneGeometry(HALF * 2, HALF * 2, 24, 24).rotateX(-Math.PI / 2), wm); river.frustumCulled = false; river.renderOrder = 80; river.matrixAutoUpdate = false; scene.add(river);
-  return { u, n, H, heightTex, mapUV, meshes: out, river, rime, RIME, hazed, height: (x, z) => lerp2(H, x, z), riverDist: (x, z) => lerp2(R, x, z) };
+  return { u, n, H, clouds: hills, heightTex, mapUV, meshes: out, river, rime, RIME, hazed, height: (x, z) => lerp2(H, x, z), riverDist: (x, z) => lerp2(R, x, z) };
 }

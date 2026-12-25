@@ -20,9 +20,9 @@ def patch(name, z, x0, z0, step, tris, hole=None, drop=0, lock=False, skirt=0, s
         e = np.concatenate([t[:, :2], t[:, 1:], t[:, ::-2]]); k = np.sort(e, 1); _, f, c = np.unique(k, axis=0, return_index=True, return_counts=True); b = e[f[c == 1]]; v, inv = np.unique(b, return_inverse=True); inv = inv.reshape(-1, 2) + len(p); q = p[v].copy(); q[:, 1] -= skirt; t = np.concatenate([t, np.c_[b[:, 0], inv[:, 0], b[:, 1]], np.c_[b[:, 1], inv[:, 0], inv[:, 1]]]); p = np.concatenate([p, q]); N = np.concatenate([N, N[v]])
     out[name] = dict(P=p.astype('f4'), N=N.astype('f4'), T=t.astype('i4'))
 
-core, far, near, wide = np.load(L + 'core.npy'), np.load(L + 'far.npy'), np.load(L + 'near.npy'), np.load(ROOT + '/assets/raw/land/wide.npy') - 253.0
+core, far, near, wide = np.load(L + 'core.npy'), np.load(L + 'far.npy'), np.load(L + 'near.npy'), np.maximum(np.load(ROOT + '/assets/raw/land/hills.npy'), 1.7)
 patch('near', near, NB[0], NB[1], .25, 62000, lock=True, skirt=.4)
 patch('core', core, -176, -176, 1, 46000, hole=NB, skirt=.5)
 patch('far', far, -1600, -1600, 8, 26000, hole=(-170, -170, 170, 170), drop=.6)
-patch('wide', wide[::2, ::2], -14000, -14000, 64, 26000, hole=(-1560, -1560, 1560, 1560), drop=5)
+patch('wide', wide, -14000, -14000, 25, 30000, hole=(-1560, -1560, 1560, 1560), drop=5)
 write_glb(L + 'land.glb', out)

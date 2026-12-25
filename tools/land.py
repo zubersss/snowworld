@@ -21,6 +21,9 @@ def read(half, res):
 z = read(CORE + 0.5, 1)                  # one sample per metre, on whole metres
 n = z.shape[0]; assert n == 2 * CORE + 1, z.shape
 far = read(FAR + FSTEP / 2, FSTEP)
+# beyond the valley the scan gives way to hills that stand like the painted ones (tools/hills.py)
+G = np.load(RAW + 'hills.npy'); a = np.arange(-FAR, FAR + 1, FSTEP).astype('f4'); fx_, fz_ = np.meshgrid(a, a); r_ = np.hypot(fx_ + 20, fz_); k_ = np.clip((r_ - 230) / 330, 0, 1); k_ = k_ * k_ * (3 - 2 * k_)
+far = far * (1 - k_) + (np.maximum(nd.map_coordinates(G, [(fz_ + 14000) / 25, (fx_ + 14000) / 25], order=1), 1.7) + WATER) * k_
 
 # --- river: the flat connected surface at water level, then a carved bed ---------------------
 gy, gx = np.gradient(z); slope = np.hypot(gx, gy)
