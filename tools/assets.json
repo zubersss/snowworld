@@ -1,0 +1,16 @@
+{
+  "textures": {
+    "leaves_forest_ground": "2k",
+    "withered_grass": "2k",
+    "ganges_river_pebbles": "2k",
+    "cliff_side": "2k"
+  },
+  "hdris": { "qwantani_dusk_2_puresky": "4k", "belfast_sunset_puresky": "4k" },
+  "models": { "boulder_01": "2k", "jacaranda_tree": "2k", "grass_medium_02": "2k" },
+  "extraMaps": { "jacaranda_tree": ["leaves_alpha"], "grass_medium_02": ["Alpha", "dry_diff"] },
+  "land": {
+    "note": "USGS 3DEP 1 m lidar, public domain. Kickapoo River valley, Wisconsin (UTM 15N).",
+    "tiles": ["WI_8County_2020_A20/TIFF/USGS_1M_15_x69y484_WI_8County_2020_A20.tif", "WI_8County_2020_A20/TIFF/USGS_1M_15_x69y485_WI_8County_2020_A20.tif"],
+    "centre": [693378, 4839594]
+  }
+}

@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Magus Valley, stage 1</title>
+<meta name="claude:search" content="Stage 1 of a phone game: an empty river valley built from real laser-scanned land under a peach and lavender dusk sky, with a graphics speed test. Press Speed test to measure the phone for about 18 minutes, or Walk around to explore with two thumbs. Shows charts of frame rate, heat and what each effect costs.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700&family=Alegreya+Sans:wght@400;500;700&display=swap" media="print" onload="this.media='all'">
+<style>
+:root{--ink:#3a2c3a;--soft:#6d5d69;--paper:#e9e2dc;--line:#cdc1be;--mark:#2f7480;--accent:#8c3f2b;color-scheme:light}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#2b2230;overflow:hidden;touch-action:none;overscroll-behavior:none;user-select:none;-webkit-user-select:none;font:500 17px/1.45 "Alegreya Sans",system-ui,sans-serif;color:var(--ink)}
+canvas,#pad{position:fixed;inset:0;width:100%;height:100%;display:block}
+[hidden]{display:none!important}
+h1{font:700 40px/1.04 Alegreya,Georgia,serif;margin:0 0 10px;text-wrap:balance}h2{font:700 21px/1.2 Alegreya,Georgia,serif;margin:0}h3{font-size:16px;font-weight:700;margin:16px 0 4px}p{margin:0 0 14px;max-width:62ch}.sub{color:var(--soft);margin:4px 0 6px}
+button{font:700 17px/1 "Alegreya Sans",system-ui,sans-serif;color:var(--ink);background:transparent;border:1.5px solid var(--ink);border-radius:8px;min-height:48px;padding:0 20px;cursor:pointer}button.main{background:var(--ink);color:var(--paper)}button:focus-visible{outline:3px solid var(--mark);outline-offset:2px}button:active{transform:translateY(1px)}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin:4px 0 0}
+#start{position:fixed;inset:0 auto 0 0;width:min(430px,62vw);padding:max(22px,env(safe-area-inset-top)) 28px 22px max(28px,calc(env(safe-area-inset-left) + 14px));display:flex;flex-direction:column;justify-content:center;background:linear-gradient(90deg,#e9e2dcf2 62%,#e9e2dc00)}
+#start p{max-width:35ch}
+#load{height:3px;background:#3a2c3a2e;width:220px;margin-top:8px}#load i{display:block;height:100%;width:0;background:var(--ink);transition:width .2s}
+#hud{position:fixed;left:max(18px,env(safe-area-inset-left));bottom:max(14px,env(safe-area-inset-bottom));color:#f1ebe6;text-shadow:0 1px 5px #2b2230cc,0 0 2px #2b2230;pointer-events:none;font-size:16px;font-variant-numeric:tabular-nums}
+#hud .t{width:220px;height:3px;background:#f1ebe655;margin-top:6px}#hud .t i{display:block;height:100%;background:#f1ebe6;width:0}
+#corner{position:fixed;right:max(16px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));background:#e9e2dce0;border-color:transparent;transition:opacity .5s}#corner.gone{opacity:0;pointer-events:none}
+#out{position:fixed;inset:0;overflow-y:auto;touch-action:pan-y;user-select:text;-webkit-user-select:text;background:var(--paper);padding:max(22px,env(safe-area-inset-top)) max(26px,env(safe-area-inset-right)) 40px max(26px,env(safe-area-inset-left));overscroll-behavior:contain}
+#out>*{max-width:900px;margin-inline:auto}#out textarea{display:block;width:100%;height:120px;font:13px/1.4 monospace;margin-top:12px}#out section{margin-top:26px}
+.chart{display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:baseline}.chart svg{grid-column:1/-1;width:100%;height:120px;touch-action:pan-y}.read{color:var(--soft);font-variant-numeric:tabular-nums}
+svg text{font:500 13px "Alegreya Sans",sans-serif;fill:var(--soft)}.line{fill:none;stroke:var(--mark);stroke-width:2;stroke-linejoin:round}.dot{fill:var(--mark);stroke:var(--paper);stroke-width:2}.grid,.goal{stroke:var(--line)}.goal{stroke:var(--accent);stroke-dasharray:4 4}.cross{stroke:var(--soft)}
+.bars{columns:2 330px;column-gap:44px}.bar{display:grid;grid-template-columns:104px 1fr 48px;gap:10px;align-items:center;min-height:26px;break-inside:avoid}.bars h3{break-after:avoid}.track{height:12px}.track i{display:block;height:100%;background:var(--mark);border-radius:0 4px 4px 0}.track i.less{background:#b3a6a6}.val{text-align:right;font-variant-numeric:tabular-nums}
+.stick{position:fixed;left:0;top:0;opacity:0;pointer-events:none;transition:opacity .15s}.stick.on{opacity:1}.stick::before{content:"";position:absolute;left:-52px;top:-52px;width:104px;height:104px;border:1.5px solid #f1ebe68c;border-radius:50%}.stick i{position:absolute;left:-23px;top:-23px;width:46px;height:46px;border-radius:50%;background:#f1ebe670}
+#turn{position:fixed;inset:0;background:var(--paper);display:none;place-content:center;text-align:center;padding:30px}@media (orientation:portrait) and (max-width:700px){#turn{display:grid}#turn.off{display:none}}
+@media(max-height:430px){h1{font-size:32px}body{font-size:16px}#start p{margin-bottom:10px}}
+</style></head><body>
+<canvas></canvas><div id="pad"></div>
+<div id="start"><h1>The valley</h1><p id="say">Loading the land.</p><div id="load"><i></i></div><div class="row" id="go" hidden><button class="main" id="test">Speed test</button><button id="walk">Walk around</button></div></div>
+<div id="hud" hidden><span></span><div class="t"><i></i></div></div><button id="corner" hidden>Stop</button><div id="out" hidden></div>
+<div id="turn"><h1>Turn the phone sideways</h1><p>The valley is made for a wide screen.</p></div>
+<video id="awake" src="assets/awake.mp4" playsinline loop style="position:fixed;width:2px;height:2px;opacity:.01;left:0;bottom:0;pointer-events:none"></video>
+<script type="module" src="/src/main.js"></script></body></html>

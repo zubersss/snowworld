@@ -1,0 +1,7 @@
+node_modules/
+dist/
+# Raw downloads and Blender working files: rebuilt by tools/, never committed.
+assets/raw/
+assets/work/
+# Motion-capture source clips (licence allows use in a game, not re-sharing the raw files).
+assets/mocap/
