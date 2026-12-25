@@ -96,18 +96,18 @@ def trees():
                     for a in (-1, 1): Ps.append(at(s, np.zeros(seg + 1), np.full(seg + 1, a * b['Y'] * wide))); Ns.append(b['up'] * (.55 + .2 * a) + np.outer(.3 + s * .4, b['d'])); Us.append(np.c_[(cx + .02 + s * .97) / TW, np.full(seg + 1, (cy + TOPV + (1 - TOPV) / 2 - a * (1 - TOPV) / 2 * .97) / TH)]); Cs.append(np.c_[ao(s) * (.8 + .2 * a), sway, np.full(seg + 1, tone), np.ones(seg + 1)])
                     Ts.append(f(n, n + seg + 1)); n += 2 * (seg + 1)
             if lod < 3:                                      # snow lying along the boughs in long lobes, as the weight of it settles
-                r4 = np.random.default_rng(seed + 20); m_ = (7, 5, 3)[lod]; Ps_, Ts_, Cs_, k_ = [], [], [], 0
+                r4 = np.random.default_rng(seed + 20); m_ = (7, 5, 3)[lod]; Ps_, Ts_, Cs_, Us_, k_ = [], [], [], [], 0
                 for b in use:
                     if b['j'] < 0: continue
                     for turn, len_, wd in ((0, 1.0, .25), (-.42, .72, .17), (.42, .72, .17))[:(3, 3, 1)[lod]]:
                         if r4.random() < .30: continue
                         s = np.linspace(.10 if turn else .16, len_ * r4.uniform(.84, 1.0), m_); a4 = np.array([-1, -.45, .45, 1]) if lod < 2 else np.array([-1, 0, 1]); fat = np.sin(np.pi * np.clip((np.arange(m_) + .35) / (m_ - .3), 0, 1)) ** .6 * (1 + r4.uniform(-.35, .35, m_)); mid = turn * (s - s[0]) * b['L'] * .8; hw = b['W'] * wd * fat * (1, 1.05, 1.9)[lod]; hi = np.clip(b['L'] * .034 + .018, .03, .11) * fat
                         for i4 in range(m_):
-                            base = b['o'] + s[i4] * b['L'] * b['d'] + (b['k'][0] * s[i4] * b['L'] + b['k'][1] * (s[i4] * b['L']) ** 2) * b['up']; w4 = mid[i4] + a4 * hw[i4]; Ps_.append(base + np.outer(w4, b['side']) + np.outer(-.16 * np.abs(w4) + hi[i4] * (1 - a4 ** 2) + .004, b['up'])); Cs_.append(np.c_[np.full(len(a4), np.clip(.45 + .6 * s[i4], 0, 1)), np.full(len(a4), np.clip(b['o'][1] / H, 0, 1) ** 2 * .35 + s[i4] * .5), np.ones(len(a4)), np.ones(len(a4))])
+                            base = b['o'] + s[i4] * b['L'] * b['d'] + (b['k'][0] * s[i4] * b['L'] + b['k'][1] * (s[i4] * b['L']) ** 2) * b['up']; w4 = mid[i4] + a4 * hw[i4]; Ps_.append(base + np.outer(w4, b['side']) + np.outer(-.16 * np.abs(w4) + hi[i4] * (1 - a4 ** 2) + .004, b['up'])); Cs_.append(np.c_[np.full(len(a4), np.clip(.45 + .6 * s[i4], 0, 1)), np.full(len(a4), np.clip(b['o'][1] / H, 0, 1) ** 2 * .35 + s[i4] * .5), np.ones(len(a4)), np.ones(len(a4))]); Us_.append(np.c_[a4 * .5 + .5, np.full(len(a4), s[i4])])
                         c4 = len(a4); q4 = np.arange(m_ - 1)[:, None] * c4 + np.arange(c4 - 1) + k_; q4 = q4.ravel(); Ts_ += [np.stack([q4, q4 + c4, q4 + 1], 1), np.stack([q4 + 1, q4 + c4, q4 + c4 + 1], 1)]; k_ += m_ * c4
                 P_ = np.concatenate(Ps_).astype('f4'); T_ = np.concatenate(Ts_).astype('i4'); N_ = normals(P_, T_)
                 if N_[:, 1].mean() < 0: T_ = T_[:, ::-1]; N_ = -N_
-                out[f'{name}_wood{lod}'] = stack([out[f'{name}_wood{lod}'], dict(P=P_, N=N_, U=np.zeros((len(P_), 2), 'f4'), T=T_, C=np.concatenate(Cs_))])
+                out[f'{name}_wood{lod}'] = stack([out[f'{name}_wood{lod}'], dict(P=P_, N=N_, U=np.concatenate(Us_).astype('f4'), T=T_, C=np.concatenate(Cs_))])
             N = np.concatenate(Ns); N /= np.linalg.norm(N, axis=1, keepdims=True); out[f'{name}_leaf{lod}'] = dict(P=np.concatenate(Ps).astype('f4'), N=N.astype('f4'), U=np.concatenate(Us).astype('f4'), C=np.concatenate(Cs), T=np.concatenate(Ts).astype('i4'))
         write_glb(WORK + name + '.glb', out); json.dump(dict(height=float(H), radius=float(R)), open(WORK + name + '.json', 'w'))
         if name == 'fir':
