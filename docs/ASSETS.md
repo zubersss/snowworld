@@ -1,6 +1,6 @@
 # Assets and where they come from
 
-Everything is public domain or CC0. `tools/assets.json` is the list, `tools/fetch.mjs` downloads it into `assets/raw` (kept out of git).
+Everything is public domain or CC0, except the motion capture, which is free to use with a credit. `tools/assets.json` is the list, `tools/fetch.mjs` downloads it into `assets/raw` (kept out of git).
 
 | What | Source | Licence |
 |---|---|---|
@@ -12,6 +12,11 @@ Everything is public domain or CC0. `tools/assets.json` is the list, `tools/fetc
 | Single leaves for the litter | ambientCG leaf sets | CC0 |
 | Frosted branch ends for the crowns: the scanned trees' own twigs, photographed in Blender (`tools/blender/lace.py`) | made from the Poly Haven models above | CC0 |
 | Thatched farmhouse (Kraków Bronowice cottage), shingled granary (highlander's cottage clock), the Zbruch idol, common raven | Virtual Museums of Malopolska scans, through the Objaverse collection | CC0 |
+| The magus's body: MakeHuman base mesh, its age, build and face targets, skeleton and skin weights, from the MPFB extension 2.0.18 | extensions.blender.org | CC0 (the data; the extension's code is not used) |
+| Cloth and leather: `caban`, `poly_wool_herringbone`, `rough_linen`, `brown_leather` | Poly Haven textures | CC0 |
+| Walking, running, turning, gestures | CMU Graphics Lab motion capture database, glTF copies from `codepawl/cmu-mocap-glb` | Free for all uses; credit below |
+
+The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
 
 ## Rebuilding
 

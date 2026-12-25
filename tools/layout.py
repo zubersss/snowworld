@@ -28,7 +28,7 @@ houses = np.array([h['at'] for h in S['houses']], 'f8'); hero = np.array(S['hero
 
 def seed(k):                                             # every part has its own dice, so changing one part leaves the rest where it stands
     global rs; rs = np.random.default_rng([42, k, S['seeds'].get(NAMES[k], 0)])
-NAMES = ['near', 'edge', 'thick', 'floor', 'far', 'copses', 'groves', 'strips', 'grass', 'tuft', 'fern', 'litter', 'bush', 'stone', 'stick', 'back']
+NAMES = ['near', 'edge', 'thick', 'floor', 'far', 'copses', 'groves', 'strips', 'grass', 'tuft', 'fern', 'litter', 'bush', 'stone', 'stick', 'back', 'behind']
 def scatter(n, area, cell, rule, tries=6):
     """Dart throwing with a minimum spacing; rule(x, z) gives 0..1 chance."""
     x0, z0, x1, z1 = area; got = []; grid = {}
@@ -77,7 +77,9 @@ seed(1); edge = scatter(46, (-108, -52, -70, 0), 4.4, lambda x, z: ((bearing(x, 
 stand = np.array([[ex + np.sin(np.radians(b)) * r, 0, ez - np.cos(np.radians(b)) * r, np.radians(t), s, tn, names.index(k)] for k, b, r, t, s, tn in S['stand']]); stand[:, 1] = H(stand[:, 0], stand[:, 2])
 # the slope below the path: a thicket of slim upright trees right up to the edge, its tops drawn by the skyline above
 fall = lambda x, z: (bearing(x, z) >= 90) & (bearing(x, z) < 152) & (away(x, z) < 96)
-seed(2); thick = scatter(420, (-112, -4, -16, 92), 4.6, lambda x, z: fall(x, z) * (away(x, z) > np.where(bearing(x, z) > 104, 44, 30)) * clear(x, z, 3.2) * .95, 30); trees = trees[~fall(trees[:, 0], trees[:, 2])]; trees = np.concatenate([trees, dress(thick, (.8, 1.15), mix=(.0, .20, .36, .26, .18), ragged=4, lower=2.5, tone=.55), stand])
+seed(2); thick = scatter(420, (-112, -4, -16, 92), 4.6, lambda x, z: fall(x, z) * (away(x, z) > np.where(bearing(x, z) > 112, 62, np.where(bearing(x, z) > 104, 44, 30))) * clear(x, z, 3.2) * .95, 30); trees = trees[~fall(trees[:, 0], trees[:, 2])]; trees = np.concatenate([trees, dress(thick, (.8, 1.15), mix=(.0, .20, .36, .26, .18), ragged=4, lower=2.5, tone=.55)])
+# close stems at the back of the shoulder: the dark the frosted trees in front stand against
+seed(16); behind = scatter(150, (-100, 8, -50, 60), 2.1, lambda x, z: (bearing(x, z) > 112.5) * (bearing(x, z) < 142) * (away(x, z) > 42 + 4 * noise(x, z, .12, 61)) * (away(x, z) < 64), 60); behind = behind[[np.hypot(stand[:, 0] - a, stand[:, 2] - b).min() > 2.2 for a, b in behind]]; trees = np.concatenate([trees, dress(behind, (.42, .74), mix=(.0, .36, .28, .20, .16), ragged=5, lower=2.0, tone=.30), stand]); print('behind', len(behind))
 seed(3); floor = scatter(420, (-40, -40, 66, 110), 5.2, lambda x, z: (bearing(x, z) > 84) & (bearing(x, z) < 140) & (away(x, z) > 90) & (away(x, z) < np.where((bearing(x, z) > 94) & (bearing(x, z) < 106), 138, 178) + 12 * noise(x, z, .05, 31)) & clear(x, z), 20); trees = trees[~((bearing(trees[:, 0], trees[:, 2]) > 84) & (bearing(trees[:, 0], trees[:, 2]) < 140) & (away(trees[:, 0], trees[:, 2]) > 96) & (away(trees[:, 0], trees[:, 2]) < 186))]; trees = np.concatenate([trees, dress(floor, (.7, 1.05), mix=(.05, .36, .15, .25, .19), tone=.6)])
 seed(4); farP = scatter(7600, (-700, -700, 700, 700), 7.2, lambda x, z: woods(x, z) * clear(x, z) * ((abs(x) > 176) | (abs(z) > 176)) * (np.hypot(x + 100, z) < 620) * ((bearing(x, z) > 50) & (bearing(x, z) < 150)), 14); trees = np.concatenate([trees, dress(farP, (.8, 1.2), mix=(.06, .32, .14, .27, .21), tone=.45)])
 # a dark wood behind the frosted trees on the right, so their white tips have something to shine against

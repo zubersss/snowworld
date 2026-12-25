@@ -11,8 +11,8 @@ export function createFilm(g, scene, camera, sky, light, ground) {
   const rt = (depth, type = THREE.HalfFloatType, format = THREE.RGBAFormat) => { const t = new THREE.RenderTarget(4, 4, { type, format, depthBuffer: depth, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false }); if (depth) { t.depthTexture = new THREE.DepthTexture(4, 4, THREE.FloatType); } return t; };
   const shot = rt(true); if (small) shot.texture.internalFormat = 'rg11b10ufloat'; const rays = rt(false), past = [rt(false), rt(false)];
   const u = {
-    exposure: uniform(1 / .23), shafts: uniform(.0005), bloom: uniform(.07), contrast: uniform(1), sat: uniform(1.10), vignette: uniform(.20), sharpen: uniform(.45), hold: uniform(1),
-    shadow: uniform(new THREE.Vector3(.187, .177, .232)), light: uniform(new THREE.Vector3(1.0, .99, .97)),
+    exposure: uniform(1 / .19), shafts: uniform(.0005), bloom: uniform(.07), contrast: uniform(1.2), sat: uniform(1.18), vignette: uniform(.20), sharpen: uniform(.45), hold: uniform(1),
+    shadow: uniform(new THREE.Vector3(.190, .172, .236)), light: uniform(new THREE.Vector3(1.0, .99, .97)),
     size: uniform(new THREE.Vector2(4, 4)), out: uniform(new THREE.Vector2(4, 4)), jitter: uniform(new THREE.Vector2()), invProj: uniform(new THREE.Matrix4()), proj: uniform(new THREE.Matrix4()), world: uniform(new THREE.Matrix4()), prevView: uniform(new THREE.Matrix4()), prevProj: uniform(new THREE.Matrix4()), view: uniform(new THREE.Matrix4()), eye: uniform(new THREE.Vector3()), fresh: uniform(1), young: uniform(1),
   };
   const colour = texture(shot.texture), depth = texture(shot.depthTexture), beam = texture(rays.texture), old = texture(past[0].texture), done = texture(past[1].texture);
@@ -65,7 +65,7 @@ export function createFilm(g, scene, camera, sky, light, ground) {
   return {
     u, o, overlay, film, inFront, whole, get scale() { return scale; }, set scale(v) { scale = v; }, get outScale() { return outScale; }, set outScale(v) { outScale = v; }, get size() { return [w, h, W, H]; }, cut() { fresh = true; }, now: () => past[1 - (n & 1)], shot, past,
     render() {
-      resize(); n++; const i = n % 16 + 1, jx = halton(i, 2) - .5, jy = halton(i, 3) - .5; u.jitter.value.set(jx, jy); light.u.frame.value = n % 64; light.u.fine.value = Math.min(1, w / W); u.fresh.value = fresh ? 1 : 0; age = fresh ? 1 : age + 1; u.young.value = age < 24 ? 1 / age : 0; fresh = false;
+      resize(); n++; const i = n % 16 + 1, jx = halton(i, 2) - .5, jy = halton(i, 3) - .5; u.jitter.value.set(jx, jy); light.u.frame.value = n % 64; light.u.fine.value = Math.min(1, w / W); light.u.pixel.value = 2 * Math.tan(camera.fov * Math.PI / 360) / h; u.fresh.value = fresh ? 1 : 0; age = fresh ? 1 : age + 1; u.young.value = age < 24 ? 1 / age : 0; fresh = false;
       camera.updateMatrixWorld(true); camera.clearViewOffset(); u.prevView.value.copy(camera.userData.view ?? camera.matrixWorldInverse); u.prevProj.value.copy(camera.userData.proj ?? camera.projectionMatrix); (camera.userData.view ??= new THREE.Matrix4()).copy(camera.matrixWorldInverse); (camera.userData.proj ??= new THREE.Matrix4()).copy(camera.projectionMatrix); u.proj.value.copy(camera.projectionMatrix); u.view.value.copy(camera.matrixWorldInverse); u.world.value.copy(camera.matrixWorld); u.eye.value.copy(camera.position);
       camera.setViewOffset(w, h, jx, jy, w, h); u.invProj.value.copy(camera.projectionMatrixInverse);
       R.setRenderTarget(shot); R.render(scene, camera); camera.clearViewOffset();

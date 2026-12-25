@@ -10,7 +10,7 @@ export async function createLight(g, sky, name = 'sunset') {
   const upTex = vol(air, 16, [...d.slice(0, 3)], THREE.RGBAFormat, THREE.HalfFloatType, Uint16Array), downTex = vol(air, 16 + n * 2, [...d.slice(0, 3)], THREE.RGBAFormat, THREE.HalfFloatType, Uint16Array), sunTex = vol(sun3, 16, [...d2.slice(0, 3)], THREE.RedFormat, THREE.UnsignedByteType, Uint8Array);
   const a = THREE.MathUtils.degToRad(info.az), e = THREE.MathUtils.degToRad(info.el), dir = new THREE.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e));
   const near = place.near;                                 // x0, z0, x1, z1 of the finely baked ground
-  const u = { sunDir: uniform(dir), sun: uniform(new THREE.Vector3(...info.sun).divideScalar(Math.PI)), ambient: uniform(new THREE.Vector3(.79, .905, 1.09)), soft: uniform(2.2), frame: uniform(0), shadowMat: uniform(new THREE.Matrix4()), sway: uniform(1), frost: uniform(.8), fine: uniform(1) };
+  const u = { sunDir: uniform(dir), sun: uniform(new THREE.Vector3(...info.sun).divideScalar(Math.PI)), ambient: uniform(new THREE.Vector3(.79, .905, 1.09)), soft: uniform(2.2), frame: uniform(0), shadowMat: uniform(new THREE.Matrix4()), sway: uniform(1), frost: uniform(.8), fine: uniform(1), pixel: uniform(.0014) };
 
   // --- the sun's shadow picture: only drawn again when the view has moved --------------------------
   const target = new THREE.RenderTarget(SIZE, SIZE, { depthBuffer: true, type: THREE.UnsignedByteType, format: THREE.RedFormat, generateMipmaps: false }); const depth = new THREE.DepthTexture(SIZE, SIZE, THREE.FloatType); depth.compareFunction = THREE.LessEqualCompare; depth.minFilter = depth.magFilter = THREE.LinearFilter; target.depthTexture = depth;
@@ -25,14 +25,14 @@ export async function createLight(g, sky, name = 'sunset') {
     },
     draw() { const r = g.renderer, was = r.getRenderTarget(); r.setRenderTarget(target); r.render(casters, cam); r.setRenderTarget(was); const z = g.gpu ? [1, 0] : [.5, .5]; u.shadowMat.value.set(.5, 0, 0, .5, 0, -.5, 0, .5, 0, 0, z[0], z[1], 0, 0, 0, 1).multiply(cam.projectionMatrix).multiply(cam.matrixWorldInverse); shadow.version++; },
   };
-  const noise = Fn(() => { return screenCoordinate.xy.dot(vec2(.06711056, .00583715)).fract().mul(52.9829189).add(u.frame.mul(.61803399)).fract(); });      // each frame turns by the golden angle, so a few frames already cover the circle evenly
+  const noise = Fn(() => { return screenCoordinate.xy.add(u.frame.mul(5.588238)).dot(vec2(.06711056, .00583715)).fract().mul(52.9829189).fract(); });      // the pattern also slides from frame to frame, so it never weaves a cloth over the snow
   const look = c => texture(depth, c.xy).compare(c.z).r;
-  // sun reaching a point near the viewer: four looks around it, turned every frame and averaged over time
+  // sun reaching a point near the viewer: eight looks around it, turned every frame and averaged over time
   const live = Fn(([p, nl, wide]) => {
     const c = u.shadowMat.mul(vec4(p.add(u.sunDir.mul(.02)), 1)).xyz.toVar(); c.z.subAssign(float(.00022).add(float(.0009).mul(float(1).sub(nl))));
     c.xy.addAssign(vec2(sin(time.mul(1.3).add(p.x.mul(.9)).add(p.z.mul(.4))), cos(time.mul(1.1).add(p.z.mul(.8)))).mul(.00016).mul(u.sway));          // sun flecks tremble with the leaves
     const q = noise().mul(6.2832), s = sin(q), k = cos(q), r = u.soft.mul(wide).div(SIZE); const o = (x, y) => c.add(vec3(vec2(k.mul(x).sub(s.mul(y)), s.mul(x).add(k.mul(y))).mul(r), 0));
-    return look(o(.35, .1)).add(look(o(-.55, .5))).add(look(o(.2, -.85))).add(look(o(.75, .75))).mul(.25);
+    let sum = float(0); for (let i = 0; i < 8; i++) { const a = i * 2.39996, d = Math.sqrt((i + .5) / 8); sum = sum.add(look(o(Math.cos(a) * d, Math.sin(a) * d))); } return sum.mul(.125);
   });
   const inside = p => { const c = u.shadowMat.mul(vec4(p, 1)).xy.sub(.5).abs(); return float(1).sub(smoothstep(.43, .49, max(c.x, c.y))); };
   // `far` is the baked answer, used outside the live area

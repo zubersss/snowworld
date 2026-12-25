@@ -1,21 +1,22 @@
 // Everything that stands on the ground: scanned trees, plants, stones and houses in 4 detail levels, and pictures of trees far away.
 // Each kind and level is one draw. Lists are rebuilt only when the view has moved enough to matter.
 import * as THREE from 'three/webgpu';
-import { Fn, vec2, vec3, vec4, float, uniform, attribute, texture, mix, max, min, positionGeometry, normalGeometry, uv, cameraPosition, normalize, smoothstep, abs, clamp, sin, cos, dot, cross, time, select, varying, floor, fract, atan, round, sign, dFdx, dFdy, fwidth, Discard, frontFacing, positionWorld , step } from 'three/tsl';
+import { Fn, int, vec2, vec3, vec4, float, uniform, attribute, texture, mix, max, min, positionGeometry, normalGeometry, uv, cameraPosition, normalize, smoothstep, abs, clamp, sin, cos, dot, cross, time, select, varying, floor, fract, atan, round, sign, dFdx, dFdy, fwidth, Discard, frontFacing, positionWorld, step, length } from 'three/tsl';
 
 const F = Infinity;
 // kind -> [mesh file, name with {p} part and {l} level, texture, sink, level distances, reach in metres, casts a shadow, roomy radius, height]
-const tree = (n, t, r, h) => ({ file: n, name: n + '_{p}{l}', tex: t, sink: .25, steps: [9, 22, 50, 100], cast: true, r, h, parts: ['wood', 'leaf'] });
+const tree = (n, t, r, h) => ({ file: n, name: n + '_{p}{l}', tex: t, sink: .25, steps: [20, 46, 74, 110], cast: true, r, h, parts: ['wood', 'leaf'] });
 const small = (file, name, tex, steps, o) => ({ file, name, tex, sink: .02, steps, cast: false, r: .8, h: 1, parts: [''], ...o });
 const KINDS = {
-  hero: { ...tree('hero', 'hero', 10, 15), steps: [0, 40, 90, F] }, oak: tree('oak', 'oak', 8, 11), ash: tree('ash', 'ash', 8, 16), maple: tree('maple', 'maple', 9, 16), fir: { ...tree('fir', 'fir', 5, 18), steps: [9, 20, 48, 100] }, fir2: { ...tree('fir2', 'fir', 4, 12), steps: [9, 20, 48, 100] },
+  hero: { ...tree('hero', 'hero', 10, 15), steps: [34, 70, 130, F] }, oak: tree('oak', 'oak', 8, 11), ash: tree('ash', 'ash', 8, 16), maple: tree('maple', 'maple', 9, 16), fir: { ...tree('fir', 'fir', 5, 18), steps: [22, 40, 84, 110] }, fir2: { ...tree('fir2', 'fir', 4, 12), steps: [20, 38, 80, 110] },
   ...Object.fromEntries(['a', 'b', 'c'].map(v => ['bush_' + v, { file: 'bush', name: `bush_${v}_{p}{l}`, tex: null, sink: .03, steps: [9, 20, 48, 170], cast: true, r: 1.6, h: 2.4, parts: ['wood', 'leaf'] }])),
   ...Object.fromEntries(['a', 'b'].map(v => ['fern_' + v, small('fern', `fern_${v}{l}`, 'fern', [7, 15, 30, 60], { cast: true, thin: .5 })])),
-  ...Object.fromEntries([0, 1, 2].map(v => ['litter' + v, small('litter', `litter${v}_{l}`, 'leaf', [6, 11, 20, 38], { sink: 0, flat: true, thin: .25 })])),
-  ...Object.fromEntries([0, 1, 2, 3, 4, 5].map(v => ['rockA' + v, small('stones', `rockA${v}_{l}`, 'rockA', [9, 24, 70, 190], { cast: true, sink: .05, r: 2.2, h: 2, stone: true })])),
-  ...Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map(v => ['rockB' + v, small('stones', `rockB${v}_{l}`, 'rockB', [9, 24, 70, 190], { cast: true, sink: .05, r: 1.6, h: 1.5, stone: true })])),
+  ...Object.fromEntries([0, 1, 2].map(v => ['litter' + v, small('litter', `litter${v}_{l}`, 'leaf', [13, 22, 34, 52], { sink: 0, flat: true, thin: .25 })])),
+  ...Object.fromEntries([0, 1, 2, 3, 4, 5].map(v => ['rockA' + v, small('stones', `rockA${v}_{l}`, 'rockA', [15, 34, 80, 190], { cast: true, sink: .05, r: 2.2, h: 2, stone: true })])),
+  ...Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map(v => ['rockB' + v, small('stones', `rockB${v}_{l}`, 'rockB', [15, 34, 80, 190], { cast: true, sink: .05, r: 1.6, h: 1.5, stone: true })])),
   ...Object.fromEntries([0, 1, 2].map(v => ['stick' + v, small('deadwood', `stick${v}_{l}`, 'stick', [7, 16, 32, 60], { cast: true, stone: true })])),
   root0: small('deadwood', 'root0_{l}', 'root', [10, 24, 60, 190], { cast: true, stone: true, sink: .05, r: 2 }), root1: small('deadwood', 'root1_{l}', 'root', [10, 24, 60, 190], { cast: true, stone: true, sink: .05, r: 2 }),
+  ...Object.fromEntries([0, 1].map(v => ['shrub' + v, small('shrub', `shrub${v}_{l}`, 'ash', [16, 34, 70, 140], { cast: true, red: true, r: 1.6, h: 2.2 })])),
   idol: small('relics', 'idol_{l}', 'idol', [14, 34, 90, F], { cast: true, stone: true, sink: .3, r: .6, h: 2.8 }), raven: small('relics', 'raven_{l}', 'raven', [9, 26, 60, 200], { cast: true, stone: true, bare: true, sink: 0, r: .5, h: .6 }),
   stump: small('deadwood', 'stump0_{l}', 'stump', [10, 24, 60, 190], { cast: true, stone: true, sink: .05, r: 2 }),
   tussock: small('grass', 'tussock{l}', 'tussock', [6, 13, 28, 75], { cast: true, thin: .5, grass: true }), tuft: small('grass', 'tuft{l}', 'tuft', [5, 10, 20, 42], { thin: .5, grass: true }),
@@ -26,14 +27,15 @@ export async function createThings(g, scene, sky, light, ground) {
   const [place, spots, pictures, picA, picN] = await Promise.all([g.json('assets/scene/place.json'), g.bin('assets/scene/place.bin'), g.json('assets/scene/pictures.json'), g.tex('pic_a', { srgb: true, repeat: false }), g.tex('pic_n', { repeat: false })]);
   const S = new Float32Array(spots), files = [...new Set(Object.values(KINDS).map(k => k.file).concat('houses'))], M = Object.fromEntries(await Promise.all(files.map(async f => [f, await g.mesh(f)]))), texOf = {};
   await Promise.all([...new Set(Object.values(KINDS).map(k => k.tex).filter(Boolean).concat('leaf', 'house', 'needles', 'lace'))].map(async t => { const n = !['leaf', 'needles', 'lace', 'house', 'tussock', 'tuft', 'fern'].includes(t); texOf[t] = [await g.tex(['leaf', 'needles', 'lace'].includes(t) ? t : t + '_a', { srgb: true }), n ? await g.tex(t + '_n') : null]; }));
-  const u = { wind: uniform(1), gust: uniform(new THREE.Vector2(.9, .35)), leafWarm: uniform(1), lace: uniform(.15), lod: 1 }, stuck = uniform(.38);   // stuck: snow the wind has pressed against the stems
+  const u = { wind: uniform(1), gust: uniform(new THREE.Vector2(.9, .35)), leafWarm: uniform(1), lace: uniform(.15), hair: uniform(.42), lod: 1 }, stuck = uniform(.62);   // stuck: snow the wind has pressed against the stems
 
   // --- shared vertex work --------------------------------------------------------------------------
   const iA = attribute('spot', 'vec4'), iB = attribute('look', 'vec4');
   const turn = (v, a) => { const c = cos(a), s = sin(a); return vec3(v.x.mul(c).add(v.z.mul(s)), v.y, v.z.mul(c).sub(v.x.mul(s))); };
   const swayed = (p, k, base) => { const t = time.mul(1.1), w = sin(p.x.mul(.09).add(p.z.mul(.06)).sub(t)).mul(.5).add(.6), f = sin(p.x.mul(1.7).add(p.y.mul(2.1)).add(t.mul(4.1))).mul(.35).add(sin(p.z.mul(2.3).sub(t.mul(3.1))).mul(.25)); return p.add(vec3(u.gust.x, float(0), u.gust.y).mul(w.add(f.mul(.6))).mul(k).mul(u.wind).mul(base)); };
   const fit = uniform(new THREE.Vector4()).onObjectUpdate(({ object }) => object.userData.fit);
-  const vertex = (bend, bare = 0) => { const c = attribute('color', 'vec4'), l = positionGeometry.mul(fit.w).add(fit.xyz).mul(iB.x), p = turn(l, iA.w).add(iA.xyz); return { pos: bare ? mix(iA.xyz, swayed(p, c.g, bend), step(bare, fract(c.b.mul(13.7).add(iB.y)))) : bend ? swayed(p, c.g, bend) : p, nor: turn(normalGeometry, iA.w), c }; };
+  // a twig thinner than a pixel is drawn one pixel wide, so it stays a clean line at any distance (c.a: the twig's own radius, 1 = 5 cm)
+  const vertex = (bend, bare = 0, stem = false) => { const c = attribute('color', 'vec4'), l0 = positionGeometry.mul(fit.w).add(fit.xyz).mul(iB.x), slim = c.a.mul(.05).mul(iB.x), l = stem ? l0.add(normalGeometry.mul(max(length(turn(l0, iA.w).add(iA.xyz).sub(cameraPosition)).mul(light.u.pixel).mul(u.hair).sub(slim), 0).mul(step(c.a, .5)))) : l0, p = turn(l, iA.w).add(iA.xyz); return { pos: bare ? mix(iA.xyz, swayed(p, c.g, bend), step(bare, fract(c.b.mul(13.7).add(iB.y)))) : bend ? swayed(p, c.g, bend) : p, nor: turn(normalGeometry, iA.w), c }; };
   const lamps = (pos, base) => { const h = max(pos.y.sub(base), 0), A = light.airAt(pos, h); return { up: varying(A.up), down: varying(A.down), slant: varying(A.slant), sun: varying(light.sunBaked(pos, h)) }; };
   const tint = (c, sat, mul) => mix(vec3(dot(c, vec3(.3, .59, .11))), c, sat).mul(mul);
 
@@ -43,31 +45,31 @@ export async function createThings(g, scene, sky, light, ground) {
   const tex = t => texture(t, uv()).bias(light.u.fine.log2().mul(.8));
 
   // --- materials: one recipe per surface, used by every level --------------------------------------
-  const made = new Map();
+  const made = new Map(), snowy = sun => ground.RIME.mul(mix(vec3(.99, 1.06, 1.13), vec3(1.16, 1.11, 1.01), sun));      // snow is cream where the sun is, blue where it is not
   const material = (kind, part) => {
-    const k = KINDS[kind], lace = part === 'leaf' && LACED.includes(k.tex), key = [part === 'leaf' ? (k.tex === 'fir' ? 'needle' : lace ? 'lace' : 'leaf') : k.tex ?? 'twig', k.file === 'bush', k.flat].join(); if (made.has(key)) return made.get(key);
+    const k = KINDS[kind], lace = part === 'leaf' && LACED.includes(k.tex), key = [part === 'leaf' ? (k.tex === 'fir' ? 'needle' : lace ? 'lace' : 'leaf') : k.tex ?? 'twig', k.file === 'bush', k.flat, k.red].join(); if (made.has(key)) return made.get(key);
     const leaf = part === 'leaf' || k.tex === 'leaf', fir = part === 'leaf' && k.tex === 'fir', m = new THREE.MeshBasicNodeMaterial({ fog: false, side: leaf || k.grass || k.thin ? THREE.DoubleSide : THREE.FrontSide });
-    const bend = leaf || part === 'wood' ? (k.file === 'bush' ? .07 : .12) : k.grass ? .10 : k.tex === 'fern' ? .06 : 0, V = vertex(bend, leaf && !fir && !lace && !k.flat ? .3 : 0), p = varying(V.pos), nv = varying(V.nor), cv = varying(V.c), E = lamps(V.pos, iA.y), tone = varying(iB.y); m.positionNode = V.pos;
+    const stem = part === 'wood' || k.red, bend = leaf || stem ? (k.file === 'bush' ? .07 : .12) : k.grass ? .10 : k.tex === 'fern' ? .06 : 0, V = vertex(bend, leaf && !fir && !lace && !k.flat ? .3 : 0, stem), p = varying(V.pos), nv = varying(V.nor), cv = varying(V.c), E = lamps(V.pos, iA.y), tone = varying(iB.y); m.positionNode = V.pos;
     m.colorNode = Fn(() => {
-      const eye = cameraPosition.sub(p), v = normalize(eye); let n = normalize(nv).toVar(), albedo, ao = cv.r, rough = float(.8), thin = null, spec = float(.04), high = float(.5), cover = float(1);
+      const eye = cameraPosition.sub(p), v = normalize(eye); let n = normalize(nv).toVar(), albedo, ao = cv.r, rough = float(.8), thin = null, spec = float(.04), high = float(.5), cover = float(1), lies = cv.b;
       if (lace) { // frosted branch ends: thin lines keep their strength when the picture shrinks
         const q = tex(texOf.lace[0]), s = vec2(2048, 1024), far = max(dFdx(uv()).mul(s).length(), dFdy(uv()).mul(s).length()).max(1); cover = crisp(q.a.mul(far.pow(u.lace)).min(1)); n.assign(n.mul(select(dot(n, v).lessThan(-.35), float(-1), float(1))));
-        const white = dot(q.rgb, vec3(.333)); albedo = mix(vec3(.062, .042, .062), mix(vec3(.128, .096, .150), ground.RIME.mul(1.03), smoothstep(.30, .95, cv.b).mul(smoothstep(.62, .92, cv.r)).mul(ground.u.frost.mul(1.25)).mul(smoothstep(.0, .9, tone).mul(.75).add(.25)).min(1)), smoothstep(.08, .55, white)); albedo = mix(albedo, q.rgb.mul(vec3(1.0, .82, .86)), smoothstep(.05, .22, q.r.sub(q.b))).mul(tone.mul(.16).add(.92)); thin = float(.55); rough = float(.8); ao = cv.r.mul(cv.r).mul(.85).add(.15);
+        const white = dot(q.rgb, vec3(.333)); albedo = mix(vec3(.072, .046, .070), mix(vec3(.190, .142, .205), ground.RIME.mul(1.03), smoothstep(.30, .95, cv.b).mul(smoothstep(.62, .92, cv.r)).mul(ground.u.frost.mul(1.25)).mul(smoothstep(.0, .9, tone).mul(.75).add(.25)).min(1)), smoothstep(.08, .55, white)); albedo = mix(albedo, q.rgb.mul(vec3(1.0, .82, .86)), smoothstep(.05, .22, q.r.sub(q.b))).mul(tone.mul(.16).add(.92)); thin = float(.55); rough = float(.8); ao = cv.r.mul(cv.r).mul(.85).add(.15);
       } else if (leaf) {
         const q = fir ? tex(texOf.needles[0]) : null, t = fir ? q.rgb : tex(texOf.leaf[0]).rgb; if (fir) cover = crisp(q.a); else n.assign(n.mul(select(dot(n, v).lessThan(-.25), float(-1), float(1))));
-        albedo = fir ? tint(t, .35, vec3(.39, .59, .88)).mul(tone.mul(.3).add(.85)) : tint(t, .42, mix(vec3(1.0, .82, .93), vec3(1.12, .95, .99), cv.b)).mul(tone.mul(.3).add(.85)).mul(k.flat ? vec3(.82, .60, .54) : vec3(1)); if (fir) high = dot(t, vec3(3.2)).add(cv.b.mul(.3)).clamp(0, 1); thin = fir ? float(.25) : float(k.flat ? .3 : 1.0); rough = float(.62); ao = fir ? cv.r.mul(.9).add(.1) : cv.r.mul(.8).add(.2);
+        albedo = fir ? tint(t, .35, vec3(.25, .47, .60)).mul(tone.mul(.3).add(.80)) : tint(t, .42, mix(vec3(1.0, .82, .93), vec3(1.12, .95, .99), cv.b)).mul(tone.mul(.3).add(.85)).mul(k.flat ? vec3(.82, .60, .54) : vec3(1)); if (fir) high = dot(t, vec3(3.2)).add(cv.b.mul(.3)).clamp(0, 1); thin = fir ? float(.25) : float(k.flat ? .3 : 1.0); rough = float(.62); ao = fir ? cv.r.mul(.9).add(.1) : cv.r.mul(.8).add(.2);
       } else if (k.grass || k.tex === 'fern') {
-        const q = tex(texOf[k.tex][0]), t = q.rgb; if (k.tex === 'fern') cover = crisp(q.a); n.assign(n.mul(select(n.y.lessThan(0), float(-1), float(1)))); albedo = k.grass ? tint(t, .7, mix(vec3(.60, .34, .27), vec3(1.02, .68, .46), cv.b.mul(.5).add(tone.mul(.5)))) : tint(t, .25, vec3(1.75, .98, .72)); thin = float(k.thin); rough = float(.75); high = cv.g;
+        const q = tex(texOf[k.tex][0]), t = q.rgb; if (k.tex === 'fern') cover = crisp(q.a); n.assign(n.mul(select(n.y.lessThan(0), float(-1), float(1)))); albedo = k.grass ? tint(t, .7, mix(vec3(.26, .12, .12), vec3(.56, .30, .22), cv.b.mul(.5).add(tone.mul(.5)))) : tint(t, .25, vec3(1.75, .98, .72)); thin = float(k.thin); rough = float(.75); high = cv.g;
       } else if (k.tex) {
         const [a, b] = texOf[k.tex], t = tex(a), s = tex(b), q0 = dFdx(p), q1 = dFdy(p), s0 = dFdx(uv()), s1 = dFdy(uv()), T = normalize(q0.mul(s1.y).sub(q1.mul(s0.y)).mul(sign(s0.x.mul(s1.y).sub(s1.x.mul(s0.y))))), B = normalize(cross(n, T)), w = s.xy.mul(2).sub(1).mul(k.stone ? 1 : 1.2);
-        n.assign(normalize(n.add(T.mul(w.x)).add(B.mul(w.y).mul(-1)))); albedo = k.bare ? t.rgb.mul(vec3(.30, .30, .37)) : k.tex === 'idol' ? tint(t.rgb, .45, vec3(1.0, .95, .98)) : k.stone ? tint(t.rgb, .75, k.tex.startsWith('rock') ? vec3(1.28, 1.02, .84) : vec3(1.12, .96, .88)) : tint(t.rgb, 1.0, vec3(1.95, 1.34, 1.14)); rough = t.a.mul(.8).add(.15); if (!k.stone) ao = ao.mul(s.b); n.assign(normalize(mix(n, normalize(nv), cv.b.mul(.66)))); high = dot(t.rgb, vec3(1.1));
+        n.assign(normalize(n.add(T.mul(w.x)).add(B.mul(w.y).mul(-1)))); albedo = k.bare ? t.rgb.mul(vec3(.30, .30, .37)) : k.tex === 'idol' ? tint(t.rgb, .45, vec3(1.0, .95, .98)) : k.stone ? tint(t.rgb, .75, k.tex.startsWith('rock') ? vec3(1.02, .76, .60) : vec3(1.12, .96, .88)) : tint(t.rgb, 1.0, k.red ? vec3(2.1, .82, .72) : k.tex === 'hero' ? vec3(2.05, 1.50, 1.28) : k.tex === 'fir' ? vec3(1.1, .80, .82) : vec3(1.02, .60, .70)); rough = t.a.mul(.8).add(.15); if (!k.stone) ao = ao.mul(s.b); high = dot(t.rgb, vec3(1.1)); lies = k.stone ? cv.b : smoothstep(.36, .60, cv.b.add(high.sub(.3).mul(.35))).mul(k.red ? 1 : smoothstep(-.12, .22, nv.y.add(high.sub(.3).mul(.5)))); n.assign(normalize(mix(n, normalize(nv), lies.mul(.72)))); if (k.stone) { const w = p.xz.div(1.3), g = texture(ground.grains, w).depth(int(0)).grad(q0.xz.div(1.3).mul(light.u.fine), q1.xz.div(1.3).mul(light.u.fine)), lump = vec2(sin(p.x.mul(9.1).add(p.y.mul(6.3))).add(sin(p.z.mul(17).sub(p.x.mul(5)))), sin(p.z.mul(8.3).sub(p.y.mul(7.1))).add(sin(p.x.mul(19).add(p.z.mul(4))))).mul(.055), d = g.xy.mul(2).sub(1).mul(1.1).add(lump).mul(lies); n.assign(normalize(n.add(vec3(d.x, 0, d.y.negate())))); }
       } else { albedo = vec3(.085, .058, .058); }
       // frost: caps on stones, a pale line along the top of every branch, a dusting on leaves and needles
-      const f = (fir ? smoothstep(.88, 1.34, high.add(n.y.mul(.42))).mul(cv.r.mul(.7).add(.3)).mul(tone.mul(.35).add(.6)) : k.flat ? smoothstep(.35, 1, fract(cv.b.mul(5.7).add(tone))).mul(.5) : lace ? float(0) : leaf ? smoothstep(.1, 1, fract(cv.b.mul(5.7).add(tone.mul(3)))).mul(.8) : k.tex === 'fern' ? high.mul(.22) : k.grass ? high.mul(.30).add(.05) : k.bare ? float(0) : k.tex === 'stick' ? smoothstep(.15, .6, n.y) : k.stone ? max(smoothstep(.55, .95, n.y.add(high.sub(.4).mul(.35))).mul(.80), cv.b) : max(max(smoothstep(.42, .80, n.y.add(high.sub(.3).mul(.25))), stuck.mul(smoothstep(.38, .70, dot(n, vec3(-.62, .10, -.78)).add(high.sub(.35).mul(.9))))), cv.b)).mul(ground.u.frost).mul(E.sun.mul(-.2).add(1)); albedo = mix(albedo, ground.RIME, f); rough = mix(rough, float(.6), f);
+      const f = (fir ? smoothstep(.98, 1.44, high.add(n.y.mul(.42))).mul(cv.r.mul(.7).add(.3)).mul(tone.mul(.35).add(.6)) : k.flat ? smoothstep(.35, 1, fract(cv.b.mul(5.7).add(tone))).mul(.5) : lace ? float(0) : leaf ? smoothstep(.1, 1, fract(cv.b.mul(5.7).add(tone.mul(3)))).mul(.8) : k.tex === 'fern' ? high.mul(.22) : k.grass ? high.mul(.30).add(.05) : k.bare ? float(0) : k.tex === 'stick' ? smoothstep(.15, .6, n.y) : k.stone ? max(smoothstep(.55, .95, n.y.add(high.sub(.4).mul(.35))).mul(.80), lies) : max(max(smoothstep(.42, .80, n.y.add(high.sub(.3).mul(.25))), stuck.mul(k.tex === 'hero' ? .85 : k.red ? 0 : .30).mul(smoothstep(.62, .80, dot(n, vec3(-.62, .10, -.78)).add(high.sub(.35).mul(1.5))))), lies)).mul(ground.u.frost).mul(E.sun.mul(-.2).add(1)); albedo = mix(albedo, snowy(E.sun), f); if (!leaf) ao = mix(ao, float(1), f.mul(.6)); rough = mix(rough, float(.6), f);
       const nl = dot(n, light.u.sunDir), sun = light.sunAt(p, leaf || k.grass || k.thin ? max(abs(nl), .1) : max(nl, 0), float(leaf || k.grass ? 1.3 : 1), E.sun).mul(fir ? smoothstep(.12, .72, cv.r).mul(.8).add(.2) : 1), soft = light.ambient(E, n);
       return vec4(light.shade({ albedo, n, v, sun, soft, rough, spec, thin, ao }), cover);
     })();
-    const c = m.colorNode; m.colorNode = vec4(ground.hazed(V.pos, c.rgb), c.a); if (fir || lace || k.tex === 'fern') m.alphaTest = .5; m.name = key; made.set(key, m); return m;
+    const c = m.colorNode; m.colorNode = vec4(ground.hazed(V.pos, c.rgb), c.a); if (fir || lace || k.tex === 'fern') m.alphaTestNode = mix(.22, .78, light.noise()); m.name = key; made.set(key, m); return m;
   };
   const caster = new THREE.MeshBasicNodeMaterial({ colorWrite: false, side: THREE.DoubleSide }); caster.positionNode = turn(positionGeometry.mul(fit.w).add(fit.xyz).mul(iB.x), iA.w).add(iA.xyz); const cutCaster = (t, k = 1) => { const m = new THREE.MeshBasicNodeMaterial({ colorWrite: false, side: THREE.DoubleSide, alphaTest: .4 }); m.positionNode = caster.positionNode; m.colorNode = vec4(0, 0, 0, texture(texOf[t][0], uv()).a.mul(k)); return m; }, casterNeedle = cutCaster('needles'), casterLace = cutCaster('lace', 2.6), casterFern = cutCaster('fern');
 
@@ -92,7 +94,7 @@ export async function createThings(g, scene, sky, light, ground) {
   const treesN = LAYER.reduce((s, n) => s + place.items[n][1], 0), grovesN = [0, 1, 2, 3].reduce((s, i) => s + (place.items['grove' + i]?.[1] ?? 0), 0), pics = { a: null, n: 0 };
   { const e = card(), cap = treesN + grovesN, s = slot(cap); e.setAttribute('spot', s.a); e.setAttribute('look', s.b); e.instanceCount = 0;
     // look: half width, height, tile (column + row * 8, groves take two tiles), tone
-    const m = new THREE.MeshBasicNodeMaterial({ fog: false, side: THREE.DoubleSide, alphaTest: .42 }), to = cameraPosition.sub(iA.xyz), flat = normalize(vec3(to.x, 0, to.z)), right = vec3(flat.z, 0, flat.x.negate()), tree = iB.z.lessThan(40), pos = iA.xyz.add(right.mul(positionGeometry.x.mul(iB.x))).add(vec3(0, positionGeometry.y.sub(.036).mul(iB.y), 0)), p = varying(pos);
+    const m = new THREE.MeshBasicNodeMaterial({ fog: false, side: THREE.DoubleSide }), to = cameraPosition.sub(iA.xyz), flat = normalize(vec3(to.x, 0, to.z)), right = vec3(flat.z, 0, flat.x.negate()), tree = iB.z.lessThan(40), pos = iA.xyz.add(right.mul(positionGeometry.x.mul(iB.x))).add(vec3(0, positionGeometry.y.sub(.036).mul(iB.y), 0)), p = varying(pos);
     const row = floor(iB.z.div(8)), angle = atan(to.z.negate(), to.x).add(Math.PI / 2).sub(iA.w).div(Math.PI / 4), col = select(tree, round(angle).mod(8).add(8).mod(8), iB.z.mod(8)), flip = select(tree, float(1), sign(fract(iB.w.mul(7.3)).sub(.5))), wide = select(tree, float(1), float(2)), q = varying(vec2(col.add(positionGeometry.x.mul(flip).mul(.496).add(.5).mul(wide)), row.add(1).sub(positionGeometry.y.mul(.992).add(.004))).div(8)), top = varying(positionGeometry.y), r2 = varying(right.mul(flip)), f2 = varying(flat), tone = varying(iB.w);
     const E = lamps(pos, iA.y); m.positionNode = pos;
     m.colorNode = Fn(() => {
@@ -102,7 +104,7 @@ export async function createThings(g, scene, sky, light, ground) {
       const rm = smoothstep(.34, .80, open.add(fract(tone.mul(5.1).add(q.x.mul(37))).sub(.5).mul(.16))).mul(fir).mul(.75).mul(ground.u.frost);
       return vec4(light.shade({ albedo: mix(albedo, ground.RIME, rm), n, v, sun: E.sun.mul(smoothstep(.05, .45, open)).mul(foot), soft: light.ambient(E, n), rough: float(.9), thin: thin.mul(fir.mul(-.7).add(.9)), ao: open.mul(.85).add(.12).mul(foot) }), t.a.mul(smoothstep(.99, .975, top)));
     })();
-    const c = m.colorNode; m.colorNode = vec4(ground.hazed(pos, c.rgb), c.a); const o = new THREE.Mesh(e, m); o.frustumCulled = false; o.matrixAutoUpdate = false; o.renderOrder = 50; scene.add(o); s.meshes.push(o); pics.s = s; pics.o = o; }
+    const c = m.colorNode; m.colorNode = vec4(ground.hazed(pos, c.rgb), c.a); m.alphaTestNode = mix(.10, .72, light.noise()); const o = new THREE.Mesh(e, m); o.frustumCulled = false; o.matrixAutoUpdate = false; o.renderOrder = 50; scene.add(o); s.meshes.push(o); pics.s = s; pics.o = o; }
 
   // --- houses --------------------------------------------------------------------------------------
   const houses = [];
@@ -133,7 +135,7 @@ export async function createThings(g, scene, sky, light, ground) {
     for (const L of lists) {
       for (const v of L.level) v.n = 0; if (hidden.some(h => L.kind.startsWith(h))) { L.level.forEach(flush); continue; } const { k } = L, z = u.lod, d0 = k.steps.map(x => x * z), isTree = LAYER.indexOf(L.kind), P = isTree >= 0 ? pictures[L.kind] : null;
       for (let i = L.from; i < L.from + L.n; i++) {
-        const j = i * 6, x = S[j], y = S[j + 1], zz = S[j + 2], sc = S[j + 4], d = Math.hypot(x - p.x, y - p.y, zz - p.z) - (P ? 3 : 0); if (!P && d > d0[3]) continue;
+        const j = i * 6, x = S[j], y = S[j + 1], zz = S[j + 2], sc = S[j + 4], d = Math.hypot(x - p.x, y - p.y, zz - p.z) / (P && sc < 1 ? Math.sqrt(sc) : 1) - (P ? 3 : 0); if (!P && d > d0[3]) continue;
         ball.center.set(x, y + k.h * sc * .5, zz); ball.radius = Math.max(k.r, k.h * .5) * sc * 1.1; if (!planes.intersectsSphere(ball)) continue;
         if (d < d0[3]) put(L.level[d < d0[0] ? 0 : d < d0[1] ? 1 : d < d0[2] ? 2 : 3], i, k.sink);
         else { const n = s.n++ * 4, a = s.a.array, b = s.b.array, h = P.half * sc; a[n] = x; a[n + 1] = y; a[n + 2] = zz; a[n + 3] = S[j + 3]; b[n] = h; b[n + 1] = h * 2; b[n + 2] = isTree * 8; b[n + 3] = S[j + 5]; }

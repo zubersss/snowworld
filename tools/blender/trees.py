@@ -1,6 +1,6 @@
 """Scanned trees -> light bare trees after the first snow, with 4 detail levels.
-Trunk: the scan, thinned, snow lying on it. Branches: re-meshed as light tubes along the scanned ones, a snow ridge on top of each.
-Fine twigs: pictures of real frosted branch ends (lace.py) hung where the scanned leaves were.
+Trunk: the scan, thinned, snow lying on it. Branches: re-meshed as light tubes along the scanned ones, each with its own snow on top.
+Fine twigs: real branch ends of the scans, in 3D close by and as pictures (lace.py) further off, where the scanned leaves were.
 Run: python tools/blender/trees.py hero|ash|lime|...   (bpy, numpy, scipy)"""
 import sys, os, pickle; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from lib import *
@@ -11,11 +11,11 @@ from scipy import ndimage as nd
 L = json.load(open(ROOT + '/assets/work/leaves/leaves.json')); STRIP = .25          # left quarter of each wood picture is plain bark that repeats upward
 
 SPEC = {
-    # tris: trunk triangles, twigs: branches kept as real wood, snow: how many of them carry a ridge, lace: frosted branch ends - each per detail level. limbs: branches the lace may grow from. size: metres
-    'hero': dict(src='island_tree_01', scale=2.9, slim=.34, stretch=(.7, 5.0, 1.42), size=1.35, tris=(16000, 6000, 1600, 400), twigs=(3600, 1500, 420, 90), snow=(1300, 420, 0, 0), lace=(520, 380, 220, 110), clear=.46, skirt=2.6, heap=.15, limbs=900, bark=.9, seed=3),
-    'oak': dict(src='island_tree_02', scale=3.1, size=1.5, tris=(8000, 2600, 800, 240), twigs=(1700, 700, 200, 50), snow=(420, 120, 0, 0), lace=(420, 310, 180, 90), clear=.36, heap=.10, limbs=700, bark=.9, seed=5),
-    'ash': dict(src='tree_small_02', scale=3.5, size=2.0, tris=(7000, 2400, 800, 220), twigs=(751, 600, 260, 80), snow=(400, 120, 0, 0), lace=(400, 300, 180, 90), clear=.54, heap=.08, limbs=500, bark=.8, seed=7),
-    'maple': dict(src='jacaranda_tree', scale=.82, size=1.7, tris=(8000, 2600, 800, 240), twigs=(2200, 900, 260, 60), snow=(420, 120, 0, 0), lace=(560, 400, 230, 110), clear=.28, heap=.09, limbs=900, bark=.8, seed=9),
+    # tris: trunk triangles, twigs: branches kept as real wood, ends: (places, twigs each) of real branch ends in 3D, lace: pictures of branch ends - each per detail level. limbs: branches the ends may grow from. size: metres
+    'hero': dict(src='island_tree_01', scale=2.9, slim=.34, stretch=(.7, 5.0, 1.42), size=1.35, tris=(22000, 7000, 1800, 420), twigs=(2600, 1100, 420, 90), ends=((600, 14), (260, 6)), lace=(280, 260, 220, 110), clear=.42, skirt=2.6, heap=.17, limbs=900, bark=.9, seed=3),
+    'oak': dict(src='island_tree_02', scale=3.1, size=1.5, tris=(9000, 3000, 800, 240), twigs=(1300, 340, 220, 60), ends=((420, 12), (110, 5)), lace=(200, 300, 200, 90), clear=.36, heap=.12, limbs=700, bark=.9, seed=5),
+    'ash': dict(src='tree_small_02', scale=3.5, size=2.0, tris=(8000, 2600, 800, 220), twigs=(751, 320, 240, 80), ends=((400, 12), (130, 5)), lace=(200, 340, 220, 90), clear=.50, heap=.10, limbs=500, bark=.8, seed=7),
+    'maple': dict(src='jacaranda_tree', scale=.82, size=1.7, tris=(9000, 3000, 800, 240), twigs=(1500, 380, 260, 60), ends=((440, 11), (140, 5)), lace=(240, 420, 260, 110), clear=.28, heap=.11, limbs=900, bark=.8, seed=9),
 }
 
 def skeletons(P, T):
@@ -140,17 +140,27 @@ def traced(name):
         for q in [tP, C] + [c for c, _, _ in sk]: q[:, 1] = y_(q[:, 1])
     out = (tP, tU, tT, sk, C, A, F); pickle.dump((key, out), open(f, 'wb')); return out
 
-def snow_on(P, N, T, r, wide=1.0):
-    """Lifts whatever faces the sky: snow has a body of its own."""
-    k = np.clip((N[:, 1] - .22) / .55, 0, 1); k = k * k * (3 - 2 * k); lump = .75 + .35 * noise3(P, 5., 2) + .25 * noise3(P, 17., 3); return P + np.array([0, 1, 0]) * (k * r * lump)[:, None] + N * [1, 0, 1] * (k * r * .25)[:, None]
+def snowy(sk, sides, tol, grow, minr, bark, rs, load=1.0, lumps=0, patchy=.45):
+    """Branches that carry their own snow: the ring of every tube starts at the top, and the top is lifted and marked as snow."""
+    Ps, Ns, Us, Ts, Rs, Bs, n = [], [], [], [], [], [], 0; Y = np.array([0, 1, 0.]); load = np.broadcast_to(load, len(sk))
+    for (c, r, LL), s, ld in zip(sk, sides, load):
+        c, r = simplify(c, r, tol); ln = np.r_[0, np.cumsum(np.linalg.norm(np.diff(c, axis=0), axis=1))]
+        if lumps and (r[0] * grow > .02 or lumps < .15):                              # stout enough for the snow to show its lumps
+            t = np.unique(np.r_[ln, np.arange(0, ln[-1], max(lumps, r[0] * (5 if lumps > .15 else 1)))]); c, r = np.stack([np.interp(t, ln, c[:, k]) for k in range(3)], 1), np.interp(t, ln, r); ln = t
+        r = np.maximum(r * grow, minr); r = np.r_[r[:-1], r[-1] * .45]; ax = np.gradient(c, axis=0); ax /= np.linalg.norm(ax, axis=1, keepdims=True) + 1e-9; k = len(c)
+        u = Y - ax * ax[:, 1:2]; l = np.linalg.norm(u, axis=1); u[l < .12] = [1, 0, 0]; u -= ax * (u * ax).sum(1, keepdims=True); u /= np.linalg.norm(u, axis=1, keepdims=True) + 1e-9; v = np.cross(ax, u); a = np.arange(s + 1) / s * 2 * np.pi
+        N = np.cos(a)[None, :, None] * u[:, None] + np.sin(a)[None, :, None] * v[:, None]; lie = np.clip((.96 - abs(ax[:, 1])) / .40, 0, 1); g = np.clip(nd.gaussian_filter1d(rs.normal(size=k), 1.0) * patchy + .95, .15 if patchy < .6 else 0, 1.4 if patchy < .6 else 1.9) * lie * ld; g[-1] *= .5
+        w = np.clip((np.cos(a) - .12) / .55, 0, 1); w = w * w * (3 - 2 * w); h = (np.minimum(r, .10) * 1.05 + .016) * g; P = c[:, None] + N * r[:, None, None] + Y * (h[:, None] * w)[..., None] + v[:, None] * (np.sin(a) * np.sqrt(w) * (r * .25 * g + h * .42)[:, None])[..., None]
+        uu = np.abs(np.arange(s + 1) / s * 2 - 1); span = min(.9, max(.12, r[0] * 6.28 / (bark * STRIP * 2))); U = np.stack([np.broadcast_to(.012 + uu * span * (STRIP - .03), (k, s + 1)), np.broadcast_to((ln / bark)[:, None], (k, s + 1))], -1)
+        i = np.arange(k - 1)[:, None] * (s + 1) + np.arange(s); q = np.stack([i, i + 1, i + s + 2, i + s + 1], -1).reshape(-1, 4) + n
+        Ps.append(P.reshape(-1, 3)); Ns.append(N.reshape(-1, 3)); Us.append(U.reshape(-1, 2)); Ts.append(q[:, [0, 1, 2, 0, 2, 3]].reshape(-1, 3)); Rs.append(np.repeat(r, s + 1)); Bs.append((np.clip(g * 1.15, 0, 1)[:, None] * w).ravel()); n += k * (s + 1)
+    return dict(P=np.concatenate(Ps), N=np.concatenate(Ns), U=np.concatenate(Us), T=np.concatenate(Ts), R=np.concatenate(Rs), B=np.concatenate(Bs))
 
-def ridges(sk, sides, tol, rs, lod):
-    """The snow that lies along the top of every branch that is not too steep: low, rounded, broken here and there."""
-    out = []
-    for (c, r, LL), s in zip(sk, sides):
-        ln = np.r_[0, np.cumsum(np.linalg.norm(np.diff(c, axis=0), axis=1))]; m = max(3, min(26, int(ln[-1] / .085 * (1, .5, .3, .2)[lod]))); t = np.linspace(0, ln[-1], m); f = np.stack([np.interp(t, ln, c[:, k]) for k in range(3)], 1); q = np.interp(t, ln, r); ax = np.gradient(f, axis=0); ax /= np.linalg.norm(ax, axis=1, keepdims=True) + 1e-9
-        lie = np.clip((.93 - abs(ax[:, 1])) / .4, 0, 1); g = np.clip(nd.gaussian_filter1d(rs.normal(size=m), 1.1) * .55 + .78, 0, 1.3) * lie; w = (q * .95 + .010) * g; h = (q * .90 + .022) * g; out.append((f + np.array([0, 1, 0]) * (q * .62 + h * .35)[:, None], np.maximum(w, .0002), LL, h / np.maximum(w, 1e-4)))
-    out = [o for o in out if o[1].max() > .002]; return out
+def blanket(P, T, r):
+    """Snow lying on stem and limbs: where the wood, seen without its bark, faces the sky. Returns the lifted points and how snowy each is."""
+    w = weld(P, T); m = w.max() + 1; N = normals(P, T); M = np.zeros((m, 3)); np.add.at(M, w, N); e = np.concatenate([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]); G = csr_matrix((np.ones(len(e) * 2), (np.r_[w[e[:, 0]], w[e[:, 1]]], np.r_[w[e[:, 1]], w[e[:, 0]]])), shape=(m, m)); n = np.asarray(G.sum(1)).ravel() + 1e-9
+    for _ in range(3): M = .5 * M + .5 * np.stack([(G @ M[:, j]) / n for j in range(3)], 1); M /= np.linalg.norm(M, axis=1, keepdims=True) + 1e-9
+    y = M[w, 1] + noise3(P, 3.5, 2) * .10; k = np.clip((y - .20) / .38, 0, 1); k = k * k * (3 - 2 * k); lump = .75 + .35 * noise3(P, 5., 2) + .2 * noise3(P, 14., 3); return P + np.array([0, 1, 0]) * (k * r * lump)[:, None] + M[w] * [1, 0, 1] * (k * r * .25)[:, None], k
 
 LACE = {'hero': [2, 6, 7, 2, 6], 'oak': [2, 6, 7, 6], 'ash': [4, 5, 0, 5, 4], 'maple': [0, 1, 3, 1, 3, 4]}
 def far_first(P, n, rs):
@@ -172,24 +182,33 @@ def lace(name, C, foot, axis, crown, reach, size, rs, stations, grow, info):
         k = np.arange(stations - 1)[:, None] * 2 + np.array([[0, 1, 3, 0, 3, 2]]) + i * stations * 2; Ps += p; Us += u; Ts.append(k.reshape(-1, 3)); Is += [i] * (stations * 2)
     I = np.array(Is); P = np.array(Ps); N = P - crown; N /= np.linalg.norm(N, axis=1, keepdims=True); f = F[I] * np.sign((F[I] * N).sum(1, keepdims=True)); N = N * .7 + f * .45 + [0, .35, 0]; N /= np.linalg.norm(N, axis=1, keepdims=True); return dict(P=P, N=N, U=np.array(Us), T=np.concatenate(Ts), I=I)
 
+def sprays(name, C, foot, axis, crown, size, many, minr, tol, load, bark, rs):
+    """Real frosted branch ends in 3D, placed and turned like the pictures of them."""
+    import lace as sheet; E = sheet.solid(); n = len(C); up = np.array([0, 1, 0.]); D = C - foot; D /= np.linalg.norm(D, axis=1, keepdims=True) + 1e-9; O = C - crown; O /= np.linalg.norm(O, axis=1, keepdims=True) + 1e-9; D = D * .55 + axis * .75 + O * .45 + up * .22 + rs.normal(size=D.shape) * .16; D /= np.linalg.norm(D, axis=1, keepdims=True)
+    F = rs.normal(size=D.shape) * .35 + up; F -= D * (F * D).sum(1, keepdims=True); F /= np.linalg.norm(F, axis=1, keepdims=True); W = np.cross(D, F); tile = np.array(LACE[name])[rs.integers(0, len(LACE[name]), n)]; ln = size * rs.uniform(.75, 1.3, n); sk, ld, own = [], [], []
+    for i in range(n):
+        e = E[tile[i]]; k = [0] + list(1 + rs.permutation(min(len(e) - 1, many * 2))[:many - 1])
+        for j in k: c, r, LL = e[j]; q = c * ln[i]; q = foot[i] + D[i] * q[:, :1] + W[i] * q[:, 1:2] + F[i] * q[:, 2:] * .8 - up * (.10 * ln[i] * c[:, :1] ** 2 * (1 - abs(D[i, 1]))); sk.append((q, np.minimum(r * ln[i], .012), LL * ln[i])); ld.append(load[i]); own.append(i)
+    big = np.array([q[1].max() for q in sk]) > .006; q = snowy(sk, np.where(big, 4, 3), tol, 1, minr, bark, rs, np.array(ld)); q['far'] = None; return q
+
 def build(name):
     S = SPEC[name]; rs = np.random.default_rng(S['seed']); tP, tU, tT, sk, C, A, F = traced(name); info = json.load(open(ROOT + '/assets/work/lace/lace.json'))
     size = np.array([LL * r.max() ** .5 for c, r, LL in sk]); order = np.argsort(-size); sk = [sk[i] for i in order]; H = max(tP[:, 1].max(), C[:, 1].max()); crown = np.r_[C[:, 0].mean(), np.percentile(C[:, 1], 25), C[:, 2].mean()]; reach = np.percentile(np.linalg.norm(C - crown, axis=1), 97); print(name, 'height', C[:, 1].max().round(1), 'twigs', len(sk), 'scan leaves', len(C))
     # where the lace hangs: spread through the scan's leaves, each piece growing from the nearest real branch
     wood = np.concatenate([c for c, r, _ in sk[:S['limbs']]] + [tP[tP[:, 1] > H * .3][::9]]); ax = np.concatenate([np.gradient(c, axis=0) for c, r, _ in sk[:S['limbs']]] + [np.zeros_like(tP[tP[:, 1] > H * .3][::9]) + [0, .01, 0]]); ax /= np.linalg.norm(ax, axis=1, keepdims=True) + 1e-9
-    keep = C[(C[:, 1] > S['clear'] * H) | (np.hypot(C[:, 0], C[:, 2]) > S.get('skirt', 99))]; i = far_first(keep, S['lace'][0], rs); C = keep[i]; _, j = cKDTree(wood).query(C); foot, axis = wood[j], ax[j]; gap = np.linalg.norm(C - foot, axis=1); far = gap > S['size'] * .5; foot = np.where(far[:, None], C - (C - foot) / gap[:, None] * S['size'] * .5, foot); box = (np.minimum(tP.min(0), C.min(0)) - 1, np.maximum(tP.max(0), C.max(0)) + 1)
+    keep = C[(C[:, 1] > S['clear'] * H) | (np.hypot(C[:, 0], C[:, 2]) > S.get('skirt', 99))]; i = far_first(keep, max(S['ends'][0][0], S['lace'][2]), rs); C = keep[i]; _, j = cKDTree(wood).query(C); foot, axis = wood[j], ax[j]; gap = np.linalg.norm(C - foot, axis=1); far = gap > S['size'] * .5; foot = np.where(far[:, None], C - (C - foot) / gap[:, None] * S['size'] * .5, foot); box = (np.minimum(tP.min(0), C.min(0)) - 1, np.maximum(tP.max(0), C.max(0)) + 1)
     allc = np.concatenate([c for c, _, _ in sk]); allr = np.concatenate([np.r_[np.linalg.norm(np.diff(c, axis=0), axis=1), 0] * r * 2 for c, r, _ in sk]); sky = openness(C, np.full(len(C), S['size'] ** 2 * .10), allc, allr, box); tone = rs.random(len(C)); out = {}
     def frost(q, f, open_):                             # rime gathers where the wind comes through: high, outside and at the tips. Below, the twigs stay plum
         t = np.clip(np.linalg.norm(q - f, axis=1) / S['size'], 0, 1); h = np.clip((q[:, 1] / H - S['clear']) / (1 - S['clear']), 0, 1); r = np.clip(np.linalg.norm((q - crown) * [1, .8, 1], axis=1) / reach, 0, 1.1); k = h * .55 + r ** 2 * .45 + (open_ - .5) * .35 + noise3(q, 1.3, 8) * .30 - .30; return np.clip(np.clip(k * 1.5, 0, 1) * (.45 + .75 * t), 0, 1)
     for lod in range(4):
         fresh(); m = reduce(obj('t', tP, tU, tT), S['tris'][lod]); p, u, t = arrays(m); u = u.copy(); u[:, 0] = STRIP + .008 + u[:, 0] * (1 - STRIP - .008); N = normals(p, t)
-        if lod < 2: p = snow_on(p, N, t, S['heap'] * (1, .7)[lod])
-        trunk = dict(P=p, N=N, U=u, T=t); trunk['C'] = np.c_[sky(p), np.clip(p[:, 1] / H, 0, 1) ** 2 * .3, np.zeros(len(p)), np.ones(len(p))]
-        n = max(6, int(S['twigs'][lod])); use = sk[:n]; grow = (1, 1.1, 1.45, 2.2)[lod]; rm = np.array([r.max() for _, r, _ in use]); big = np.quantile(rm, .9); sides = [(7 if q > big * 1.8 else 5 if q > big else 4 if q > .012 else 3) if lod == 0 else (5 if q > big * 1.6 else 3) if lod == 1 else 3 for q in rm]
-        tw = tubes(use, sides, (.010, .025, .08, .2)[lod] * (1 if name == 'hero' else 1.4), grow, (.0035, .005, .010, .020)[lod], S['bark']); q = tw['P']; sway = np.clip(q[:, 1] / H, 0, 1) ** 2 * .3 + np.clip(1 - tw['R'] / .05, 0, 1) * .5; tw['C'] = np.c_[sky(q), sway, np.zeros(len(q)), np.ones(len(q))]; ms = [trunk, tw]
-        if S['snow'][lod]:
-            rd = ridges(sk[:S['snow'][lod]], sides, 0, np.random.default_rng(6), lod); w = tubes([a[:3] for a in rd], [6 if lod == 0 and a[1].max() > .02 else 4 for a in rd], .0025 if lod == 0 else .012, (1, 1.15, 1.6, 2)[lod], .0003, S['bark']); q = w['P']; w['C'] = np.c_[np.maximum(sky(q), .35), np.clip(q[:, 1] / H, 0, 1) ** 2 * .3 + np.clip(1 - w['R'] / .05, 0, 1) * .5, np.ones(len(q)), np.ones(len(q))]; ms.append(w)
-        out[f'{name}_wood{lod}'] = stack(ms); c = S['lace'][lod]; lf = lace(name, C[:c], foot[:c], axis[:c], crown, reach, S['size'], np.random.default_rng(1), (5, 4, 3, 2)[lod], (1, 1.08, 1.25, 1.55)[lod], info); i = lf.pop('I'); q = lf['P']
+        p, k = blanket(p, t, S['heap'] * (1, .8, .7, .6)[lod]); N = normals(p, t)
+        trunk = dict(P=p, N=N, U=u, T=t); trunk['C'] = np.c_[sky(p), np.clip(p[:, 1] / H, 0, 1) ** 2 * .3, k, np.ones(len(p))]
+        n = max(6, int(S['twigs'][lod])); use = sk[:n]; grow = (1, 1.1, 1.45, 2.2)[lod]; rm = np.array([r.max() for _, r, _ in use]); big = np.quantile(rm, .9); sides = [(8 if q > .05 else 6 if q > .022 else 4 if q > .008 else 3) if lod == 0 else (6 if q > .05 else 4 if q > .02 else 3) if lod == 1 else 3 for q in rm]; r3 = np.random.default_rng(6)
+        tw = snowy(use, sides, (.010, .025, .08, .2)[lod] * (1 if name == 'hero' else 1.4), grow, (.0045, .006, .010, .020)[lod], S['bark'], r3, 1.0, (.24, .6, 0, 0)[lod]); q = tw['P']; sway = np.clip(q[:, 1] / H, 0, 1) ** 2 * .3 + np.clip(1 - tw['R'] / .05, 0, 1) * .5; tw['C'] = np.c_[sky(q), sway, tw['B'], np.clip(tw['R'] / .05, .02, 1)]; ms = [trunk, tw]
+        if lod < 2:
+            c, many = S['ends'][lod]; ld = (1, .55)[lod] * .35 + (1, .55)[lod] * 1.05 * frost(C[:c], foot[:c], sky(C[:c])); w = sprays(name, C[:c], foot[:c], axis[:c], crown, S['size'], many, (.0050, .0080)[lod], (.024, .06)[lod], ld, S['bark'], np.random.default_rng(1)); q = w['P']; w['C'] = np.c_[np.maximum(sky(q), .3), np.clip(q[:, 1] / H, 0, 1) ** 2 * .3 + .5, w['B'], np.clip(w['R'] / .05, .02, 1)]; ms.append(w)
+        out[f'{name}_wood{lod}'] = stack(ms); c = max(2, S['lace'][lod]); lf = lace(name, C[:c], foot[:c], axis[:c], crown, reach, S['size'], np.random.default_rng(1), (5, 4, 3, 2)[lod], (1, 1.08, 1.25, 1.55)[lod], info); i = lf.pop('I'); q = lf['P']
         lf['C'] = np.c_[sky(q), np.clip(np.linalg.norm(q - foot[i], axis=1) / S['size'], 0, 1) * .6 + .3, frost(q, foot[i], sky(q)), tone[i]]; out[f'{name}_leaf{lod}'] = lf; print(lod, {k: len(m['T']) for k, m in out.items() if k.endswith(str(lod))})
     write_glb(WORK + name + '.glb', out); json.dump(dict(height=float(C[:, 1].max()), radius=float(np.percentile(np.hypot(C[:, 0], C[:, 2]), 97))), open(WORK + name + '.json', 'w')); return out
 

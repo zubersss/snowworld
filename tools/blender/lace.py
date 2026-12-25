@@ -3,7 +3,7 @@ The pictures hang where such branch ends grow, so bare winter crowns stay feathe
 Run: python tools/blender/lace.py   -> assets/work/lace/lace.png (colour + cover)"""
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from lib import *
-import trees
+import trees, pickle
 from scipy.spatial import cKDTree
 from scipy import ndimage as nd
 from PIL import Image
@@ -30,7 +30,8 @@ def frame(sk, who):
     """Along the branch end, across its flat side, and out of it."""
     P = np.concatenate([sk[j][0] for j in who]); o = sk[who[0]][0][0]; q = P - o; x = q.mean(0); x /= np.linalg.norm(x) + 1e-9; q2 = q - np.outer(q @ x, x); w, v = np.linalg.eigh(q2.T @ q2); y = v[:, 2]; y = y if y[1] >= 0 else -y; return o, x, y, np.cross(x, y), P
 
-def sheet():
+def choose():
+    """The eight best branch ends of all scans: score, tree, members, width."""
     best = []
     for n in ('hero', 'maple', 'ash', 'oak'):
         sk = trees.traced(n)[3]
@@ -41,7 +42,22 @@ def sheet():
     for q in best:                                        # eight that differ: not two from the same bough
         if sum(p[1] == q[1] for p in pick_) < 3 and not any(p[1] == q[1] and set(p[2]) & set(q[2]) for p in pick_): pick_.append(q)
         if len(pick_) == COLS * ROWS: break
-    print('ends', len(best), [(q[1], len(q[2]), round(q[3], 2)) for q in pick_]); fresh(); s = bpy.context.scene; rs = np.random.default_rng(4)
+    print('ends', len(best), [(q[1], len(q[2]), round(q[3], 2)) for q in pick_]); return pick_
+
+def solid():
+    """The same eight ends as centre lines, one long, foot at the origin: x along, y across, z out."""
+    f = OUT + 'ends.pkl'
+    if not os.path.exists(f):
+        out = []
+        for _, n, who, _ in choose():
+            sk = trees.traced(n)[3]; o, x, y, z, P = frame(sk, who); L = ((P - o) @ x).max(); e = []
+            for j in who: c, r, LL = sk[j]; p = c - o; e.append((np.stack([p @ x, p @ y, p @ z], 1) / L, r / L, LL / L))
+            e.sort(key=lambda q: -q[2] * q[1].max() ** .35); out.append(e)
+        pickle.dump(out, open(f, 'wb'))
+    return pickle.load(open(f, 'rb'))
+
+def sheet():
+    pick_ = choose(); fresh(); s = bpy.context.scene; rs = np.random.default_rng(4)
     def mat(n, c, near):
         m = bpy.data.materials.new(n); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear(); a = nt.nodes.new('ShaderNodeAmbientOcclusion'); a.inputs['Distance'].default_value = near; a.samples = 6; a.inputs['Color'].default_value = (*c, 1); g = nt.nodes.new('ShaderNodeNewGeometry'); sp = nt.nodes.new('ShaderNodeSeparateXYZ'); nt.links.new(g.outputs['Normal'], sp.inputs[0]); mr = nt.nodes.new('ShaderNodeMapRange'); mr.inputs[1].default_value = -1; mr.inputs[2].default_value = 1; mr.inputs[3].default_value = .62; mr.inputs[4].default_value = 1.05; nt.links.new(sp.outputs[1], mr.inputs[0]); e = nt.nodes.new('ShaderNodeEmission'); nt.links.new(a.outputs['Color'], e.inputs[0]); nt.links.new(mr.outputs[0], e.inputs[1]); o = nt.nodes.new('ShaderNodeOutputMaterial'); nt.links.new(e.outputs[0], o.inputs[0]); return m
     wood, rime = mat('wood', (.105, .072, .078), .02), mat('rime', (.80, .81, .86), .03)

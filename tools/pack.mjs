@@ -60,7 +60,7 @@ const mesh = async list => {
     await io.write(`${out}/mesh/${n}.glb`, doc); console.log('mesh', n, (fs.statSync(`${out}/mesh/${n}.glb`).size / 1024).toFixed(0) + ' KB');
   }
 };
-jobs.meshes_a = () => mesh(['hero', 'oak', 'land']); jobs.meshes_b = () => mesh(['ash', 'maple', 'fir', 'fir2', 'bush', 'fern', 'grass', 'litter', 'stones', 'deadwood', 'relics', 'houses']);
-for (const n of ['hero', 'oak', 'ash', 'maple', 'deadwood', 'relics', 'fern', 'fir', 'fir2', 'houses', 'stones', 'land']) jobs['mesh_' + n] = () => mesh([n]);
+jobs.meshes_a = () => mesh(['hero', 'oak', 'land']); jobs.meshes_b = () => mesh(['ash', 'maple', 'fir', 'fir2', 'bush', 'shrub', 'fern', 'grass', 'litter', 'stones', 'deadwood', 'relics', 'houses']);
+for (const n of ['hero', 'oak', 'ash', 'maple', 'deadwood', 'relics', 'fern', 'bush', 'shrub', 'grass', 'litter', 'fir', 'fir2', 'houses', 'stones', 'land']) jobs['mesh_' + n] = () => mesh([n]);
 if (only === '--list') console.log(Object.keys(jobs).filter(k => !k.startsWith('mesh_')).join('\n'));
 else for (const [k, f] of Object.entries(jobs)) if (!only || only === k) await f();

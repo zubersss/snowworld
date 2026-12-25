@@ -86,21 +86,23 @@ def bush():
     return out
 
 def pillow(P, T, depth, tris):
-    """The snow lying on a stone: what a straight fall of snow would cover, rounded by its own depth, thinning to nothing at the edges."""
+    """The snow lying on a stone: what a straight fall of snow would cover, as a real body with a thick rounded lip."""
     from mathutils.bvhtree import BVHTree
-    b = BVHTree.FromPolygons([tuple(p) for p in P.astype('f8')], T.tolist()); lo, hi = P.min(0) - .12, P.max(0) + .12; st = max((hi - lo)[[0, 2]]) / 64; xs, zs = np.arange(lo[0], hi[0], st), np.arange(lo[2], hi[2], st); h = np.full((len(zs), len(xs)), np.nan); up = np.zeros_like(h)
+    b = BVHTree.FromPolygons([tuple(p) for p in P.astype('f8')], T.tolist()); lo, hi = P.min(0) - .12, P.max(0) + .12; st = max((hi - lo)[[0, 2]]) / 72; xs, zs = np.arange(lo[0], hi[0], st), np.arange(lo[2], hi[2], st); h = np.full((len(zs), len(xs)), np.nan); up = np.zeros_like(h)
     for i, z in enumerate(zs):
         for j, x in enumerate(xs):
             q = b.ray_cast(mathutils.Vector((x, hi[1] + 1, z)), mathutils.Vector((0, -1, 0)))
             if q[0] is not None: h[i, j] = q[0].y; up[i, j] = abs(q[1].y)
     hit = ~np.isnan(h); ix = nd.distance_transform_edt(~hit, return_distances=False, return_indices=True); f = h[ix[0], ix[1]]; g = lambda a, s: nd.gaussian_filter(a, s / st)
-    w = g(np.where(hit, up, 0), .035); sm = g(f, .09); gy, gx = np.gradient(sm, st); steep = np.hypot(gx, gy); on = hit & (w > .36) & (steep < 1.15) & (f > lo[1] + .12 + (hi[1] - lo[1]) * .50); on = nd.binary_fill_holes(nd.binary_closing(on, iterations=3)) & hit; on = (g(on.astype('f4'), .06) > .46) & hit; lab, n = nd.label(on)
-    if n: s = nd.sum(on, lab, range(1, n + 1)) * st * st; on = np.isin(lab, 1 + np.flatnonzero(s > .03))
+    w = g(np.where(hit, up, 0), .06); sm = g(f, .10); gy, gx = np.gradient(sm, st); steep = np.hypot(gx, gy); on = hit & (w > .22) & (steep < 1.45) & (f > lo[1] + .12 + (hi[1] - lo[1]) * .34); on = nd.binary_fill_holes(nd.binary_closing(on, iterations=4)) & hit; on = g(on.astype('f4'), .15) > .46; lab, n = nd.label(on)
+    if n: s = nd.sum(on, lab, range(1, n + 1)) * st * st; on = np.isin(lab, 1 + np.flatnonzero(s > .05))
     if not on.any(): return None
-    d = nd.distance_transform_edt(on) * st; o = nd.distance_transform_edt(~on) * st; rs = np.random.default_rng(len(P)); lump = nd.gaussian_filter(rs.standard_normal(h.shape), .16 / st); lump /= lump.std(); body = depth * np.sqrt(1 - np.clip(1 - d / (depth * 1.15), 0, 1) ** 2) * (1 + .16 * lump); body = g(body, .018)
-    y = np.maximum(sm, f - .01) * .75 + f * .25 + body; y = np.where(on, np.maximum(y, f + body * .6), f - .05 - o * 1.2); y = nd.gaussian_filter(y, .6); use = nd.binary_dilation(on, iterations=2); i = np.full(h.shape, -1); i[use] = np.arange(use.sum()); X, Z = np.meshgrid(xs, zs); V = np.stack([X, y, Z], -1)[use]; a, b_, c, e = i[:-1, :-1], i[1:, :-1], i[1:, 1:], i[:-1, 1:]; ok = (a >= 0) & (b_ >= 0) & (c >= 0) & (e >= 0); t = np.concatenate([np.stack([a, b_, c], -1)[ok], np.stack([a, c, e], -1)[ok]])
-    o_ = obj('snow', V.astype('f4'), None, t); p, u, t = arrays(reduce(o_, tris)); sy, sx = np.gradient(y, st); at = [(p[:, 2] - zs[0]) / st, (p[:, 0] - xs[0]) / st]; N = np.c_[-nd.map_coordinates(sx, at, order=1, mode='nearest'), np.ones(len(p)), -nd.map_coordinates(sy, at, order=1, mode='nearest')]; N /= np.linalg.norm(N, axis=1, keepdims=True)
-    return dict(P=p, N=N, U=p[:, [0, 2]] * .5, T=t, C=np.c_[np.full(len(p), .95), np.zeros(len(p)), np.ones(len(p)), np.ones(len(p))])
+    d = nd.distance_transform_edt(on) * st; rs = np.random.default_rng(len(P)); lump = nd.gaussian_filter(rs.standard_normal(h.shape), .20 / st); lump /= lump.std(); body = depth * (.42 + .58 * np.sqrt(1 - np.clip(1 - d / (depth * 1.8), 0, 1) ** 2)) * (1 + .15 * lump)
+    top = np.maximum(sm, f) * .8 + f * .2 + body; top = nd.gaussian_filter(np.where(on, top, f), 1.0) * .4 + top * .6; low = f - .06; i = np.full(h.shape, -1); i[on] = np.arange(on.sum()); m = int(on.sum()); X, Z = np.meshgrid(xs, zs); V = np.concatenate([np.stack([X, top, Z], -1)[on], np.stack([X, low, Z], -1)[on]]); a, b_, c, e = i[:-1, :-1], i[1:, :-1], i[1:, 1:], i[:-1, 1:]; ok = (a >= 0) & (b_ >= 0) & (c >= 0) & (e >= 0); t = np.concatenate([np.stack([a, b_, c], -1)[ok], np.stack([a, c, e], -1)[ok]])
+    ed = np.concatenate([t[:, :2], t[:, 1:], t[:, ::-2]]); key = np.sort(ed, 1); _, fi, ct = np.unique(key, axis=0, return_index=True, return_counts=True); r = ed[fi[ct == 1]]; t = np.concatenate([t, t[:, ::-1] + m, np.c_[r[:, 1], r[:, 0], r[:, 0] + m], np.c_[r[:, 1], r[:, 0] + m, r[:, 1] + m]])
+    o = obj('snow', V.astype('f4'), None, t); q = o.modifiers.new('v', 'REMESH'); q.mode = 'VOXEL'; q.voxel_size = max(st * .9, .014); q = o.modifiers.new('s', 'SMOOTH'); q.factor = .5; q.iterations = 16; q = o.modifiers.new('f', 'DISPLACE'); q.strength = depth * .16; q.mid_level = 0; q = o.modifiers.new('d', 'DECIMATE'); dg = bpy.context.evaluated_depsgraph_get(); q.show_viewport = False; bpy.context.view_layer.update(); full = len(bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get())).polygons) * 2; q.show_viewport = True; q.ratio = min(1, tris / full); bpy.context.view_layer.update(); p, u, t = arrays(o); N = normals(p, t)
+    under = np.array([b.ray_cast(mathutils.Vector(x + n * .02), mathutils.Vector((0, 1, 0)))[0] is not None for x, n in zip(p.astype('f8'), N.astype('f8'))]); t = t[~(under[t].all(1) & (N[t][:, :, 1].mean(1) < -.3))]            # what rests on the stone is never seen
+    return dict(P=p, N=N, U=p[:, [0, 2]] * .5, T=t, C=np.c_[np.clip(.80 + N[:, 1] * .2, .55, 1), np.zeros(len(p)), np.ones(len(p)), np.ones(len(p))])
 
 def solids(src, match, prefix, tris, scale=1.0, sink=.0, snow=0):
     out = {}
@@ -109,11 +111,26 @@ def solids(src, match, prefix, tris, scale=1.0, sink=.0, snow=0):
         for lod, t in enumerate(tris):
             p, u, q = arrays(reduce(obj('s', P, U, T), t)); H = np.ptp(p[:, 1]); out[f'{prefix}{i}_{lod}'] = dict(P=p, N=normals(p, q), U=u, T=q, C=np.c_[np.clip(.45 + (p[:, 1] - p[:, 1].min()) / H, 0, 1), np.zeros(len(p)), np.zeros(len(p)), np.ones(len(p))])
             if snow:
-                c = pillow(P, T, snow, (1500, 520, 170, 50)[lod])
+                c = pillow(P, T, snow, (3600, 1700, 420, 90)[lod])
                 if c: out[f'{prefix}{i}_{lod}'] = stack([out[f'{prefix}{i}_{lod}'], c])
     return out
-def stones(): return {**solids('rock_moss_set_01', lambda n: True, 'rockA', (4200, 1300, 380, 90), sink=.18, snow=.20), **solids('rock_moss_set_02', lambda n: True, 'rockB', (3200, 1000, 300, 80), sink=.12, snow=.16)}
+def stones(): return {**solids('rock_moss_set_01', lambda n: True, 'rockA', (4200, 1300, 380, 90), sink=.18, snow=.24), **solids('rock_moss_set_02', lambda n: True, 'rockB', (3200, 1000, 300, 80), sink=.12, snow=.20)}
 def deadwood(): return {**solids('tree_stump_01', lambda n: True, 'stump', (6000, 2000, 500, 120), 1.25, .22, snow=.13), **solids('dry_branches_medium_01', lambda n: True, 'stick', (900, 300, 100, 30), 1.6, .1), **solids('root_cluster_02', lambda n: n[-2:] in ('_a', '_f', '_b'), 'root', (6000, 1800, 500, 120), 2.2, .15, snow=.07)}
+
+def shrub():
+    """A young bare shrub at the path's edge: the scans' own branch ends as stems, thick with clumped snow."""
+    import trees, lace; E = lace.solid(); out = {}
+    for v, tiles, n, seed in (('0', (4, 5, 5, 4, 5, 4, 2), 7, 21), ('1', (5, 4, 7, 5, 4), 5, 33)):
+        rs = np.random.default_rng(seed); sk, ld = [], []
+        for i in range(n):
+            a = i / n * 6.283 + rs.uniform(-.4, .4); lean = rs.uniform(.16, .60) if i else .06; D = np.array([np.cos(a) * np.sin(lean), np.cos(lean), np.sin(a) * np.sin(lean)]); F = rs.normal(size=3); F -= D * (F @ D); F /= np.linalg.norm(F); W = np.cross(D, F); ln = rs.uniform(1.25, 2.1); foot = np.array([np.cos(a), 0, np.sin(a)]) * rs.uniform(.03, .16)
+            for j, (c, r, LL) in enumerate(E[tiles[i]][:26]):
+                q = c * ln; q = foot + D * q[:, :1] + W * q[:, 1:2] * .9 + F * q[:, 2:] * .9; q[:, 1] += .10 * np.hypot(q[:, 0], q[:, 2]) ** 2 - .12; sk.append((q, np.clip(r * ln * 1.15, .0036, .016), LL * ln)); ld.append(rs.uniform(.5, 1.9))
+        o = np.argsort([-q[2] * q[1].max() ** .3 for q in sk]); sk = [sk[i] for i in o]; ld = np.array(ld)[o]
+        for lod in range(4):
+            m = max(6, int(len(sk) * (1, .7, .4, .16)[lod])); use = sk[:m]; tw = trees.snowy(use, [(6 if q[1].max() > .012 else 5) if lod == 0 else 4 if lod == 1 else 3 for q in use], (.006, .015, .05, .12)[lod], (1, 1.05, 1.3, 2)[lod], (.0045, .006, .010, .018)[lod], .5, np.random.default_rng(3), ld[:m], (.06, .10, .3, 0)[lod], 1.5); y = np.clip(tw['P'][:, 1] / 2, 0, 1)
+            tw['C'] = np.c_[.45 + .55 * y, y ** 1.5 * .7, tw['B'], np.clip(tw['R'] / .05, .02, 1)]; tw.pop('R'); tw.pop('B'); out[f'shrub{v}_{lod}'] = tw
+    return out
 
 def litter():
     """Square metres of fallen leaves: the same scanned leaves, lying flat and curled."""

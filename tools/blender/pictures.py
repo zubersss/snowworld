@@ -1,10 +1,10 @@
 """Far-away picture versions: every tree seen from 8 sides, and groves of trees for the distant hills.
-One sheet, 8 x 8 tiles of 256 px. Three maps: colour + cover, surface direction, shade + leafiness.
+One sheet, 8 x 8 tiles of 384 px. Three maps: colour + cover, surface direction, shade + leafiness.
 Run: python tools/blender/pictures.py   (bpy)"""
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from lib import *
 from PIL import Image
-KINDS = ['oak', 'ash', 'maple', 'fir', 'fir2']; TILE = 256; OUT = ROOT + '/assets/work/pictures/'; os.makedirs(OUT, exist_ok=True)
+KINDS = ['oak', 'ash', 'maple', 'fir', 'fir2']; TILE = 384; OUT = ROOT + '/assets/work/pictures/'; os.makedirs(OUT, exist_ok=True)
 fresh(); s = bpy.context.scene
 
 def emit(name, build):
@@ -75,4 +75,4 @@ def spread(f):                                           # carry colour past the
     im = np.asarray(Image.open(OUT + f + '.png').convert('RGBA')).astype('f4'); a = im[..., 3]; i = nd.distance_transform_edt(a < 90, return_distances=False, return_indices=True); c = im[..., :3][i[0], i[1]]; return c, a
 c, a = spread('colour'); n, _ = spread('facing'); h, _ = spread('shade'); o, _ = spread('open'); h[..., 0] = np.clip(h[..., 0] * .30 + (o[..., 0] / 255.) ** .8 * 255 * .85, 0, 255); u8 = lambda x: np.clip(x + .5, 0, 255).astype('u1')
 Image.fromarray(np.dstack([u8(c), u8(a)]), 'RGBA').save(OUT + 'pic_a.png'); Image.fromarray(np.dstack([u8(n[..., :2]), u8(h[..., 0]), u8(h[..., 1])]), 'RGBA').save(OUT + 'pic_n.png'); json.dump(info, open(OUT + 'pictures.json', 'w')); print(info)
-bg = Image.new('RGBA', (2048, 2048), (150, 155, 175, 255)); bg.alpha_composite(Image.open(OUT + 'pic_a.png')); bg.convert('RGB').resize((1400, 1400)).save(OUT + 'check.jpg')
+bg = Image.new('RGBA', (8 * TILE, 8 * TILE), (150, 155, 175, 255)); bg.alpha_composite(Image.open(OUT + 'pic_a.png')); bg.convert('RGB').resize((1400, 1400)).save(OUT + 'check.jpg')
