@@ -12,7 +12,7 @@ export function createFilm(g, scene, camera, sky, light, ground) {
   const shot = rt(true); if (small) shot.texture.internalFormat = 'rg11b10ufloat'; const rays = rt(false), past = [rt(false), rt(false)];
   const u = {
     exposure: uniform(1 / .23), shafts: uniform(.0005), bloom: uniform(.07), contrast: uniform(1), sat: uniform(1.10), vignette: uniform(.20), sharpen: uniform(.45), hold: uniform(1),
-    shadow: uniform(new THREE.Vector3(.194, .172, .232)), light: uniform(new THREE.Vector3(1.0, .99, .97)),
+    shadow: uniform(new THREE.Vector3(.187, .177, .232)), light: uniform(new THREE.Vector3(1.0, .99, .97)),
     size: uniform(new THREE.Vector2(4, 4)), out: uniform(new THREE.Vector2(4, 4)), jitter: uniform(new THREE.Vector2()), invProj: uniform(new THREE.Matrix4()), proj: uniform(new THREE.Matrix4()), world: uniform(new THREE.Matrix4()), prevView: uniform(new THREE.Matrix4()), prevProj: uniform(new THREE.Matrix4()), view: uniform(new THREE.Matrix4()), eye: uniform(new THREE.Vector3()), fresh: uniform(1), young: uniform(1),
   };
   const colour = texture(shot.texture), depth = texture(shot.depthTexture), beam = texture(rays.texture), old = texture(past[0].texture), done = texture(past[1].texture);

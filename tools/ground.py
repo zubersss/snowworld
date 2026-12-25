@@ -25,12 +25,12 @@ trod = np.maximum(trod, yard * .8); rock = ss(1.25, 1.7, sl + .07 * n2); pebble 
 # first heavy snow: it lies everywhere but on the steepest banks, close round stones and stems, and under dense firs
 thin = np.maximum(ss(.70, 1.25, sl + .10 * n1 + .10 * n2), firs * .55); thin = np.maximum(thin, ss(1.1, 2.6, n3 + n2 * .8) * .42)
 for q, px, pz, _, s_, *y in S['put']:
-    if q[:4] in ('rock', 'stum') and not y: r_ = np.hypot(wx - px + .25 * s_, wz - pz - .2 * s_); thin = np.maximum(thin, .95 * np.exp(-(np.clip(r_ - .85 * s_, 0, None) / (.42 * s_ + .06)) ** 2))
-r_ = np.hypot(wx - hx + .3, wz - hz - .25); thin = np.maximum(thin, .85 * np.exp(-(np.clip(r_ - .8, 0, None) / .55) ** 2)); left = ss(-.45, .1, wx * 0 + (d - 2.4) * .5) * np.exp(-(((wx + 110) / 5.5) ** 2 + ((wz - 1.4) / 1.7) ** 2)); thin = np.maximum(thin, left * .8 * ss(-.9, .9, n1 + n2))      # the worn bank left of the path
+    if q[:4] in ('rock', 'stum') and not y: r_ = np.hypot(wx - px + .25 * s_, wz - pz - .2 * s_); thin = np.maximum(thin, .90 * np.exp(-(np.clip(r_ - .80 * s_, 0, None) / (.30 * s_ + .05)) ** 2))
+r_ = np.hypot(wx - hx + .3, wz - hz - .25); thin = np.maximum(thin, .85 * np.exp(-(np.clip(r_ - .8, 0, None) / .55) ** 2)); left = ss(-.45, .1, wx * 0 + (d - 2.4) * .5) * np.exp(-(((wx + 110) / 3.2) ** 2 + ((wz - 1.2) / 1.1) ** 2)); thin = np.maximum(thin, left * .62 * ss(-.9, .9, n1 + n2))      # the worn bank left of the path
 patchy = ss(.30, .74, thin + n1 * .10 + n2 * .10) * (1 - trod) * (1 - rock); leaves = ss(.70, 1.02, thin + n1 * .16 + n2 * .10) * (1 - trod) * (1 - rock); patchy *= 1 - leaves; pebble *= 1 - leaves; u8 = lambda a: np.clip(a * 255 + .5, 0, 255).astype('u1')
 Image.fromarray(np.dstack([np.asarray(Image.fromarray(u8(k)).resize((1024, 1024), Image.BOX)) for k in (patchy, leaves, trod, pebble)]), 'RGBA').save(L + 'kinds.png')      # one channel at a time: shrunk together, an empty last channel would wipe the others
 # scans, pulled to the paintings' palette: same detail, new mean colour (sRGB) and less saturation
-LAYERS = dict(snow=('snow_02', (238, 239, 245), .15, .9), patchy=('snow_03', (206, 199, 204), .9, .72), trodden=('snow_01', (234, 236, 244), .15, .8), leaves=('leaves_forest_ground', (138, 100, 88), .72, .9), pebbles=('ganges_river_pebbles', (176, 172, 180), .4, .9), rock=('cliff_side', (150, 133, 131), .45, .9)); means = {}
+LAYERS = dict(snow=('snow_02', (238, 239, 245), .15, .9), patchy=('snow_03', (206, 199, 204), .9, .72), trodden=('snow_01', (234, 236, 244), .15, .8), leaves=('leaves_forest_ground', (136, 84, 62), .85, .9), pebbles=('ganges_river_pebbles', (176, 172, 180), .4, .9), rock=('cliff_side', (150, 133, 131), .45, .9)); means = {}
 lin = lambda a: np.where(a <= .04045, a / 12.92, ((a + .055) / 1.055) ** 2.4); srgb = lambda a: np.where(a <= .0031308, a * 12.92, 1.055 * np.clip(a, 1e-6, None) ** (1 / 2.4) - .055); small = {}
 os.makedirs(ROOT + '/assets/work/ground', exist_ok=True)
 for k, (src, mean, sat, con) in LAYERS.items():

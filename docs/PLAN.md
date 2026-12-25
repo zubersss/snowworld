@@ -31,7 +31,7 @@ The only limit is the phone itself: 30 frames a second, still steady after 15 mi
 | Paintings | .27 | .40 | .65 | .82 | .87 | .05 |
 | Stage 1 view | .29 | .43 | .65 | .85 | .87 | .08 |
 
-Darks end in plum `#615763`, half tones in lavender grey `#8d8793`, lights in soft cream `#d3cdc8`. The valley keeps a little more colour than the paintings because it is late autumn, not snow.
+Darks end in plum `#615763`, half tones in lavender grey `#8d8793`, lights in soft cream `#d3cdc8`. The season is the first heavy snow of late autumn: snow on the ground, roofs and limbs as in the paintings, frosted bare crowns, and a few russet leaves still falling.
 
 ## Speed test
 
