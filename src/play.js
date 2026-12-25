@@ -71,7 +71,7 @@ export function createPlay({ root, camera, light, ground, things, magus, solids,
   const EXPOSURE = film.u.exposure.value; let open = 1;
   const eyes = (dt, now) => { const s = walker.s, x = s.x, z = s.z, a = light.bright, L = (a(x, z, 1.5) + a(x, z, 4) + a(x + Math.sin(cam.a) * 6, z + Math.cos(cam.a) * 6, 2) + a(camera.position.x, camera.position.z, 2)) / 4, want = Math.max(1, Math.min(2, (.46 / Math.max(.01, L)) ** .42)); open = now ? want : open + (want - open) * (1 - Math.exp(-dt * .9)); film.u.exposure.value = EXPOSURE * (1 + (open - 1) * cam.mix * .85); light.u.lift.value = (open - 1) * cam.mix; };
   const settle = () => { const s = walker.s; Object.assign(cam, { x: s.x, z: s.z, y: ground.height(s.x, s.z) + 1.52, vx: 0, vy: 0, vz: 0, va: 0, vp: 0, kick: 0, vk: 0, shake: 0, jolt: 0, far: 4.5, side: .52, room: 1, fov: 0, idle: 9 }); };
-  const HOME = [-108.0, 4.75, 1.62];
+  const HOME = [-109.0, 4.2, 1.62];
   // the walk used by the speed test: down the trodden path and back, running, with a blast now and then
   const ROUTE = [[-106, 5.4], [-99.8, 5.7], [-95, 3.2], [-92, -2], [-95, 2.6], [-99.8, 5.2], [-106, 4.9], [-113, 4.7]]; let leg = 0, beat = 0;
   const pilot = dt => { const s = walker.s, p = ROUTE[leg % ROUTE.length], x = p[0] - s.x, z = p[1] - s.z, l = Math.hypot(x, z); if (l < 1.6) leg++; beat += dt; if (beat > 2.6) { beat = 0; cast(leg % 3 ? 1 : 2); } return [x / l * RUN, z / l * RUN]; };
