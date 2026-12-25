@@ -1,0 +1,30 @@
+# The game
+
+The owner's words, kept as they were written:
+
+> were not changing the direction of the game too much but its going to have zombies that are all over rather world creepy looking zombies that are hidden in the snow that popup or walk from the woods in the dark of the mist the game will still have towns and villagers but now those towns will be the last bastion of a cursed world where the people struggle to survive against the zombies i actually want the villagers actively defending themselves from the zombies with barscades and makeshift guns and tools there should always be a zombie relatively close to the player since this is a world taken over by zombies but not filled to the brim with them the louder you are the more likely they are too appear and they can come from anywhere from the woods the water or digging up from the ground they look wispy and ghoulish almost darkly figures you can't even see in the mist make them ground and tackle and all kinds of different attacks and make them kill the player as well once the player dies he respwans and so does the world its pretty much a one run survival exploration game where you have powers and you try to help the last cities of human in this gloomy winter wooded cities where no human should even be and there is no winning the game tbh just surviving the longest you can make it like the resident evil movie actually the one that just came out that should be the plot your going somewhere to deliver medication thats supposed to stop all of this the powers for fast travel or flight should not be allowed and make it kind of difficult
+
+## What that means here
+
+**The run.** The magus carries a case of medicine through a cursed winter that has swallowed the woods, towards people who may be able to use it. One life. When he dies, the run is over: he starts again and the world starts again with him. There is no winning. What counts is how long he lasted, how far he carried the case and how many people were still alive behind him. The premise is a courier alone in the snow with something that matters in his bag; the story, places, names, creatures and pictures are our own, nothing is taken from any film or game.
+
+**The dead.** Thin, dark, half smoke. In mist they are a shape first and a body second. One is always somewhere near, seldom many. They come
+
+- out of the snow: a drift that was not there before, then hands
+- out of the woods: standing still between trunks, closer each time he looks back
+- out of the water: under the ice shelf, up the bank
+- out of the ground: earth pushed up through the snow
+
+They grab, tackle and pin him, drag him by the leg, drop from a crouch, circle, and some only stand and call the others.
+
+**Noise.** Everything he does is heard: walking a little, running more, a cast a lot, a held cast most of all. Noise travels, fades with distance and is swallowed by wind, falling water and deep snow. The louder he is, the likelier and the nearer they come. The hum of a storm covers his steps; it covers theirs too.
+
+**The people.** The towns are the last places holding out: barricades of carts, doors and logs, watch fires, bells, and home-made guns, axes, forks and torches. They fight on their own whether he is there or not, get tired, run out of powder, and can be lost. Helping them is the reason to stop on the road.
+
+**Hard.** Powers are strong and loud. He can be killed in seconds by standing still in the wrong place. Nothing on the screen explains it: breath, posture, vignette and sound tell him how he is.
+
+**Not allowed.** Anything that carries him over the danger: flight, teleporting, folding the land, and the 500 m dash. See POWERS.md for what remains of those.
+
+## How it changes the plan
+
+The place stays the same small valley until it is approved. The mood goes from a bit creepy to properly gloomy: the dusk of the paintings with a mist that rolls in and out on the wind, thick enough to hide a man at thirty steps.

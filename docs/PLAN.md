@@ -4,14 +4,18 @@ One small place first: a 250 x 250 m valley with a river, a hamlet of 5 houses, 
 
 1. Empty scene and speed test on the phone (done, approved)
 2. One still view that matches a painting (done)
-3. **The magus walking, running and casting in that view** (this stage)
-4. Wind and water, finished to the last detail
-5. Villagers and animals
-6. The other powers, a few at a time
+3. The magus walking, running and casting in that view (done)
+4. **Wind and water, finished to the last detail**, with the mist that comes and goes on the wind (this stage)
+5. The dead: one of them finished first, then the ways they come and the ways they attack; noise; his death and the new run
+6. The people of the hamlet, holding out: barricades, home-made guns, tools, watch fires
+7. The other powers, a few at a time
+8. The road: more of the world, more towns, the medicine
 
-The powers follow [POWERS.md](POWERS.md), the owner's full list and rules. Stage 4 builds its shared parts (aiming, size ring, charge meter, the three casts, one effects system, how the world reacts) together with Wind and Water. Fire and Gravity come first in stage 6, then Ice, Storm, Mist, Bloom, Time, Space, Light, the Dash Cut and Flight, a few at a time.
+What the game is about is in [GAME.md](GAME.md).
 
-Mood: a bit creepy, through the place itself (creeping mist, bare trees, ravens, an old idol, one lit window, eyes in the wood), never through gore or jump scares.
+The powers follow [POWERS.md](POWERS.md), the owner's full list and rules. Stage 4 builds its shared parts (aiming, size ring, charge meter, the three casts, one effects system, how the world reacts) together with Wind and Water. Fire and Gravity come first in stage 7, then Ice, Storm, Mist, Bloom, Time, Space, Light and the Dash Cut, a few at a time.
+
+Mood: gloomy and creepy, through the place first (creeping mist, bare trees, ravens, an old idol, one lit window, eyes in the wood), then through what walks in it.
 
 What the powers need from the world, kept in mind from now on:
 

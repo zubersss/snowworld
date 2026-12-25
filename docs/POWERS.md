@@ -2,6 +2,13 @@
 
 The owner's brief for the powers, kept word for word. It replaces the earlier list of powers in the plan.
 The owner later dropped the powers numbered 13 to 23 (the other sword strikes and the combat spells) and kept flight, so what is below is what gets built.
+Later still the game became a survival run (see [GAME.md](GAME.md)) and nothing may carry him over the danger. That takes out, or cuts down:
+
+- **Flight (24)**: out.
+- **Space (10)**: no teleport and no folding the land. Stretching the land stays, and becomes the way to keep something from reaching him.
+- **Dash Cut (12)**: a lunge of a few metres that cuts what is in front of him, not a crossing of 500 m.
+- Every cast makes noise, and noise brings the dead. The bigger the cast, the louder.
+
 It starts when the plan reaches the powers; the stages before that stay as they are.
 
 ---
