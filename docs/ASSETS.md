@@ -35,12 +35,13 @@ python tools/blender/houses.py
 python tools/blender/relics.py           # idol and raven
 python tools/blender/pictures.py         # far-away pictures of trees and groves
 python tools/layout.py                   # where every plant and stone stands (tools/scene.json holds what is placed by hand)
+python tools/river.py                    # frees the river's bed, sets its stones and works out how it flows (once, after layout.py)
 python tools/ground.py                   # which ground lies where, colours of the hills
 python tools/tracks.py                   # the boot prints on the path
 python tools/blender/land.py             # light land meshes
 python tools/sky.py sunset
 python tools/blender/bake.py sunset near # then ground, air, sun: about 12 minutes in all on 4 cores
-python tools/light.py sunset
+python tools/light.py sunset             # the same four steps with `night` give the moonlit night
 python tools/motion/skeleton.py          # his bones
 python tools/motion/build.py             # the motion capture put on them, one file the game searches while playing
 python tools/blender/magus.py drape <gown|sleeve_l|sleeve_r|coat|mantle|hood .6>   # his clothes, cut and let fall layer over layer

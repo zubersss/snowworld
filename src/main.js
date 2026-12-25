@@ -42,6 +42,13 @@ function draw() {
   things.choose(camera); air.follow(camera); if (fresh) { things.chooseCasters(camera.position); light.shadow.draw(); } magus.draw(camera); mirror.draw(camera, film.size); film.render();
 }
 
+// everything the game can show is drawn once behind the loading screen, or its first showing would make the phone stutter
+async function prepare() {
+  const look = async (x, z, yaw, act, n = 3) => { play.place(x, z, yaw); act?.(); for (let i = 0; i < n; i++) play.update(1 / 30); draw(); draw(); await new Promise(r => setTimeout(r)); }, was = play.powers.power.id;
+  await look(114, 44, -1.9, () => { play.powers.pick('wind'); play.raise(); }, 24); play.send(-1, 0); for (let i = 0; i < 6; i++) play.update(1 / 30); draw(); play.let_go();
+  await look(114, 44, -1.9, () => { play.powers.pick('water'); play.raise(); }, 24); play.send(-1, 0); for (let i = 0; i < 6; i++) play.update(1 / 30); draw(); play.let_go();
+  await look(16, 37.5, .35, () => play.cast(1)); await look(-60, 30, 2.2); play.powers.pick(was); play.home(); setView(); draw();
+}
 async function boot() {
   try { g = await createGfx(canvas, { webgl: q.has('webgl') }); } catch (e) { note(e.message); $('say').textContent = 'This browser could not start its 3D graphics. Please open the page in Chrome.'; return; }
   g.onprogress = v => { $('load').firstElementChild.style.width = v * 100 + '%'; };
@@ -50,14 +57,14 @@ async function boot() {
   sky = await createSky(g, scene); light = await createLight(g, sky); sky.u.sunDir.value = light.dir; marks = createMarks(g); gusts = createGusts(); weather = createWeather(); ground = await createGround(g, scene, sky, light, marks); things = await createThings(g, scene, sky, light, ground, gusts, weather); water = await createWater(g, scene, sky, light, ground, LEVEL, weather); mirror = createMirror(g, ground, things, LEVEL, water.mirror); 
   view = things.place.view; film = createFilm(g, scene, camera, sky, light, ground, gusts, weather); hours = createHours({ sky, light, film }); hours.set(q.has('time') ? +q.get('time') : 0); magus = await createMagus(g, scene, sky, light, ground, film); powder = createPowder(scene, sky, light, ground, film, gusts); air = createAir(g, scene, sky, light, things, things.texOf.leaf[0], film, ground, gusts, weather); const fx = createEffects({ scene, sky, light, ground, film, gusts, weather }); governor = createGovernor({ g, film, things }); let t; addEventListener('resize', () => { clearTimeout(t); t = setTimeout(size, 120); }); play = createPlay({ root: $('pad'), camera, light, ground, things, magus, solids: createSolids(things, ground), gusts, powder, marks, sound, film, view, weather, water, hours, fx }); size(); play.home(); setView();
   if (q.has('scale')) { film.scale = +q.get('scale'); things.u.lod = +(q.get('lod') ?? 1); governor.step = () => {}; } if (q.has('quick')) g.quickMs = +q.get('quick') || 60;
-  bench = createBench({ g, film, things, governor, camera, draw, play, magus }); facts = await g.facts(); draw();
+  bench = createBench({ g, film, things, governor, camera, draw, play, magus, hours, weather, mirror }); facts = await g.facts(); draw(); if (!q.has('skip')) await prepare();
   Object.assign(self, { dbg: { g, scene, camera, sky, light, ground, things, air, film, magus, governor, bench, play, gusts, powder, marks, sound, water, mirror, weather, hours, THREE, errors, frame: draw, setView, asText } }); loadSeconds = (performance.now() - began) / 1000; mode = 'idle'; let was = 0;
   const tick = now => { requestAnimationFrame(tick); if (self.pause || mode === 'test' || mode === 'load' || !governor.due(now)) return; const dt = Math.min(.05, (now - was) / 1000); was = now; play.update(dt); g.renderer.info.reset(); draw(); governor.sent(); governor.step(); self.drawn = (self.drawn ?? 0) + 1; };
   requestAnimationFrame(tick); intro();
 }
 function intro() {
   $('load').hidden = true; $('go').hidden = $('credit').hidden = false;
-  $('say').textContent = last?.now ? `The last test stopped during “${last.now}”. The next one will skip it.` : 'The magus is on the path. Sound on, if you can. The speed test takes about seven minutes: unplug the charger and leave the page open.';
+  $('say').textContent = last?.now ? `The last test stopped during “${last.now}”. The next one will skip it.` : 'The magus is on the path at the last light. Night comes after four minutes. Sound on, if you can. The speed test takes about eight minutes: unplug the charger and leave the page open.';
 }
 const full = async () => { try { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); } catch { /* not allowed here */ } try { await screen.orientation.lock('landscape'); } catch { $('turn').classList.remove('off'); } };
 let wake = null; const awake = async on => { if (!on) { wake?.release?.().catch(() => {}); wake = null; $('awake').pause(); return 'off'; } try { wake = await navigator.wakeLock.request('screen'); return 'lock'; } catch { try { await $('awake').play(); return 'video'; } catch { return 'none'; } } };
@@ -68,17 +75,17 @@ let fade, armed = false; const corner = (label, fn) => { const c = $('corner'); 
 const hint = [...$('hint').children], hush = i => hint[i].classList.add('gone'); let hinted;
 $('pad').addEventListener('pointerdown', e => { if (mode === 'view') setTimeout(hush, 900, e.clientX < innerWidth / 2 ? 0 : 1); const c = $('corner'); if (c.hidden || (mode === 'view' && (e.clientY > innerHeight * .2 || e.clientX < innerWidth * .8))) return; armed = false; c.classList.remove('gone'); clearTimeout(fade); fade = setTimeout(() => c.classList.add('gone'), 4000); });
 
-function openView() { $('start').hidden = $('out').hidden = true; full(); awake(true); sound.start(); play.home(); play.on = true; mode = 'view'; $('hint').hidden = false; hint.forEach(h => h.classList.remove('gone')); clearTimeout(hinted); hinted = setTimeout(() => { hush(0); hush(1); }, 9000); corner('Menu', () => { $('hint').hidden = true; play.on = false; play.home(); sound.quiet(true); mode = 'idle'; awake(false); corner(null); $('start').hidden = false; intro(); }); }
+function openView(night) { $('start').hidden = $('out').hidden = true; full(); awake(true); sound.start(); play.home(); if (!q.has('time')) { hours.set(night === true ? 1 : 0); if (night !== true) { hours.set(null); hours.restart(); } } weather.set(null); play.on = true; mode = 'view'; $('hint').hidden = false; hint.forEach(h => h.classList.remove('gone')); clearTimeout(hinted); hinted = setTimeout(() => { hush(0); hush(1); }, 9000); corner('Menu', () => { $('hint').hidden = true; play.on = false; play.home(); sound.quiet(true); mode = 'idle'; if (!q.has('time')) hours.set(0); awake(false); corner(null); $('start').hidden = false; intro(); }); }
 async function test() {
   $('start').hidden = $('out').hidden = true; $('hud').hidden = false; hud('Getting ready', 0); full(); mode = 'test'; const kept = await awake(true); await new Promise(r => setTimeout(r, 900)); size(); play.on = false; play.home(); bench.reset();
-  const r = { v: 3, stage: 3, id: new Date().toISOString().replace(/[:.]/g, '-'), facts, loadSeconds, canvas: `${canvas.width}x${canvas.height}`, awake: kept, tests: [], skip: last?.now ? [...(last.skip ?? []), last.now] : [] }; last = null; corner('Stop', () => { bench.halt(); hud('Stopping', 0); });
+  const r = { v: 3, stage: 4, id: new Date().toISOString().replace(/[:.]/g, '-'), facts, loadSeconds, canvas: `${canvas.width}x${canvas.height}`, awake: kept, tests: [], skip: last?.now ? [...(last.skip ?? []), last.now] : [] }; last = null; corner('Stop', () => { bench.halt(); hud('Stopping', 0); });
   const mm = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`; let shown = 0;
   try {
     await bench.warm(+(q.get('warm') ?? 25), p => hud('Warming the chip up', p)); if (!bench.stopped) await bench.quick(PLAN, r, (n, i, k) => hud(`${n}  ${i + 1} of ${k}`, i / k), save);
     if (!bench.stopped) await bench.steady(+(q.get('min') ?? 5), r, (el, total, s, scale) => { if (performance.now() - shown < 500) return; shown = performance.now(); const b = s.bins.at(-1); hud(`${mm(el)} of ${mm(total)}   ${b ? b.fps.toFixed(1) + ' frames a second   ' : ''}${Math.round(1080 * scale)}p`, el / total); }, save);
   } catch (e) { note(e.stack ?? e.message); }
-  r.now = null; save(r); awake(false); corner(null); $('hud').hidden = true; bench.apply({}); governor.set(3); play.home(); mode = 'idle'; self.lastReport = r;
-  for (let i = 0; i < 20 && db && (writing || queued); i++) await new Promise(k => setTimeout(k, 150)); show($('out'), r, { saved: savedOk, onWalk: openView, onAgain: test }); $('out').hidden = false;
+  r.now = null; save(r); awake(false); corner(null); $('hud').hidden = true; bench.apply({}); weather.set(null); governor.set(3); play.home(); mode = 'idle'; self.lastReport = r;
+  for (let i = 0; i < 20 && db && (writing || queued); i++) await new Promise(k => setTimeout(k, 150)); show($('out'), r, { saved: savedOk, onWalk: () => openView(), onAgain: test }); $('out').hidden = false;
 }
-$('test').onclick = test; $('open').onclick = openView;
+$('test').onclick = test; $('open').onclick = () => openView(); $('night').onclick = () => openView(true);
 boot().catch(e => { note(e.stack ?? e.message); $('say').textContent = 'Loading failed: ' + (e.message ?? e); console.error(e); });

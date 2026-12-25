@@ -14,7 +14,7 @@ export async function createLight(g, sky, names = ['sunset', 'night']) {
   const upTex = vol(air, 16, [...d.slice(0, 3)], THREE.RGBAFormat, THREE.HalfFloatType, Uint16Array), downTex = vol(air, 16 + n * 2, [...d.slice(0, 3)], THREE.RGBAFormat, THREE.HalfFloatType, Uint16Array), sunTex = vol(sun3, 16, [...d2.slice(0, 3)], THREE.RedFormat, THREE.UnsignedByteType, Uint8Array);
   const dirs = sets.map(([i]) => { const a = THREE.MathUtils.degToRad(i.az), e = THREE.MathUtils.degToRad(i.el); return new THREE.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)); }), dir = dirs[0].clone();
   const near = place.near;                                 // x0, z0, x1, z1 of the finely baked ground
-  const u = { sunDir: uniform(dir), sun: uniform(new THREE.Vector3(...info.sun).divideScalar(Math.PI)), flat: uniform(new THREE.Vector3(...info.sky).divideScalar(Math.PI)), ambient: uniform(new THREE.Vector3(.79, .905, 1.09)), soft: uniform(2.2), frame: uniform(0), shadowMat: uniform(new THREE.Matrix4()), sway: uniform(1), frost: uniform(.8), fine: uniform(1), pixel: uniform(.0014), lift: uniform(0), level: uniform(1) };
+  const u = { sunDir: uniform(dir), sun: uniform(new THREE.Vector3(...info.sun).divideScalar(Math.PI)), flat: uniform(new THREE.Vector3(...info.sky).divideScalar(Math.PI)), ambient: uniform(new THREE.Vector3(.79, .905, 1.09)), soft: uniform(2.2), frame: uniform(0), shadowMat: uniform(new THREE.Matrix4()), sway: uniform(1), frost: uniform(.8), fine: uniform(1), pixel: uniform(.0014), lift: uniform(0), fill: uniform(0), level: uniform(1) };
 
   // --- the sun's shadow picture: only drawn again when the view has moved --------------------------
   const target = new THREE.RenderTarget(SIZE, SIZE, { depthBuffer: true, type: THREE.UnsignedByteType, format: THREE.RedFormat, generateMipmaps: false }); const depth = new THREE.DepthTexture(SIZE, SIZE, THREE.FloatType); depth.compareFunction = THREE.LessEqualCompare; depth.minFilter = depth.magFilter = THREE.LinearFilter; target.depthTexture = depth;
@@ -60,7 +60,7 @@ export async function createLight(g, sky, names = ['sunset', 'night']) {
 
   // --- baked light in the air: call in the vertex stage ---------------------------------------------
   const cell = (p, h, f0, f1, f2, layers) => vec3(p.xz.add(HALF).div(HALF * 2), clamp(sqrt(max(h.sub(f0), 0).mul(4 * f2).add(f1 * f1)).sub(f1).div(2 * f2), 0, layers - 1).add(.5).div(layers));
-  const airAt = (p, h) => { const c = cell(p, h, .5, 1.4, .74, d[2]), up = texture3D(upTex, c).level(0), dn = texture3D(downTex, c).level(0); const lift = vec3(.115, .125, .165).mul(u.lift); return { up: up.rgb.mul(u.ambient).add(lift), down: dn.rgb.mul(u.ambient).add(lift.mul(.62)), slant: vec2(up.a, dn.a) }; };
+  const airAt = (p, h) => { const c = cell(p, h, .5, 1.4, .74, d[2]), up = texture3D(upTex, c).level(0), dn = texture3D(downTex, c).level(0); const lift = vec3(.115, .125, .165).mul(u.lift).add(vec3(.86, 1, 1.12).mul(u.fill)); return { up: up.rgb.mul(u.ambient).add(lift), down: dn.rgb.mul(u.ambient).add(lift.mul(.62)), slant: vec2(up.a, dn.a) }; };
   // the same light read by the game itself, for the eye that gets used to the shade of the woods
   const H16 = v => { const e = (v >> 10) & 31, m = v & 1023; return e ? 2 ** (e - 15) * (1 + m / 1024) : m * 2 ** -24; }, upD = upTex.image.data, dnD = downTex.image.data, snD = sunTex.image.data;
   const bright = (x, z, h) => { const at = (D, f0, f1, f2) => { const i = Math.min(D[0] - 1, Math.max(0, Math.floor((x + HALF) / (HALF * 2) * D[0]))), j = Math.min(D[1] - 1, Math.max(0, Math.floor((z + HALF) / (HALF * 2) * D[1]))), k = Math.min(D[2] - 1, Math.round((Math.sqrt(Math.max(h - f0, 0) * 4 * f2 + f1 * f1) - f1) / (2 * f2))); return (k * D[1] + j) * D[0] + i; }; const o = at(d, .5, 1.4, .74) * 4, q = at(d2, .3, .95, .36); return (H16(upD[o]) + H16(upD[o + 1]) + H16(upD[o + 2]) + H16(dnD[o]) + H16(dnD[o + 1]) + H16(dnD[o + 2])) / 6 + snD[q] / 255 * (u.sun.value.x + u.sun.value.y + u.sun.value.z) / 3 * .5; };
@@ -75,7 +75,7 @@ export async function createLight(g, sky, names = ['sunset', 'night']) {
   const sunBaked = (p, h) => texture3D(sunTex, cell(p, h, .3, .95, .36, d2[2])).level(0).r;
   const ambient = (A, n) => mix(A.down, A.up, n.y.mul(.5).add(.5)).mul(max(float(1).add(dot(A.slant, n.xz).mul(.9)), .1));
   // baked light on the ground: rgb soft light, a = sun
-  const ground = (xz, fine) => { const c = fine ? xz.sub(vec2(near[0], near[1])).div(vec2(near[2] - near[0], near[3] - near[1])) : xz.add(HALF + .5).div(353), t = texture(fine ? nearMap : groundMap, c); return vec4(t.rgb.mul(t.rgb).mul(TOP).mul(u.ambient), t.a); };
+  const ground = (xz, fine) => { const c = fine ? xz.sub(vec2(near[0], near[1])).div(vec2(near[2] - near[0], near[3] - near[1])) : xz.add(HALF + .5).div(353), t = texture(fine ? nearMap : groundMap, c); return vec4(t.rgb.mul(t.rgb).mul(TOP).mul(u.ambient).add(vec3(.86, 1, 1.12).mul(u.fill)), t.a); };
 
   // --- one material response for everything: soft light + sun + a sheen for rough or wet things ------
   /** albedo, normal, view (towards the eye), sun 0..1, soft light; thin = light that comes through (leaves). */

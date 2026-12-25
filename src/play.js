@@ -77,7 +77,7 @@ export function createPlay({ root, camera, light, ground, things, magus, solids,
   }
   // the eye gets used to the dark of the woods; in the open, and so in the painting, nothing changes
   const EXPOSURE = film.u.exposure.value; let open = 1;
-  const eyes = (dt, now) => { const s = walker.s, x = s.x, z = s.z, a = light.bright, L = (a(x, z, 1.5) + a(x, z, 4) + a(x + Math.sin(cam.a) * 6, z + Math.cos(cam.a) * 6, 2) + a(camera.position.x, camera.position.z, 2)) / 4, r = .46 * light.clock.level / Math.max(.01, L), want = r > 1 ? Math.min(2, r ** .42) : Math.max(.72, r ** .20); film.u.dazzle.value = 1 + (Math.max(.10, Math.min(1, r * 1.25)) - 1) * cam.mix; open = now ? want : open + (want - open) * (1 - Math.exp(-dt * .9)); film.u.exposure.value = EXPOSURE * (1 + (open - 1) * cam.mix * .85); light.u.lift.value = Math.max(0, open - 1) * cam.mix * light.clock.level; const glow = Math.min(1, L / (.62 * light.clock.level)); film.u.mistLight.value += (glow - film.u.mistLight.value) * (now ? 1 : 1 - Math.exp(-dt * .8)); };
+  const eyes = (dt, now) => { const s = walker.s, x = s.x, z = s.z, a = light.bright, L = (a(x, z, 1.5) + a(x, z, 4) + a(x + Math.sin(cam.a) * 6, z + Math.cos(cam.a) * 6, 2) + a(camera.position.x, camera.position.z, 2)) / 4, r = .46 * light.clock.level / Math.max(.01, L), want = r > 1 ? Math.min(2, r ** .42) : Math.max(.72 - .36 * hours.t, r ** (.20 + .62 * hours.t)); film.u.dazzle.value = 1 + (Math.max(.10, Math.min(1, r * 1.25)) - 1) * cam.mix; open = now ? want : open + (want - open) * (1 - Math.exp(-dt * .9)); film.u.exposure.value = EXPOSURE * (1 + (open - 1) * Math.max(cam.mix, hours.t) * .85); light.u.lift.value = Math.max(0, open - 1) * cam.mix * light.clock.level; const glow = Math.max(hours.t * .72, Math.min(1, L / (.62 * light.clock.level))); film.u.mistLight.value += (glow - film.u.mistLight.value) * (now ? 1 : 1 - Math.exp(-dt * .8)); };
   const settle = () => { const s = walker.s; Object.assign(cam, { x: s.x, z: s.z, y: ground.height(s.x, s.z) + 1.52, vx: 0, vy: 0, vz: 0, va: 0, vp: 0, kick: 0, vk: 0, shake: 0, jolt: 0, far: 4.5, side: .52, room: 1, fov: 0, idle: 9 }); };
   const HOME = [-109.0, 4.2, 1.62];
   // the walk used by the speed test: down the trodden path and back, running, with a blast now and then
@@ -87,10 +87,12 @@ export function createPlay({ root, camera, light, ground, things, magus, solids,
   return {
     cam, solids, powers, raise, let_go, send, get act() { return act; }, cast, lower, ROUTE,
     set on(v) { on = v; powers.show(v); if (!v) { move = look = null; stick.classList.remove('on'); lower(); } }, get on() { return on; }, set auto(v) { auto = v; if (v) { used++; cam.mix = 1; } }, get auto() { return auto; },
+    /** puts him somewhere, seen from behind (tests, new runs) */
+    place(x, z, yaw) { used++; cam.mix = 1; cam.a = yaw; cam.p = -.12; magus.set(x, z, yaw); settle(); trail[0] = 1e9; follow(1 / 30); eyes(1, true); film.cut(); },
     /** back to the painting: he stands on the path, the camera in the painter's place */
     home() { powers.clear(); act = null; coil = 0; used = 0; leg = 0; beat = 0; cam.mix = 0; cam.a = 1.427; cam.p = -.17; move = look = null; magus.gesture = magus.aim = null; for (const a of arm) a.k = 0; magus.set(...HOME); settle(); trail[0] = 1e9; marks.clear(); marks.update(HOME[0], HOME[1]); for (let i = 0; i < 9; i++) { const k = i * .66 + .5, side = i & 1, bend = Math.sin(k * .55) * .30; marks.step(HOME[0] - k * 1.0 + (side ? -.03 : .03), HOME[1] + bend + k * .10 + (side ? .13 : -.13), 1.62 + (side ? -.09 : .09), side, .95); marks.hem(HOME[0] - k, HOME[1] + bend + k * .10, .26); } for (const x of gusts.live) if (x) x.t = 9; follow(1 / 30); eyes(1, true); film.cut(); },
     update(dt) {
-      t += dt; weather.update(dt); hours.update(dt); let gx = 0, gz = 0;
+      t += dt; weather.gloom = hours.t; weather.update(dt); hours.update(dt); let gx = 0, gz = 0;
       if (auto) [gx, gz] = pilot(dt); else if (on) {
         let dx = move?.dx ?? 0, dy = move?.dy ?? 0, fast = false; if (keys.size) { const k = c => keys.has(c) ? 1 : 0, X = k('KeyD') - k('KeyA'), Y = k('KeyS') - k('KeyW'), l = Math.hypot(X, Y); if (l) { dx = X / l * .85; dy = Y / l * .85; fast = keys.has('ShiftLeft'); } }
         const l = Math.hypot(dx, dy), v = l < .12 ? 0 : fast || l > .93 ? RUN : WALK * smooth(.05, .6, l); if (v) { const x = dx / l, y = -dy / l, fx = Math.sin(cam.a), fz = Math.cos(cam.a); wx = (fx * y - fz * x) * v; wz = (fz * y + fx * x) * v; } else wx = wz = 0; gx = wx; gz = wz;

@@ -18,7 +18,7 @@ export function createWeather() {
   // the same on the processor
   const at = (x, y) => { x = (x % 1 + 1) % 1 * N - .5; y = (y % 1 + 1) % 1 * N - .5; const i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j, q = (p, o) => F[((o + N) % N) * N + (p + N) % N]; return (q(i, j) * (1 - a) + q(i + 1, j) * a) * (1 - b) + (q(i, j + 1) * (1 - a) + q(i + 1, j + 1) * a) * b; };
   const gustAt = (x, z) => { const D = u.dir.value, a = x * D.x + z * D.y, b = x * D.y - z * D.x, v = at((a - u.run.value) / LONG, b / BROAD), t = Math.max(0, Math.min(1, (v - .40) / .32)); return t * t * (3 - 2 * t); };
-  const w = { u, tex, gust, air, along, gustAt, t: 0, hold: null, extra: 0, ex: 0, ez: 0, goal: { strength: .6, mist: .25 }, speed: 0,
+  const w = { u, tex, gust, air, along, gustAt, t: 0, hold: null, extra: 0, gloom: 0, ex: 0, ez: 0, goal: { strength: .6, mist: .25 }, speed: 0,
     airAt(x, z, out) { const g = gustAt(x, z), k = u.strength.value * (.32 + 1.25 * g); out[0] = u.dir.value.x * k; out[1] = u.dir.value.y * k; return g; },
     /** A caster leans on the wind: for a while it blows his way, and harder. */
     push(dx, dz, k) { w.ex = dx; w.ez = dz; w.extra = Math.max(w.extra, k); w.pushed = .25; },
@@ -27,7 +27,7 @@ export function createWeather() {
     update(dt) {
       w.t += dt; const t = w.t, slow = (a, b) => .5 + .5 * Math.sin(t * a + b) * Math.cos(t * a * .37 + b * 2.1);
       // it breathes over minutes: mist gathers when the wind drops and is torn when it rises
-      if (!w.hold) { const x = slow(.021, .6), y = slow(.0085, 2.2); w.goal.strength = .30 + .75 * x * x + .5 * Math.max(0, y - .62); w.goal.mist = Math.max(0, Math.min(1, .20 + .95 * y * (1.15 - .75 * x))); }
+      if (!w.hold) { const x = slow(.021, .6), y = slow(.0085, 2.2); w.goal.strength = .30 + .75 * x * x + .5 * Math.max(0, y - .62); w.goal.mist = Math.max(0, Math.min(1, .20 + .30 * w.gloom + .85 * y * (1.15 - .75 * x))); }
       const G = w.hold ?? w.goal, k = 1 - Math.exp(-dt * .35); { const s = u.strength.value - (w.was ?? 0); u.strength.value += ((G.strength ?? s) - s) * k; } u.mist.value += ((G.mist ?? u.mist.value) - u.mist.value) * k * .5;
       const a = .37 + .22 * Math.sin(t * .013) + .10 * Math.sin(t * .041 + 1), D = u.dir.value; w.pushed = Math.max(0, (w.pushed ?? 0) - dt); if (!w.pushed) w.extra *= Math.exp(-dt * .5); const e = Math.min(1, w.extra), wx = Math.cos(a) * (1 - e) + w.ex * e, wz = Math.sin(a) * (1 - e) + w.ez * e, turn = Math.min(1, dt * 1.6); D.x += (wx - D.x) * turn; D.y += (wz - D.y) * turn; const len = Math.hypot(D.x, D.y) || 1; D.x /= len; D.y /= len; u.strength.value += (w.extra * 1.3 - (w.was ?? 0)); w.was = w.extra * 1.3; w.speed = 3 + 7.5 * u.strength.value; u.run.value = (u.run.value + w.speed * dt) % LONG; const q = u.strength.value * 1.5 + .25; const b = u.blow.value; b.x += D.x * q * dt; b.z += D.y * q * dt; b.y -= dt * (.42 + .1 * u.strength.value);
     },

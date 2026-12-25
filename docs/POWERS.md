@@ -9,7 +9,21 @@ Later still the game became a survival run (see [GAME.md](GAME.md)) and nothing 
 - **Dash Cut (12)**: a lunge of a few metres that cuts what is in front of him, not a crossing of 500 m.
 - Every cast makes noise, and noise brings the dead. The bigger the cast, the louder.
 
-It starts when the plan reaches the powers; the stages before that stay as they are.
+## How they fit this game
+
+| | |
+|---|---|
+| Fit as they are | Wind, Water, Ice, Storm, Mist, Gravity |
+| Fit with a change | Fire (there is no sand here, and wet snow burns badly: it melts, dries, then burns), Bloom (grows back trees and heals, but does not wake the dead or the lost), Time (kept short and dear, or it undoes the danger), Light (a small sun is the one thing the dead shy from, so it must be costly), Space (stretching only), Dash Cut (a few metres) |
+| Out | Flight, teleport, folded land |
+| What the world still lacks | loose things to throw, trees and houses that break, ground that can be burnt, frozen or dug, animals, and people |
+
+How to cast, for all of them: **tap** is quick; **hold** builds it up where he looks, and the ring fills; **hold, then slide** sends it the way the thumb goes and keeps following the thumb. A short hold gives the plain slide, a long one (the mark on the ring) throws everything that was gathered. The round button opens the powers and the size.
+
+Built so far:
+
+- **Wind**: tap a gust, hold a whirlwind, short slide a stream that builds to a storm wind, long slide a tornado that walks for 12 seconds and turns into a waterspout over the river.
+- **Water**: tap a burst, hold a falling column that fills hollows and runs downhill, slide a flood wave (wider and longer the more was gathered). Not yet: rain at very large sizes (comes with Storm).
 
 ---
 
