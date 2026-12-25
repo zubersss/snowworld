@@ -17,7 +17,7 @@ const KINDS = {
   ...Object.fromEntries([0, 1, 2].map(v => ['stick' + v, small('deadwood', `stick${v}_{l}`, 'stick', [7, 16, 32, 60], { cast: true, stone: true })])),
   root0: small('deadwood', 'root0_{l}', 'root', [10, 24, 60, 190], { cast: true, stone: true, sink: .05, r: 2 }), root1: small('deadwood', 'root1_{l}', 'root', [10, 24, 60, 190], { cast: true, stone: true, sink: .05, r: 2 }),
   idol: small('relics', 'idol_{l}', 'idol', [14, 34, 90, F], { cast: true, stone: true, sink: .3, r: .6, h: 2.8 }), raven: small('relics', 'raven_{l}', 'raven', [9, 26, 60, 200], { cast: true, stone: true, bare: true, sink: 0, r: .5, h: .6 }),
-  log: small('deadwood', 'log0_{l}', 'log', [10, 24, 60, 190], { cast: true, stone: true, sink: .05, r: 4 }), stump: small('deadwood', 'stump0_{l}', 'stump', [10, 24, 60, 190], { cast: true, stone: true, sink: .05, r: 2 }),
+  stump: small('deadwood', 'stump0_{l}', 'stump', [10, 24, 60, 190], { cast: true, stone: true, sink: .05, r: 2 }),
   tussock: small('grass', 'tussock{l}', 'tussock', [6, 13, 28, 75], { cast: true, thin: .5, grass: true }), tuft: small('grass', 'tuft{l}', 'tuft', [5, 10, 20, 42], { thin: .5, grass: true }),
 };
 const LAYER = ['oak', 'ash', 'maple', 'fir', 'fir2'];
@@ -119,7 +119,7 @@ export async function createThings(g, scene, sky, light, ground) {
   }
 
   // --- choosing what to draw -------------------------------------------------------------------------
-  let hidden = []; const hide = v => { hidden = v; for (const o of [out.leavesInAir, out.motes, out.smoke]) if (o) o.visible = !v.includes('air'); };
+  let hidden = []; const hide = v => { hidden = v; for (const o of [out.leavesInAir, out.motes, out.smoke, out.mist, out.eyes]) if (o) o.visible = !v.includes('air'); };
   const planes = new THREE.Frustum(), PM = new THREE.Matrix4(), wideCam = new THREE.PerspectiveCamera(), ball = new THREE.Sphere(), lastP = new THREE.Vector3(1e9, 0, 0), lastD = new THREE.Vector3(), D = new THREE.Vector3(); let lastLod = 0;
   const put = (s, i, sink) => { const j = i * 6, n = s.n++ * 4, a = s.a.array, b = s.b.array; a[n] = S[j]; a[n + 1] = S[j + 1] - sink * S[j + 4]; a[n + 2] = S[j + 2]; a[n + 3] = S[j + 3]; b[n] = S[j + 4]; b[n + 1] = S[j + 5]; };
   const flush = s => { for (const o of s.meshes) { o.visible = s.n > 0; o.geometry.instanceCount = s.n; } if (s.n) for (const t of [s.a, s.b]) { t.clearUpdateRanges(); t.addUpdateRange(0, s.n * 4); t.needsUpdate = true; } };

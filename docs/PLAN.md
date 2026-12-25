@@ -35,6 +35,6 @@ Darks end in plum `#615763`, half tones in lavender grey `#8d8793`, lights in so
 
 ## Speed test
 
-"Flat out" sends frames back to back so the graphics chip never rests, and divides time by frames. Each load is added on its own, then all together at four picture sizes. "Steady" then runs everything at 30 frames a second for 15 minutes, adjusts the picture size to the load, and measures flat out once a minute to show how heat slows the chip. The full mix is 914,000 triangles in 152 draw calls.
+Six minutes: the chip is warmed up first, then each row is measured flat out (frames sent back to back, so the chip never rests): the view as shown, four picture sizes, three detail distances, and the view without one part at a time. Five steady minutes at 30 frames a second follow, with the governor free to trade picture size and detail. The view is about 1.39 million triangles in 160 draw calls.
 
-Developer switches in the address: `?webgl` (fallback), `?quick=60&cut=.03&min=.4` (short run on a slow computer), `?only=Grass,River`, `?eye=x,y,z&at=x,y,z`.
+Developer switches in the address: `?webgl` (fallback), `?scale=.6&lod=1` (fixed picture size and detail), `?walk` (move about), `?quick=60&warm=1&min=.2` (short run on a slow computer).

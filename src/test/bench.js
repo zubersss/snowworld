@@ -4,7 +4,7 @@ import { RUNGS } from '../governor.js';
 const BASE = { scale: .5, lod: 1, shafts: true, hide: [] }, T = (group, label, o) => ({ group, label, o });
 export const PLAN = [
   T('The view', 'as shown', {}), ...[.4, .6, .75, 1].map(s => T('Picture size', `${Math.round(1080 * s)}p`, { scale: s })), ...[.5, .75, 1.5].map(l => T('Detail distance', `${l} x`, { lod: l })),
-  T('Without', 'light shafts', { shafts: false }), T('Without', 'grass, leaves', { hide: ['tussock', 'tuft', 'litter', 'fern', 'bush'] }), T('Without', 'near trees', { hide: ['hero', 'oak', 'ash', 'maple', 'fir'] }), T('Without', 'far trees', { hide: ['pictures'] }), T('Without', 'motes, smoke', { hide: ['air'] }), T('Without', 'any things', { hide: ['hero', 'oak', 'ash', 'maple', 'fir', 'pictures', 'air', 'tussock', 'tuft', 'litter', 'fern', 'bush', 'rock', 'stick', 'root', 'log', 'stump'] }),
+  T('Without', 'light shafts', { shafts: false }), T('Without', 'grass, leaves', { hide: ['tussock', 'tuft', 'litter', 'fern', 'bush'] }), T('Without', 'near trees', { hide: ['hero', 'oak', 'ash', 'maple', 'fir'] }), T('Without', 'far trees', { hide: ['pictures'] }), T('Without', 'motes, smoke', { hide: ['air'] }), T('Without', 'any things', { hide: ['hero', 'oak', 'ash', 'maple', 'fir', 'pictures', 'air', 'tussock', 'tuft', 'litter', 'fern', 'bush', 'rock', 'stick', 'root', 'stump'] }),
 ];
 const pct = (a, p) => { if (!a.length) return 0; const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(p * s.length))]; }, avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0, r2 = v => Math.round(v * 100) / 100;
 

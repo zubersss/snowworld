@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host",
-    "build": "vite build && node tools/textcopies.mjs",
+    "build": "vite build",
+    "textcopies": "node tools/textcopies.mjs",
     "preview": "vite preview --host"
   },
   "dependencies": {

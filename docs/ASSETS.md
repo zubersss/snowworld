@@ -29,12 +29,13 @@ python tools/blender/relics.py           # idol and raven
 python tools/blender/pictures.py         # far-away pictures of trees and groves
 python tools/layout.py                   # where every plant and stone stands (tools/scene.json holds what is placed by hand)
 python tools/ground.py                   # which ground lies where, colours of the hills
+python tools/tracks.py                   # the boot prints on the path
 python tools/blender/land.py             # light land meshes
 python tools/sky.py sunset
 python tools/blender/bake.py sunset near # then ground, air, sun: about 12 minutes in all on 4 cores
 python tools/light.py sunset
 node tools/pack.mjs --list | xargs -P4 -n1 node tools/pack.mjs
-npm run build                            # also writes text copies for hosts that refuse binary files
+npm run build                            # then `npm run textcopies` only for hosts that refuse binary files
 ```
 
 `tools/film.py` holds the film curve used by the game, forwards and backwards, so sky colours can be given as they should look on screen.
