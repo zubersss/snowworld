@@ -5,13 +5,13 @@ export function createSolids(things, ground) {
     const { kind, k } = L, tree = k.parts.length > 1 && k.file !== 'bush'; if (!tree && !/^(rock|stump|idol|root)/.test(kind)) continue;
     const m = L.level[1].meshes[0], g = m.geometry.attributes.position, f = m.userData.fit, X = [], lo = tree ? .5 : .25, hi = tree ? 1.7 : 1.1; for (let i = 0; i < g.count; i++) { const y = g.getY(i) * f.w + f.y - k.sink; if (y > lo && y < hi) X.push([g.getX(i) * f.w + f.x, g.getZ(i) * f.w + f.z]); } if (X.length < 3) continue;
     const mid = a => [...a].sort((p, q) => p - q)[a.length >> 1], cx = mid(X.map(p => p[0])), cz = mid(X.map(p => p[1])), d = X.map(p => Math.hypot(p[0] - cx, p[1] - cz)).sort((p, q) => p - q), r = tree ? d[d.length >> 1] : d[Math.floor(d.length * .8)], top = tree ? 6 : k.h * .9;
-    for (let i = L.from; i < L.from + L.n; i++) { const j = i * 6, s = S[j + 4], a = S[j + 3], c = Math.cos(a), n = Math.sin(a); if (r * s < .06) continue; add({ x: S[j] + (cx * c + cz * n) * s, z: S[j + 2] + (cz * c - cx * n) * s, r: r * s, top: S[j + 1] + top * s }); }
+    for (let i = L.from; i < L.from + L.n; i++) { const j = i * 6, s = S[j + 4], a = S[j + 3], c = Math.cos(a), n = Math.sin(a); if (r * s < .06) continue; add({ x: S[j] + (cx * c + cz * n) * s, z: S[j + 2] + (cz * c - cx * n) * s, r: Math.max(r * s, /^fir/.test(kind) ? 1.9 * s : 0), top: S[j + 1] + top * s }); }
   }
   const boxes = things.place.houses.map(h => ({ x: h.at[0], z: h.at[1], c: Math.cos(h.turn * Math.PI / 180), s: Math.sin(h.turn * Math.PI / 180), w: h.size[0] / 2 + .2, d: h.size[1] / 2 + .2, top: h.y + 6 }));
   const near = (x, z) => cells.get(key(x, z)) ?? [], BODY = .30, WET = -.28;
   const free = (x, z) => { for (const o of near(x, z)) if (Math.hypot(x - o.x, z - o.z) < o.r + BODY) return false; for (const b of boxes) { const u = x - b.x, v = z - b.z; if (Math.abs(u * b.c + v * b.s) < b.w + BODY && Math.abs(v * b.c - u * b.s) < b.d + BODY) return false; } return ground.height(x, z) > WET && Math.abs(x) < 160 && Math.abs(z) < 160; };
   return {
-    free, near, boxes,
+    free, near, boxes, 
     /** Where a step from x0, z0 to x, z really ends: he slides along what is in the way, and steep ground slows and stops him. */
     block(x0, z0, x, z) {
       for (let n = 0; n < 3; n++) for (const o of near(x, z)) { const dx = x - o.x, dz = z - o.z, d = Math.hypot(dx, dz) || 1e-3, r = o.r + BODY; if (d < r) { x = o.x + dx / d * r; z = o.z + dz / d * r; } }
@@ -19,6 +19,14 @@ export function createSolids(things, ground) {
       const h0 = ground.height(x0, z0), h = ground.height(x, z), d = Math.hypot(x - x0, z - z0); if (d > 1e-5) { const up = (h - h0) / d, k = up > .55 ? Math.max(0, 1 - (up - .55) * 2.2) : 1; if (h < WET || Math.abs(x) > 160 || Math.abs(z) > 160) return [x0, z0]; if (k < 1) { x = x0 + (x - x0) * k; z = z0 + (z - z0) * k; } } return [x, z];
     },
     /** How far a line can run from a to b before something stands in it (0..1). */
-    clear(ax, ay, az, bx, by, bz) { for (let i = 1; i <= 14; i++) { const t = i / 14, x = ax + (bx - ax) * t, y = ay + (by - ay) * t, z = az + (bz - az) * t; if (y < ground.height(x, z) + .28) return Math.max(.25, (i - 1) / 14); for (const o of near(x, z)) if (y < o.top && Math.hypot(x - o.x, z - o.z) < o.r + .16) return Math.max(.25, (i - 1) / 14); for (const b of boxes) { const u = x - b.x, v = z - b.z; if (y < b.top && Math.abs(u * b.c + v * b.s) < b.w && Math.abs(v * b.c - u * b.s) < b.d) return Math.max(.25, (i - 1) / 14); } } return 1; },
+    clear(ax, ay, az, bx, by, bz) {
+      const dx = bx - ax, dy = by - ay, dz = bz - az, A = dx * dx + dz * dz || 1e-6, seen = new Set(); let best = 1;
+      for (let i = 1; i <= 14; i++) {
+        const t = i / 14, x = ax + dx * t, y = ay + dy * t, z = az + dz * t; if (t < best && y < ground.height(x, z) + .28) best = (i - 1) / 14;
+        for (const o of near(x, z)) { if (seen.has(o)) continue; seen.add(o); const ox = ax - o.x, oz = az - o.z, r = o.r + .24, B = ox * dx + oz * dz, C = ox * ox + oz * oz - r * r, q = B * B - A * C; if (C <= 0 || q <= 0 || B >= 0) continue; const e = (-B - Math.sqrt(q)) / A; if (e < best && ay + dy * e < o.top) best = e; }
+        for (const b of boxes) { const u = x - b.x, v = z - b.z; if (t < best && y < b.top && Math.abs(u * b.c + v * b.s) < b.w && Math.abs(v * b.c - u * b.s) < b.d) best = (i - 1) / 14; }
+      }
+      return Math.max(.2, best);
+    },
   };
 }

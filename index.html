@@ -1,6 +1,6 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>Magus Valley, stage 2</title>
-<meta name="claude:search" content="Stage 2 of a phone game: one finished still view from a snowy overlook at the end of autumn, matched to a pastel painting. An old tree with a raven, snow-capped boulders, footprints on a path to a hamlet on a river bend, frosted woods under a cream and lilac sky. Open it full screen, or run a six minute speed test on the phone.">
+<html lang="en"><head><meta charset="utf-8"><title>Magus Valley, stage 3</title>
+<meta name="claude:search" content="Stage 3 of a phone game: a green-robed magus walks, runs and casts a first gust on a snowy overlook at the end of autumn, matched to a pastel painting. Left thumb moves, right thumb looks and casts. Open it full screen, or run a speed test on the phone.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700&family=Alegreya+Sans:wght@400;500;700&display=swap" media="print" onload="this.media='all'">
 <style>
@@ -24,11 +24,14 @@ button{font:700 17px/1 "Alegreya Sans",system-ui,sans-serif;color:var(--ink);bac
 svg text{font:500 13px "Alegreya Sans",sans-serif;fill:var(--soft)}.line{fill:none;stroke:var(--mark);stroke-width:2;stroke-linejoin:round}.dot{fill:var(--mark);stroke:var(--paper);stroke-width:2}.grid,.goal{stroke:var(--line)}.goal{stroke:var(--accent);stroke-dasharray:4 4}.cross{stroke:var(--soft)}
 .bars{columns:2 330px;column-gap:44px}.bar{display:grid;grid-template-columns:104px 1fr 48px;gap:10px;align-items:center;min-height:26px}.set{break-inside:avoid;padding-bottom:1px}.track{height:12px}.track i{display:block;height:100%;background:var(--mark);border-radius:0 4px 4px 0}.track i.less{background:#b3a6a6}.val{text-align:right;font-variant-numeric:tabular-nums}
 .stick{position:fixed;left:0;top:0;opacity:0;pointer-events:none;transition:opacity .15s}.stick.on{opacity:1}.stick::before{content:"";position:absolute;left:-52px;top:-52px;width:104px;height:104px;border:1.5px solid #f1ebe68c;border-radius:50%}.stick i{position:absolute;left:-23px;top:-23px;width:46px;height:46px;border-radius:50%;background:#f1ebe670}
+#hint{position:fixed;inset:auto 0 max(26px,calc(env(safe-area-inset-bottom) + 14px));display:flex;pointer-events:none;color:#f1ebe6;text-shadow:0 1px 5px #2b2230cc,0 0 2px #2b2230;font-size:18px;text-align:center}#hint span{flex:1;opacity:1;transition:opacity .7s}#hint span.gone{opacity:0}
+.credit{font-size:14px;line-height:1.35;color:var(--soft);margin:16px 0 0}
 #turn{position:fixed;inset:0;background:var(--paper);display:none;place-content:center;text-align:center;padding:30px}@media (orientation:portrait) and (max-width:700px){#turn{display:grid}#turn.off{display:none}}
 @media(max-height:430px){h1{font-size:32px}body{font-size:16px}#start p{margin-bottom:10px}}
 </style></head><body>
 <canvas></canvas><div id="pad"></div>
-<div id="start"><h1>The overlook</h1><p id="say">Loading the valley.</p><div id="load"><i></i></div><div class="row" id="go" hidden><button class="main" id="open">Open the view</button><button id="test">Speed test</button></div></div>
+<div id="start"><h1>The overlook</h1><p id="say">Loading the valley.</p><div id="load"><i></i></div><div class="row" id="go" hidden><button class="main" id="open">Walk out</button><button id="test">Speed test</button></div><p class="credit" id="credit" hidden>Motion capture: Carnegie Mellon University (mocap.cs.cmu.edu), funded by NSF EIA&#8209;0196217.</p></div>
+<div id="hint" hidden><span>Move here</span><span>Look here. Tap to cast, hold to gather more.</span></div>
 <div id="hud" hidden><span></span><div class="t"><i></i></div></div><button id="corner" hidden>Stop</button><div id="out" hidden></div>
 <div id="turn"><h1>Turn the phone sideways</h1><p>The valley is made for a wide screen.</p></div>
 <video id="awake" src="assets/awake.mp4" playsinline loop style="position:fixed;width:2px;height:2px;opacity:.01;left:0;bottom:0;pointer-events:none"></video>

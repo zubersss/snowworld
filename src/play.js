@@ -4,15 +4,15 @@ import * as THREE from 'three/webgpu';
 import { wrap, smooth } from './magus/quat.js';
 
 const LN = Math.LN2 * 4, WALK = 1.45, RUN = 3.8;
-export function createPlay({ root, camera, ground, things, magus, solids, gusts, powder, marks, sound, film, view }) {
+export function createPlay({ root, camera, light, ground, things, magus, solids, gusts, powder, marks, sound, film, view }) {
   const stick = document.createElement('div'); stick.className = 'stick'; stick.innerHTML = '<i></i>'; root.append(stick); const knob = stick.firstChild, keys = new Set();
   let on = false, move = null, look = null, used = 0, wx = 0, wz = 0, faceFor = 0, swap = 0, t = 0, auto = null, coil = 0;
   // camera: heading (0 = south, as his own), tilt, and the springs behind them
-  const cam = { a: 1.427, p: -.10, va: 0, vp: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, far: 4.5, room: 1, mix: 0, shake: 0, kick: 0, vk: 0, fov: 0, idle: 9, jolt: 0 }, still = { p: new THREE.Vector3(view.eye[0], view.y, view.eye[1]), q: new THREE.Quaternion() }, Q = new THREE.Quaternion(), V = new THREE.Vector3(), E = new THREE.Euler(0, 0, 0, 'YXZ'); { const o = new THREE.PerspectiveCamera(); o.position.copy(still.p); o.lookAt(view.at[0], view.atY, view.at[1]); still.q.copy(o.quaternion); }
+  const cam = { a: 1.427, p: -.10, va: 0, vp: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, far: 4.5, side: .52, room: 1, mix: 0, shake: 0, kick: 0, vk: 0, fov: 0, idle: 9, jolt: 0 }, still = { p: new THREE.Vector3(view.eye[0], view.y, view.eye[1]), q: new THREE.Quaternion() }, Q = new THREE.Quaternion(), V = new THREE.Vector3(), E = new THREE.Euler(0, 0, 0, 'YXZ'); { const o = new THREE.PerspectiveCamera(); o.position.copy(still.p); o.lookAt(view.at[0], view.atY, view.at[1]); still.q.copy(o.quaternion); }
   const buzz = p => { try { navigator.vibrate?.(p); } catch { /* not on this phone */ } };
 
   // --- thumbs ---------------------------------------------------------------------------------------
-  const down = e => { if (!on) return; e.preventDefault?.(); used++; if (e.clientX < innerWidth * .45 && !move) { move = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0 }; stick.style.transform = `translate(${e.clientX}px,${e.clientY}px)`; stick.classList.add('on'); knob.style.transform = ''; } else if (!look) look = { id: e.pointerId, x: e.clientX, y: e.clientY, far: 0, t: 0, raised: false }; };
+  const down = e => { if (!on || (e.clientY < innerHeight * .2 && e.clientX > innerWidth * .8)) return; e.preventDefault?.(); used++; if (e.clientX < innerWidth * .45 && !move) { move = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0 }; stick.style.transform = `translate(${e.clientX}px,${e.clientY}px)`; stick.classList.add('on'); knob.style.transform = ''; } else if (!look) look = { id: e.pointerId, x: e.clientX, y: e.clientY, far: 0, t: 0, raised: false }; };
   const drag = e => {
     if (move?.id === e.pointerId) { let x = e.clientX - move.x, y = e.clientY - move.y, l = Math.hypot(x, y), m = 52; if (l > m) { x *= m / l; y *= m / l; } move.dx = x / m; move.dy = y / m; knob.style.transform = `translate(${x}px,${y}px)`; }
     else if (look?.id === e.pointerId) { const x = e.clientX - look.x, y = e.clientY - look.y; look.far += Math.hypot(x, y); look.x = e.clientX; look.y = e.clientY; if (look.far > 10 || look.raised) { cam.va -= x * .0052; cam.vp -= y * .0040; cam.idle = 0; } }
@@ -61,23 +61,26 @@ export function createPlay({ root, camera, ground, things, magus, solids, gusts,
     if (moving && cam.idle > 1.1 && !look) { const d = wrap(Math.atan2(s.vx, s.vz) - cam.a), k = Math.sin(d) * smooth(2.9, 2.0, Math.abs(d)); cam.a += k * dt * .62 * Math.min(1, s.speed / 2) * smooth(1.1, 2, cam.idle); cam.p += (-.17 - cam.p) * dt * .25; }      // left alone, the view comes round behind him
     const h = LN / 9; [cam.x, cam.vx] = springTo(cam.x, cam.vx, s.x, dt, h * .62); [cam.z, cam.vz] = springTo(cam.z, cam.vz, s.z, dt, h * .62); [cam.y, cam.vy] = springTo(cam.y, cam.vy, ground.height(s.x, s.z) + 1.52, dt, h * 1.1);
     const run = smooth(1.6, 3.6, s.speed); cam.far += (4.5 + run * .9 + coil * .5 - cam.far) * (1 - Math.exp(-dt * 2.2)); cam.fov += (run * 4 + (act?.kind === 'raise' ? -2.5 * coil : 0) - cam.fov) * (1 - Math.exp(-dt * 3)); const ka = -170 * cam.kick - 17 * cam.vk; cam.vk += ka * dt; cam.kick += cam.vk * dt; cam.shake *= Math.exp(-dt * 5.5); cam.jolt *= Math.exp(-dt * 13);
-    const cp = Math.cos(cam.p), fx = Math.sin(cam.a) * cp, fy = Math.sin(cam.p), fz = Math.cos(cam.a) * cp, rx = -Math.cos(cam.a), rz = Math.sin(cam.a), side = .52, px = cam.x + rx * side, py = cam.y + .10, pz = cam.z + rz * side, D = cam.far + cam.kick * 1.6; const open = solids.clear(cam.x, cam.y + .1, cam.z, px - fx * (D + .3), py - fy * (D + .3), pz - fz * (D + .3)); cam.room += (open - cam.room) * (1 - Math.exp(-dt * (open < cam.room ? 16 : 2.6))); const k = D * cam.room, w = Math.min(1, k / 1.6), q = t * 27, sh = cam.shake * cam.shake;
-    V.set(cam.x + rx * side * w - fx * k, py - fy * k + cam.jolt, cam.z + rz * side * w - fz * k); V.y = Math.max(V.y, ground.height(V.x, V.z) + .30);
+    const cp = Math.cos(cam.p), fx = Math.sin(cam.a) * cp, fy = Math.sin(cam.p), fz = Math.cos(cam.a) * cp, rx = -Math.cos(cam.a), rz = Math.sin(cam.a), D = cam.far + cam.kick * 1.6, py = cam.y + .10, w = solids.clear(cam.x, py, cam.z, cam.x + rx * .72, py, cam.z + rz * .72) < 1 ? 0 : Math.min(1, D * cam.room / 1.6); cam.side += (.52 * w - cam.side) * (1 - Math.exp(-dt * 12)); const px = cam.x + rx * cam.side, pz = cam.z + rz * cam.side, open = solids.clear(px, py, pz, px - fx * (D + .3), py - fy * (D + .3), pz - fz * (D + .3)); cam.room += (open - cam.room) * (1 - Math.exp(-dt * (open < cam.room ? 34 : 2.6))); const k = D * cam.room, q = t * 27, sh = cam.shake * cam.shake;
+    V.set(px - fx * k, py - fy * k + cam.jolt, pz - fz * k); V.y = Math.max(V.y, ground.height(V.x, V.z) + .30);
     E.set(cam.p + (Math.sin(q * 1.31) * .014 + Math.sin(q * .53) * .010) * sh + Math.sin(t * .63) * .0016, cam.a + Math.PI + (Math.sin(q) * .012 + Math.sin(q * .61 + 1) * .010) * sh + Math.sin(t * .47 + 1) * .0018, Math.sin(q * .83 + 2) * .014 * sh); Q.setFromEuler(E);
     if (cam.mix < 1) { if (used) cam.mix = Math.min(1, cam.mix + dt / 1.7); const m = smooth(0, 1, cam.mix); camera.position.copy(still.p).lerp(V, m); camera.quaternion.copy(still.q).slerp(Q, m); } else { camera.position.copy(V); camera.quaternion.copy(Q); }
     const fov = view.fov + cam.fov * cam.mix; if (camera.aspect > 1 && Math.abs(camera.fov - fov) > .01) { camera.fov = fov; camera.updateProjectionMatrix(); } camera.updateMatrixWorld(true);
   }
-  const settle = () => { const s = walker.s; Object.assign(cam, { x: s.x, z: s.z, y: ground.height(s.x, s.z) + 1.52, vx: 0, vy: 0, vz: 0, va: 0, vp: 0, kick: 0, vk: 0, shake: 0, jolt: 0, far: 4.5, room: 1, fov: 0, idle: 9 }); };
+  // the eye gets used to the dark of the woods; in the open, and so in the painting, nothing changes
+  const EXPOSURE = film.u.exposure.value; let open = 1;
+  const eyes = (dt, now) => { const s = walker.s, x = s.x, z = s.z, a = light.bright, L = (a(x, z, 1.5) + a(x, z, 4) + a(x + Math.sin(cam.a) * 6, z + Math.cos(cam.a) * 6, 2) + a(camera.position.x, camera.position.z, 2)) / 4, want = Math.max(1, Math.min(2, (.46 / Math.max(.01, L)) ** .42)); open = now ? want : open + (want - open) * (1 - Math.exp(-dt * .9)); film.u.exposure.value = EXPOSURE * (1 + (open - 1) * cam.mix * .85); light.u.lift.value = (open - 1) * cam.mix; };
+  const settle = () => { const s = walker.s; Object.assign(cam, { x: s.x, z: s.z, y: ground.height(s.x, s.z) + 1.52, vx: 0, vy: 0, vz: 0, va: 0, vp: 0, kick: 0, vk: 0, shake: 0, jolt: 0, far: 4.5, side: .52, room: 1, fov: 0, idle: 9 }); };
   const HOME = [-108.0, 4.75, 1.62];
   // the walk used by the speed test: down the trodden path and back, running, with a blast now and then
-  const ROUTE = [[-104, 6], [-97, 9], [-90, 12], [-97, 9], [-106, 3], [-113, 1]]; let leg = 0, beat = 0;
+  const ROUTE = [[-106, 5.4], [-99.8, 5.7], [-95, 3.2], [-92, -2], [-95, 2.6], [-99.8, 5.2], [-106, 4.9], [-113, 4.7]]; let leg = 0, beat = 0;
   const pilot = dt => { const s = walker.s, p = ROUTE[leg % ROUTE.length], x = p[0] - s.x, z = p[1] - s.z, l = Math.hypot(x, z); if (l < 1.6) leg++; beat += dt; if (beat > 2.6) { beat = 0; cast(leg % 3 ? 1 : 2); } return [x / l * RUN, z / l * RUN]; };
   settle();
   return {
     cam, solids, get act() { return act; }, cast, raise, lower, ROUTE,
     set on(v) { on = v; if (!v) { move = look = null; stick.classList.remove('on'); lower(); } }, get on() { return on; }, set auto(v) { auto = v; if (v) { used++; cam.mix = 1; } }, get auto() { return auto; },
     /** back to the painting: he stands on the path, the camera in the painter's place */
-    home() { act = null; coil = 0; used = 0; leg = 0; beat = 0; cam.mix = 0; cam.a = 1.427; cam.p = -.17; move = look = null; magus.gesture = magus.aim = null; for (const a of arm) a.k = 0; magus.set(...HOME); settle(); trail[0] = 1e9; marks.clear(); marks.update(HOME[0], HOME[1]); for (let i = 0; i < 9; i++) { const k = i * .66 + .5, side = i & 1, bend = Math.sin(k * .55) * .30; marks.step(HOME[0] - k * 1.0 + (side ? -.03 : .03), HOME[1] + bend + k * .10 + (side ? .13 : -.13), 1.62 + (side ? -.09 : .09), side, .95); marks.hem(HOME[0] - k, HOME[1] + bend + k * .10, .26); } for (const x of gusts.live) if (x) x.t = 9; follow(1 / 30); film.cut(); },
+    home() { act = null; coil = 0; used = 0; leg = 0; beat = 0; cam.mix = 0; cam.a = 1.427; cam.p = -.17; move = look = null; magus.gesture = magus.aim = null; for (const a of arm) a.k = 0; magus.set(...HOME); settle(); trail[0] = 1e9; marks.clear(); marks.update(HOME[0], HOME[1]); for (let i = 0; i < 9; i++) { const k = i * .66 + .5, side = i & 1, bend = Math.sin(k * .55) * .30; marks.step(HOME[0] - k * 1.0 + (side ? -.03 : .03), HOME[1] + bend + k * .10 + (side ? .13 : -.13), 1.62 + (side ? -.09 : .09), side, .95); marks.hem(HOME[0] - k, HOME[1] + bend + k * .10, .26); } for (const x of gusts.live) if (x) x.t = 9; follow(1 / 30); eyes(1, true); film.cut(); },
     update(dt) {
       t += dt; let gx = 0, gz = 0;
       if (auto) [gx, gz] = pilot(dt); else if (on) {
@@ -86,7 +89,7 @@ export function createPlay({ root, camera, ground, things, magus, solids, gusts,
         if (look) { look.t += dt; if (!look.raised && look.t > .30 && look.far < 14) { look.raised = true; raise(); } }
       }
       if (act?.kind === 'raise') { gx *= .35; gz *= .35; } faceFor = Math.max(0, faceFor - dt); const face = faceFor > 0 || act?.kind === 'raise' ? (act?.kind === 'cast' ? faceYaw : cam.a) : null;
-      gestures(dt); magus.update(dt, gx, gz, face, solids.block); world(dt); follow(dt);
+      gestures(dt); magus.update(dt, gx, gz, face, solids.block); world(dt); follow(dt); eyes(dt);
     },
   };
 }
