@@ -1,4 +1,4 @@
-// The ground: lidar hills under the first heavy snow, a trodden path, six scanned surfaces, and a calm river.
+// The ground: lidar hills under the first heavy snow, a trodden path and six scanned surfaces.
 import * as THREE from 'three/webgpu';
 import { Fn, vec2, vec3, vec4, float, int, uniform, uniformArray, texture, mix, max, min, positionGeometry, normalGeometry, cameraPosition, normalize, smoothstep, abs, clamp, sin, cos, dot, reflect, exp, time, Loop, If, Break, select, varying, step, dFdx, dFdy } from 'three/tsl';
 
@@ -40,7 +40,7 @@ export async function createGround(g, scene, sky, light, marks) {
         const g1 = [gx, gy].map(d => select(steep, vec2(select(abs(base.x).greaterThan(abs(base.z)), d.z, d.x), d.y.negate()).div(5), d.xz.div(u.size))), g2 = [gx, gy].map(d => d.zx.div(u.size).mul(.87)), at = (T, uv, i, d) => texture(T, uv).depth(i).grad(d[0].mul(light.u.fine), d[1].mul(light.u.fine));
         const a1 = at(A, uv1, i1, g1).toVar(), a2 = at(A, uv2, i2, g2).toVar(), h1 = a1.a.mul(.55).add(w1.mul(1.3)), h2 = a2.a.mul(.55).add(w2.mul(1.3)), soft = select(i1.equal(int(0)).or(i1.equal(int(2))).and(i2.equal(int(0)).or(i2.equal(int(2)))), float(.75), float(.11)), t = smoothstep(soft.negate(), soft, h2.sub(h1)).toVar();        // snow into trodden snow has no edge
         const n1s = at(N, uv1, i1, g1).toVar(), n2s = at(N, uv2, i2, g2).toVar(), s1 = n1s.xy.mul(2).sub(1), s2 = n2s.yx.mul(2).sub(1).mul(vec2(-1, -1)), s = mix(s1, s2, t).mul(near).mul(u.bump);
-        const c = mix(a1.rgb.div(means.element(i1)), a2.rgb.div(means.element(i2)), t); col.assign(big.mul(mix(vec3(1), c, near.mul(u.detail)))); high.assign(mix(float(.5), mix(a1.a, a2.a, t), near)); ao.assign(mix(float(1), mix(n1s.a, n2s.a, t), near)); rough.assign(mix(float(.92), mix(n1s.b, n2s.b, t), near));
+        const c = mix(a1.rgb.div(means.element(i1)), a2.rgb.div(means.element(i2)), t); col.assign(big.mul(mix(vec3(1), mix(c, max(c, vec3(.86)), smoothstep(.45, .70, big.b)), near.mul(u.detail)))); high.assign(mix(float(.5), mix(a1.a, a2.a, t), near)); ao.assign(mix(float(1), mix(n1s.a, n2s.a, t), near)); rough.assign(mix(float(.92), mix(n1s.b, n2s.b, t), near));
         nn.assign(normalize(base.add(select(steep, vec3(s.x.mul(.7), s.y.mul(.7), s.x.mul(.7)), vec3(s.x, 0, s.y.negate())))));
       });
       // what is not snow keeps a dusting on whatever stands up
@@ -60,7 +60,7 @@ export async function createGround(g, scene, sky, light, marks) {
     m.colorNode = hazed(pos, m.colorNode); return m;
   };
   // hills beyond the valley: painted woods and fields, sun and sky only
-  const flatAir = vec3(...light.info.sky).div(Math.PI);
+  const flatAir = light.u.flat;
   const distant = (fit, wide) => {
     const m = new THREE.MeshBasicNodeMaterial({ fog: false }), pos = P(fit), p = varying(pos), gn = varying(normalGeometry); m.positionNode = pos;
     m.colorNode = Fn(() => {
@@ -73,21 +73,11 @@ export async function createGround(g, scene, sky, light, marks) {
   for (const [k, o] of Object.entries(meshes)) { const e = o.userData.world.elements, fit = uniform(new THREE.Vector4(e[12], e[13], e[14], e[0])); const mesh = new THREE.Mesh(o.geometry, k === 'near' || k === 'core' ? surface(fit, k === 'near') : distant(fit, k === 'wide')); mesh.name = 'land_' + k; mesh.frustumCulled = false; mesh.renderOrder = order[k]; mesh.matrixAutoUpdate = false; scene.add(mesh); out[k] = mesh;
     if (k === 'near' || k === 'core') { const s = new THREE.MeshBasicNodeMaterial({ colorWrite: false, side: THREE.DoubleSide }); s.positionNode = P(fit); const c = new THREE.Mesh(o.geometry, s); c.frustumCulled = false; c.matrixAutoUpdate = false; light.shadow.casters.add(c); } }
 
-  // --- river ----------------------------------------------------------------------------------
-  const ground = p => texture(heightTex, mapUV(p)).level(0).r;
-  const wave = Fn(([p]) => { // slope of a few drifting ripples; stage 4 replaces this with the real river
-    const s = vec2(0).toVar();
-    for (const [dx, dz, k, sp, a] of [[.8, .6, 1.7, 1.3, .010], [-.5, .87, 2.9, 1.9, .010], [.95, -.3, 5.3, 2.6, .009], [.2, .98, 9.1, 3.7, .008], [-.8, -.6, 14.7, 4.9, .006]]) { const d = vec2(dx, dz), w = cos(dot(p, d).mul(k).add(sin(p.yx.dot(d).mul(k * .37)).mul(1.4)).add(time.mul(sp))); s.addAssign(d.mul(w.mul(a * 2.4))); }
-    return s;
+  /** The banks as the river's mirror sees them: plain colour and baked light, nothing below the water line. */
+  const mirrored = () => ['near', 'core', 'far'].map(k => {
+    const o = out[k], e = meshes[k].userData.world.elements, fit = uniform(new THREE.Vector4(e[12], e[13], e[14], e[0])), m = new THREE.MeshBasicNodeMaterial({ fog: false }), pos = P(fit), p = varying(pos), gn = varying(normalGeometry); m.positionNode = pos; m.alphaTestNode = float(.5);
+    m.colorNode = Fn(() => { const c = k === 'far' ? texture(hills, p.xz.div(3200).add(.5)).rgb : texture(macro, mapUV(p.xz)).rgb, l = k === 'far' ? vec4(flatAir.mul(light.u.ambient), 1) : light.ground(p.xz, k === 'near'), b = normalize(gn); return vec4(mix(c.mul(l.rgb.add(light.u.sun.mul(l.a).mul(max(dot(b, light.u.sunDir), 0)))), varying(sky.colour(pos)), varying(sky.amount(pos))), step(LEVEL, p.y)); })();
+    const q = new THREE.Mesh(o.geometry, m); q.frustumCulled = false; q.matrixAutoUpdate = false; return q;
   });
-  const wm = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false }), wp = varying(positionGeometry.add(vec3(0, LEVEL, 0))); wm.positionNode = positionGeometry.add(vec3(0, LEVEL, 0));
-  wm.colorNode = Fn(() => {
-    const p = wp, deepness = max(float(LEVEL).sub(ground(p.xz)), 0), eye = p.sub(cameraPosition), far = eye.length(), d = eye.div(far), s = wave(p.xz).mul(float(1).sub(smoothstep(25, 130, far)).mul(.92).add(.08)), nn = normalize(vec3(s.x.negate(), 1, s.y.negate())), r = reflect(d, nn).toVar(); r.y.assign(max(r.y, .02));
-    const deep = float(-1).toVar(), at = float(60).toVar();             // banks and trees in the mirror: a short march over the height map
-    Loop(12, ({ i }) => { const t = float(i).add(.6).pow(1.8).mul(1.2), q = p.add(r.mul(t)), over = ground(q.xz).add(5).sub(q.y).div(t.mul(.05).add(2)); If(over.greaterThan(deep), () => { deep.assign(over); at.assign(t); }); If(over.greaterThan(1), () => { Break(); }); });
-    const hit = smoothstep(-.2, 1, deep), lands = mix(vec3(.10, .07, .075), sky.colour(p.add(r.mul(400))), float(1).sub(exp(at.add(far).mul(-.004)))), refl = mix(sky.at(r).mul(vec3(.44, .54, .72)), lands, hit.mul(.85)), fres = float(.04).add(float(.96).mul(float(1).sub(max(dot(d.negate(), nn), 0)).pow(5)));
-    const body = mix(vec3(.10, .085, .07), vec3(.03, .045, .06), smoothstep(0, 1.3, deepness)).mul(.8), c = mix(body, refl, max(fres, .12)); return vec4(mix(c, sky.colour(p), sky.amount(p)), max(smoothstep(0, .5, deepness).mul(.94), fres).mul(smoothstep(0, .05, deepness)));
-  })();
-  const river = new THREE.Mesh(new THREE.PlaneGeometry(HALF * 2, HALF * 2, 24, 24).rotateX(-Math.PI / 2), wm); river.frustumCulled = false; river.renderOrder = 80; river.matrixAutoUpdate = false; scene.add(river);
-  return { u, n, H, clouds: hills, heightTex, mapUV, meshes: out, river, grains: N, rime, RIME, hazed, height: (x, z) => lerp2(H, x, z), riverDist: (x, z) => lerp2(R, x, z) };
+  return { u, n, H, clouds: hills, heightTex, mapUV, meshes: out, mirrored, grains: N, rime, RIME, hazed, height: (x, z) => lerp2(H, x, z), riverDist: (x, z) => lerp2(R, x, z) };
 }

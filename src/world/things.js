@@ -23,18 +23,18 @@ const KINDS = {
 };
 const LACED = ['hero', 'oak', 'ash', 'maple'], LAYER = ['oak', 'ash', 'maple', 'fir', 'fir2'];
 
-export async function createThings(g, scene, sky, light, ground, gusts) {
+export async function createThings(g, scene, sky, light, ground, gusts, weather) {
   const [place, spots, pictures, picA, picN] = await Promise.all([g.json('assets/scene/place.json'), g.bin('assets/scene/place.bin'), g.json('assets/scene/pictures.json'), g.tex('pic_a', { srgb: true, repeat: false }), g.tex('pic_n', { repeat: false })]);
   const S = new Float32Array(spots), files = [...new Set(Object.values(KINDS).map(k => k.file).concat('houses'))], M = Object.fromEntries(await Promise.all(files.map(async f => [f, await g.mesh(f)]))), texOf = {};
   await Promise.all([...new Set(Object.values(KINDS).map(k => k.tex).filter(Boolean).concat('leaf', 'house', 'needles', 'lace'))].map(async t => { const n = !['leaf', 'needles', 'lace', 'house', 'tussock', 'tuft', 'fern'].includes(t); texOf[t] = [await g.tex(['leaf', 'needles', 'lace'].includes(t) ? t : t + '_a', { srgb: true }), n ? await g.tex(t + '_n') : null]; }));
-  const u = { wind: uniform(1), gust: uniform(new THREE.Vector2(.9, .35)), leafWarm: uniform(1), lace: uniform(.15), hair: uniform(.42), lod: 1, man: uniform(new THREE.Vector4(1e6, 0, 0, .7)) }, stuck = uniform(.62);   // stuck: snow the wind has pressed against the stems
+  const u = { wind: uniform(1), leafWarm: uniform(1), lace: uniform(.15), hair: uniform(.42), lod: 1, man: uniform(new THREE.Vector4(1e6, 0, 0, .7)) }, stuck = uniform(.62);   // stuck: snow the wind has pressed against the stems
 
   // --- shared vertex work --------------------------------------------------------------------------
   const iA = attribute('spot', 'vec4'), iB = attribute('look', 'vec4');
   const turn = (v, a) => { const c = cos(a), s = sin(a); return vec3(v.x.mul(c).add(v.z.mul(s)), v.y, v.z.mul(c).sub(v.x.mul(s))); };
   // branches between the camera and him thin out, so he is never lost behind a fir
   const veil = p => { const a = cameraPosition, d = u.man.xyz.add(vec3(0, 1.15, 0)).sub(a), t = p.sub(a).dot(d).div(d.dot(d)).clamp(0, 1), r = mix(float(1.5), float(.8), t); return varying(smoothstep(r.add(.7), r, p.sub(a.add(d.mul(t))).length()).mul(step(d.dot(d), 900))); };
-  const swayed = (p, k, base) => { const t = time.mul(1.1), w = sin(p.x.mul(.09).add(p.z.mul(.06)).sub(t)).mul(.5).add(.6), f = sin(p.x.mul(1.7).add(p.y.mul(2.1)).add(t.mul(4.1))).mul(.35).add(sin(p.z.mul(2.3).sub(t.mul(3.1))).mul(.25)); const b = gusts.felt(p).toVar(), shudder = sin(p.x.mul(5.1).add(p.y.mul(7.3)).add(time.mul(31))).mul(.32).add(1), hard = b.mul(shudder).mul(k).mul(base).mul(1.15).toVar(), d = p.xz.sub(u.man.xz), l = d.length().max(.05), low = smoothstep(u.man.w, u.man.w.mul(.25), l).mul(smoothstep(1.3, .5, p.y.sub(u.man.y))).mul(k).mul(base).mul(3.2), by = hard.add(d.div(l).mul(low)); return p.add(vec3(u.gust.x, float(0), u.gust.y).mul(w.add(f.mul(.6))).mul(k).mul(u.wind).mul(base)).add(vec3(by.x, by.length().mul(-.38), by.y)); };      // the wind, a blast passing through, and his own knees pushing the grass aside
+  const swayed = (p, k, base) => { const t = time.mul(1.1), W = weather.air(p.xz).toVar(), w = sin(p.x.mul(.09).add(p.z.mul(.06)).sub(t)).mul(.22).add(1), f = sin(p.x.mul(1.7).add(p.y.mul(2.1)).add(t.mul(4.1))).mul(.35).add(sin(p.z.mul(2.3).sub(t.mul(3.1))).mul(.25)); const b = gusts.felt(p).toVar(), shudder = sin(p.x.mul(5.1).add(p.y.mul(7.3)).add(time.mul(31))).mul(.32).add(1), hard = b.mul(shudder).mul(k).mul(base).mul(1.15).toVar(), d = p.xz.sub(u.man.xz), l = d.length().max(.05), low = smoothstep(u.man.w, u.man.w.mul(.25), l).mul(smoothstep(1.3, .5, p.y.sub(u.man.y))).mul(k).mul(base).mul(3.2), by = hard.add(d.div(l).mul(low)); return p.add(vec3(W.x, W.xy.length().mul(-.10), W.y).mul(w.add(f.mul(W.z.mul(.75).add(.35)))).mul(k).mul(u.wind).mul(base).mul(1.25)).add(vec3(by.x, by.length().mul(-.38), by.y)); };      // the wind, a blast passing through, and his own knees pushing the grass aside
   const fit = uniform(new THREE.Vector4()).onObjectUpdate(({ object }) => object.userData.fit);
   // a twig thinner than a pixel is drawn one pixel wide, so it stays a clean line at any distance (c.a: the twig's own radius, 1 = 5 cm)
   const vertex = (bend, bare = 0, stem = false) => { const c = attribute('color', 'vec4'), l0 = positionGeometry.mul(fit.w).add(fit.xyz).mul(iB.x), slim = c.a.mul(.05).mul(iB.x), l = stem ? l0.add(normalGeometry.mul(max(length(turn(l0, iA.w).add(iA.xyz).sub(cameraPosition)).mul(light.u.pixel).mul(u.hair).sub(slim), 0).mul(step(c.a, .5)))) : l0, p = turn(l, iA.w).add(iA.xyz); return { pos: bare ? mix(iA.xyz, swayed(p, c.g, bend), step(bare, fract(c.b.mul(13.7).add(iB.y)))) : bend ? swayed(p, c.g, bend) : p, nor: turn(normalGeometry, iA.w), c }; };
@@ -107,6 +107,17 @@ export async function createThings(g, scene, sky, light, ground, gusts) {
       return vec4(light.shade({ albedo: mix(albedo, ground.RIME, rm), n, v, sun: E.sun.mul(smoothstep(.05, .45, open)).mul(foot), soft: light.ambient(E, n), rough: float(.9), thin: thin.mul(fir.mul(-.7).add(.9)), ao: open.mul(.85).add(.12).mul(foot) }), t.a.mul(smoothstep(.99, .975, top)));
     })();
     const c = m.colorNode; m.colorNode = vec4(ground.hazed(pos, c.rgb), c.a); m.alphaTestNode = mix(.10, .72, light.noise()); const o = new THREE.Mesh(e, m); o.frustumCulled = false; o.matrixAutoUpdate = false; o.renderOrder = 50; scene.add(o); s.meshes.push(o); pics.s = s; pics.o = o; }
+  /** The tops of the trees nearest to a place (snow is blown off them). */
+  const crowns = (n, x = -100, z = 5) => { const T = []; for (const [kind, k] of Object.entries(pictures)) { const at = place.items[kind]; if (!at) continue; for (let i = at[0]; i < at[0] + at[1]; i++) { const j = i * 6, d = Math.hypot(S[j] - x, S[j + 2] - z), h = k.half * 2 * S[j + 4]; if (d < 80 && h > 4) T.push([d, S[j], S[j + 1] + h * (/^fir/.test(kind) ? .72 : .80), S[j + 2]]); } } T.sort((a, b) => a[0] - b[0]); const o = T.slice(0, n).map(t => t.slice(1)); while (o.length < n) o.push([0, -999, 0]); return o; };
+  /** For the river's mirror: every tree near the water as its picture, however close. */
+  const mirrorCards = () => {
+    const e = card(), s = slot(1400), o = new THREE.Mesh(e, pics.o.material), F2 = new THREE.Vector3(); e.setAttribute('spot', s.a); e.setAttribute('look', s.b); e.instanceCount = 0; o.frustumCulled = false; o.matrixAutoUpdate = false; s.meshes.push(o); let x0 = 1e9, z0 = 0, a0 = 9;
+    return { mesh: o, fill(camera) {
+      camera.getWorldDirection(F2); const a = Math.atan2(F2.x, F2.z), p = camera.position; if (Math.hypot(p.x - x0, p.z - z0) < 1.2 && Math.abs(a - a0) < .06) return; x0 = p.x; z0 = p.z; a0 = a; s.n = 0; const dx = Math.sin(a), dz = Math.cos(a), wide = Math.tan(Math.min(1.45, camera.fov * Math.PI / 360 * 1.0) ) * camera.aspect * 1.12;
+      for (let isTree = 0; isTree < LAYER.length; isTree++) { const kind = LAYER[isTree], at = place.items[kind]; if (!at) continue; const H = pictures[kind].half; for (let i = at[0]; i < at[0] + at[1] && s.n < 1400; i++) { const j = i * 6, x = S[j] - p.x, z = S[j + 2] - p.z, sc = S[j + 4], along = x * dx + z * dz; if (along < -4 || along > 210 || Math.abs(x * dz - z * dx) > Math.max(along, 0) * wide + 9) continue; const n = s.n++ * 4, A = s.a.array, B = s.b.array, h = H * sc; A[n] = S[j]; A[n + 1] = S[j + 1]; A[n + 2] = S[j + 2]; A[n + 3] = S[j + 3]; B[n] = h; B[n + 1] = h * 2; B[n + 2] = isTree * 8; B[n + 3] = S[j + 5]; } }
+      flush(s);
+    } };
+  };
 
   // --- houses --------------------------------------------------------------------------------------
   const houses = [];
@@ -155,5 +166,5 @@ export async function createThings(g, scene, sky, light, ground, gusts) {
       for (let i = L.from; i < L.from + L.n; i++) { const j = i * 6, sc = S[j + 4], r = Math.max(k.r, k.h * .5) * sc; V3.set(S[j], S[j + 1] + k.h * sc * .5, S[j + 2]).applyMatrix4(cam.matrixWorldInverse); if (Math.abs(V3.x) > half + r || Math.abs(V3.y) > half + r || V3.z > -90) continue; const d = Math.hypot(S[j] - p.x, S[j + 2] - p.z), t = k.steps; if (k.h < 1.2 && d > t[2]) continue; put(L.shade[L.kind === 'hero' ? 1 : d < t[0] * 1.2 ? 1 : d < t[1] * 1.8 ? 2 : 3], i, k.sink); }
       L.shade.forEach(flush); }
   }
-  return Object.assign(out, { u, lists, pics, houses, place, choose, chooseCasters, hide, spots: S, texOf });
+  return Object.assign(out, { u, lists, pics, houses, place, choose, chooseCasters, hide, mirrorCards, crowns, spots: S, texOf });
 }

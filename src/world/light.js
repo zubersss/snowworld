@@ -1,16 +1,20 @@
 // The valley's light: one live sun with soft shadows close by, and Blender's baked light everywhere else.
 import * as THREE from 'three/webgpu';
-import { Fn, vec2, vec3, vec4, float, int, uniform, uniformArray, texture, texture3D, mix, max, min, abs, dot, clamp, sqrt, smoothstep, step, normalize, sin, cos, select, exp, time, screenCoordinate, If } from 'three/tsl';
+import { Fn, vec2, vec3, vec4, uv, float, int, uniform, uniformArray, texture, texture3D, mix, max, min, abs, dot, clamp, sqrt, smoothstep, step, normalize, sin, cos, select, exp, time, screenCoordinate, If } from 'three/tsl';
 
 const TOP = 1.2, HALF = 176, SIZE = 2048;
-export async function createLight(g, sky, name = 'sunset') {
-  const [info, air, sun3, groundMap, nearMap, place] = await Promise.all([g.json(`assets/sky/${name}.json`), g.bin(`assets/light/${name}_air.bin`), g.bin(`assets/light/${name}_sun.bin`), g.tex(`light_${name}_ground`, { repeat: false }), g.tex(`light_${name}_near`, { repeat: false }), g.json('assets/scene/place.json')]);
-  const vol = (buf, from, dims, fmt, type, C) => { const t = new THREE.Data3DTexture(new C(buf, from, dims[0] * dims[1] * dims[2] * (fmt === THREE.RedFormat ? 1 : 4)), ...dims); t.format = fmt; t.type = type; t.minFilter = t.magFilter = THREE.LinearFilter; t.wrapS = t.wrapT = t.wrapR = THREE.ClampToEdgeWrapping; t.unpackAlignment = 1; t.needsUpdate = true; return t; };
+export async function createLight(g, sky, names = ['sunset', 'night']) {
+  const load = name => Promise.all([g.json(`assets/sky/${name}.json`), g.bin(`assets/light/${name}_air.bin`), g.bin(`assets/light/${name}_sun.bin`), g.tex(`light_${name}_ground`, { repeat: false }), g.tex(`light_${name}_near`, { repeat: false })]);
+  const [place, ...sets] = await Promise.all([g.json('assets/scene/place.json'), ...names.map(load)]), [info, air, sun3] = sets[0];
+  // two times of day are mixed into one set of pictures, so everything that reads them reads one
+  const canvas = i => { const m = sets[0][i].image, t = new THREE.RenderTarget(m.width, m.height, { depthBuffer: false, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true }); return t; }, bakedRT = [canvas(3), canvas(4)], [groundMap, nearMap] = bakedRT.map(t => t.texture), hour = uniform(0);
+  const mixers = bakedRT.map((t, i) => { const m = new THREE.NodeMaterial(); m.depthTest = m.depthWrite = false; m.fragmentNode = Fn(() => { const a = texture(sets[0][3 + i], uv()).level(0), b = texture(sets[1][3 + i], uv()).level(0); return vec4(mix(a.rgb, b.rgb, hour), select(hour.lessThan(.5), a.a, b.a)); })(); return new THREE.QuadMesh(m); });
+  const vol = (buf, from, dims, fmt, type, C) => { const t = new THREE.Data3DTexture(new C(buf, from, dims[0] * dims[1] * dims[2] * (fmt === THREE.RedFormat ? 1 : 4)).slice(), ...dims); t.format = fmt; t.type = type; t.minFilter = t.magFilter = THREE.LinearFilter; t.wrapS = t.wrapT = t.wrapR = THREE.ClampToEdgeWrapping; t.unpackAlignment = 1; t.needsUpdate = true; return t; };
   const d = new Uint32Array(air, 0, 4), d2 = new Uint32Array(sun3, 0, 4), n = d[0] * d[1] * d[2] * 4;
   const upTex = vol(air, 16, [...d.slice(0, 3)], THREE.RGBAFormat, THREE.HalfFloatType, Uint16Array), downTex = vol(air, 16 + n * 2, [...d.slice(0, 3)], THREE.RGBAFormat, THREE.HalfFloatType, Uint16Array), sunTex = vol(sun3, 16, [...d2.slice(0, 3)], THREE.RedFormat, THREE.UnsignedByteType, Uint8Array);
-  const a = THREE.MathUtils.degToRad(info.az), e = THREE.MathUtils.degToRad(info.el), dir = new THREE.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e));
+  const dirs = sets.map(([i]) => { const a = THREE.MathUtils.degToRad(i.az), e = THREE.MathUtils.degToRad(i.el); return new THREE.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)); }), dir = dirs[0].clone();
   const near = place.near;                                 // x0, z0, x1, z1 of the finely baked ground
-  const u = { sunDir: uniform(dir), sun: uniform(new THREE.Vector3(...info.sun).divideScalar(Math.PI)), ambient: uniform(new THREE.Vector3(.79, .905, 1.09)), soft: uniform(2.2), frame: uniform(0), shadowMat: uniform(new THREE.Matrix4()), sway: uniform(1), frost: uniform(.8), fine: uniform(1), pixel: uniform(.0014), lift: uniform(0) };
+  const u = { sunDir: uniform(dir), sun: uniform(new THREE.Vector3(...info.sun).divideScalar(Math.PI)), flat: uniform(new THREE.Vector3(...info.sky).divideScalar(Math.PI)), ambient: uniform(new THREE.Vector3(.79, .905, 1.09)), soft: uniform(2.2), frame: uniform(0), shadowMat: uniform(new THREE.Matrix4()), sway: uniform(1), frost: uniform(.8), fine: uniform(1), pixel: uniform(.0014), lift: uniform(0), level: uniform(1) };
 
   // --- the sun's shadow picture: only drawn again when the view has moved --------------------------
   const target = new THREE.RenderTarget(SIZE, SIZE, { depthBuffer: true, type: THREE.UnsignedByteType, format: THREE.RedFormat, generateMipmaps: false }); const depth = new THREE.DepthTexture(SIZE, SIZE, THREE.FloatType); depth.compareFunction = THREE.LessEqualCompare; depth.minFilter = depth.magFilter = THREE.LinearFilter; target.depthTexture = depth;
@@ -59,7 +63,15 @@ export async function createLight(g, sky, name = 'sunset') {
   const airAt = (p, h) => { const c = cell(p, h, .5, 1.4, .74, d[2]), up = texture3D(upTex, c).level(0), dn = texture3D(downTex, c).level(0); const lift = vec3(.115, .125, .165).mul(u.lift); return { up: up.rgb.mul(u.ambient).add(lift), down: dn.rgb.mul(u.ambient).add(lift.mul(.62)), slant: vec2(up.a, dn.a) }; };
   // the same light read by the game itself, for the eye that gets used to the shade of the woods
   const H16 = v => { const e = (v >> 10) & 31, m = v & 1023; return e ? 2 ** (e - 15) * (1 + m / 1024) : m * 2 ** -24; }, upD = upTex.image.data, dnD = downTex.image.data, snD = sunTex.image.data;
-  const bright = (x, z, h) => { const at = (D, f0, f1, f2) => { const i = Math.min(D[0] - 1, Math.max(0, Math.floor((x + HALF) / (HALF * 2) * D[0]))), j = Math.min(D[1] - 1, Math.max(0, Math.floor((z + HALF) / (HALF * 2) * D[1]))), k = Math.min(D[2] - 1, Math.round((Math.sqrt(Math.max(h - f0, 0) * 4 * f2 + f1 * f1) - f1) / (2 * f2))); return (k * D[1] + j) * D[0] + i; }; const o = at(d, .5, 1.4, .74) * 4, q = at(d2, .3, .95, .36); return (H16(upD[o]) + H16(upD[o + 1]) + H16(upD[o + 2]) + H16(dnD[o]) + H16(dnD[o + 1]) + H16(dnD[o + 2])) / 6 + snD[q] / 255 * (info.sun[0] + info.sun[1] + info.sun[2]) / 3 / Math.PI * .5; };
+  const bright = (x, z, h) => { const at = (D, f0, f1, f2) => { const i = Math.min(D[0] - 1, Math.max(0, Math.floor((x + HALF) / (HALF * 2) * D[0]))), j = Math.min(D[1] - 1, Math.max(0, Math.floor((z + HALF) / (HALF * 2) * D[1]))), k = Math.min(D[2] - 1, Math.round((Math.sqrt(Math.max(h - f0, 0) * 4 * f2 + f1 * f1) - f1) / (2 * f2))); return (k * D[1] + j) * D[0] + i; }; const o = at(d, .5, 1.4, .74) * 4, q = at(d2, .3, .95, .36); return (H16(upD[o]) + H16(upD[o + 1]) + H16(upD[o + 2]) + H16(dnD[o]) + H16(dnD[o + 1]) + H16(dnD[o + 2])) / 6 + snD[q] / 255 * (u.sun.value.x + u.sun.value.y + u.sun.value.z) / 3 * .5; };
+  // --- the hour: 0 = the first time of day, 1 = the second. The sun sinks to nothing before the moon takes over -----
+  const half2 = sets.map(s => new Uint16Array(s[1], 16)), days = sets.map(s => new Uint8Array(s[2], 16)), L3 = i => sets[i][0].sky.reduce((x, y) => x + y) / 3, clock = { t: 0, level: 1, side: 0, job: null };
+  const blend = (t, now) => { // the pictures at once, the air a layer at a time over the next frames
+    hour.value = t; clock.t = t; const k = i => sets[i][0], side = t < .5 ? 0 : 1, f = side ? Math.min(1, (t - .5) * 2.6) : Math.max(0, 1 - t * 2.6), e = f * f * (3 - 2 * f), S = k(side).sun; u.sun.value.set(...S).multiplyScalar(e / Math.PI); u.flat.value.set(...k(0).sky.map((x, i) => (x + (k(1).sky[i] - x) * t) / Math.PI)); clock.level = 1 + (L3(1) / L3(0) - 1) * t; u.level.value = clock.level;
+    if (side !== clock.side) { clock.side = side; dir.copy(dirs[side]); snD.set(days[side]); sunTex.needsUpdate = true; centre.x = 1e9; }
+    const r = g.renderer, was = r.getRenderTarget(); bakedRT.forEach((x, i) => { r.setRenderTarget(x); mixers[i].render(r); }); r.setRenderTarget(was); clock.job = { t, i: 0 }; if (now) while (clock.job) step3();
+  };
+  const step3 = () => { const J = clock.job; if (!J) return; const row = d[0] * d[1] * 4, all = d[2] * 2; if (J.t === 0 || J.t === 1) { const s = half2[J.t]; upD.set(s.subarray(0, n)); dnD.set(s.subarray(n, n * 2)); J.i = all; } else { const k = J.i++, D = k < d[2] ? upD : dnD, o = (k % d[2]) * row, s = k * row, A = half2[0], B = half2[1], t = J.t, F = THREE.DataUtils.fromHalfFloat, H = THREE.DataUtils.toHalfFloat; for (let i = 0; i < row; i++) { const a = F(A[s + i]); D[o + i] = H(a + (F(B[s + i]) - a) * t); } } if (J.i >= all) { upTex.needsUpdate = downTex.needsUpdate = true; clock.job = null; } };
   const sunBaked = (p, h) => texture3D(sunTex, cell(p, h, .3, .95, .36, d2[2])).level(0).r;
   const ambient = (A, n) => mix(A.down, A.up, n.y.mul(.5).add(.5)).mul(max(float(1).add(dot(A.slant, n.xz).mul(.9)), .1));
   // baked light on the ground: rgb soft light, a = sun
@@ -74,5 +86,5 @@ export async function createLight(g, sky, name = 'sunset') {
     const rim = float(1).sub(max(dot(n, v), 0)).pow(4).mul(float(1).sub(rough)).mul(.5).add(spec); // sky seen in the surface at a low angle
     return direct.mul(u.sun).mul(sun).add(soft.mul(albedo.add(rim)).mul(ao));
   };
-  return { u, dir, info, near, shadow, own, contact, look, sunAt, sunFrom, sunBaked, bright, airAt, ambient, ground, shade, noise };
+  return { u, dir, info, near, clock, blend, step: step3, shadow, own, contact, look, sunAt, sunFrom, sunBaked, bright, airAt, ambient, ground, shade, noise };
 }

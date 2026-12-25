@@ -1,6 +1,6 @@
 // Every sound is made here from noise and simple tones: wind over the hill, boots in dry snow, the blast and its echo in the valley.
 export function createSound() {
-  let C = null, out, room, noise, soft, gather = null, last = 0, on = true; const R = Math.random;
+  let C = null, out, room, noise, soft, gather = null, breath = null, stream = null, storm = null, fall = null, last = 0, on = true; const R = Math.random;
   const start = () => {
     on = true; if (C) { C.resume?.().catch(() => {}); return; } const A = self.AudioContext ?? self.webkitAudioContext; if (!A) return; try { C = new A({ latencyHint: 'interactive' }); } catch { return; }
     const rate = C.sampleRate, squash = C.createDynamicsCompressor(); squash.threshold.value = -14; squash.ratio.value = 5; out = C.createGain(); out.gain.value = .9; out.connect(squash).connect(C.destination);
@@ -10,12 +10,24 @@ export function createSound() {
     // the valley's own voice: two slow winds, and very low under them a tone that never quite settles
     const bed = (f, q, g, sway, pace, pan) => { const s = C.createBufferSource(), b = C.createBiquadFilter(), v = C.createGain(), p = C.createStereoPanner(), l = C.createOscillator(), a = C.createGain(), a2 = C.createGain(); s.buffer = soft; s.loop = true; s.loopEnd = 8.5; s.playbackRate.value = .8 + R() * .3; b.type = 'bandpass'; b.frequency.value = f; b.Q.value = q; v.gain.value = g; p.pan.value = pan; l.frequency.value = pace; a.gain.value = f * sway; a2.gain.value = g * .6; l.connect(a).connect(b.frequency); l.connect(a2).connect(v.gain); s.connect(b).connect(v).connect(p).connect(out); s.start(0, R() * 5); l.start(); };
     bed(240, .7, .30, .4, .071, -.35); bed(620, 3.2, .085, .34, .043, .45); bed(1500, 7, .016, .22, .029, -.1);
+    // the gusts, and the river: both follow where he is
+    const loop = (type, f, q, rate2 = 1) => { const s = C.createBufferSource(), b = C.createBiquadFilter(), v = C.createGain(); s.buffer = rate2 > .99 ? noise : soft; s.loop = true; s.playbackRate.value = rate2 > .99 ? rate2 : 1; b.type = type; b.frequency.value = f; b.Q.value = q; v.gain.value = 0; s.connect(b).connect(v).connect(out); s.start(0, R() * 2); return { f: b.frequency, g: v.gain }; };
+    breath = [loop('bandpass', 380, .8, .5), loop('bandpass', 1900, 1.6)]; stream = [loop('bandpass', 520, .7), loop('bandpass', 1700, 1.1, 1.3), loop('lowpass', 170, .5, .5)];
+    storm = [loop('lowpass', 210, .9, .5), loop('bandpass', 700, 1.4, .5), loop('bandpass', 2600, 1.2)]; fall = [loop('bandpass', 620, .5), loop('highpass', 2200, .4, 1.1), loop('lowpass', 150, .5, .5)];
     const low = C.createGain(); low.gain.value = 0; low.gain.setTargetAtTime(.020, C.currentTime + 4, 6); for (const f of [73.4, 74.1, 110.3]) { const o = C.createOscillator(), g = C.createGain(); o.type = 'triangle'; o.frequency.value = f; g.gain.value = f > 100 ? .35 : .6; o.connect(g).connect(low); o.start(); } low.connect(out); low.connect(room);
   };
   const burst = (at, len, type, f0, f1, q, peak, attack, to, src = noise) => { const s = C.createBufferSource(), b = C.createBiquadFilter(), g = C.createGain(); s.buffer = src; b.type = type; b.Q.value = q; b.frequency.setValueAtTime(f0, at); b.frequency.exponentialRampToValueAtTime(f1, at + len); g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(peak, at + attack); g.gain.exponentialRampToValueAtTime(.0004, at + len); s.connect(b).connect(g); for (const d of to) g.connect(d); s.start(at, R() * 1.2); s.stop(at + len + .02); return g; };
   const ready = () => C && on && C.state === 'running';
   return {
     start, get running() { return !!C && C.state === 'running'; }, quiet(v) { on = !v; if (C) (v ? C.suspend() : C.resume()).catch(() => {}); },
+    /** how hard the air moves where he stands, 0 to 3; how near and how lively the river is, 0 to 1 */
+    wind(v) { if (!ready() || !breath) return; const t = C.currentTime; breath[0].g.setTargetAtTime(Math.min(.62, .30 * v * v), t, .35); breath[0].f.setTargetAtTime(260 + 330 * v, t, .5); breath[1].g.setTargetAtTime(Math.min(.05, .013 * v * v), t, .3); breath[1].f.setTargetAtTime(1500 + 900 * v, t, .4); },
+    river(near, lively) { if (!ready() || !stream) return; const t = C.currentTime, k = near * near; stream[0].g.setTargetAtTime(k * (.030 + .05 * lively), t, .4); stream[1].g.setTargetAtTime(k * (.008 + .030 * lively), t, .4); stream[2].g.setTargetAtTime(k * .30, t, .5); },
+    /** the whirlwind's roar and the water falling, 0 to 1 */
+    roar(v) { if (!ready() || !storm) return; const t = C.currentTime; storm[0].g.setTargetAtTime(v * .95, t, .25); storm[1].g.setTargetAtTime(v * v * .55, t, .25); storm[1].f.setTargetAtTime(420 + 620 * v, t, .3); storm[2].g.setTargetAtTime(v * v * .07, t, .25); },
+    pour(v) { if (!ready() || !fall) return; const t = C.currentTime; fall[0].g.setTargetAtTime(v * .16, t, .08); fall[1].g.setTargetAtTime(v * .045, t, .08); fall[2].g.setTargetAtTime(v * .60, t, .08); },
+    /** a body of water hitting the ground */
+    splash(p = 1) { if (!ready()) return; const t = C.currentTime, k = Math.min(1.6, p); const o = C.createOscillator(), g = C.createGain(); o.frequency.setValueAtTime(86, t); o.frequency.exponentialRampToValueAtTime(38, t + .3); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.42 * k, t + .012); g.gain.exponentialRampToValueAtTime(.001, t + .45); o.connect(g).connect(out); g.connect(room); o.start(t); o.stop(t + .5); burst(t, .5 * k, 'bandpass', 1100, 420, .6, .42 * k, .008, [out, room]); burst(t + .05, 1.0 * k, 'highpass', 2600, 1500, .4, .10 * k, .06, [out]); for (let i = 0; i < 9; i++) burst(t + .18 + R() * .7 * k, .05 + R() * .05, 'bandpass', 700 + R() * 1500, 500 + R() * 600, 6, .07 * k, .004, [out, room]); },
     /** a boot pressing dry snow: a run of tiny creaks and a dull weight */
     step(speed, side) { if (!ready()) return; const t = C.currentTime, k = Math.min(1, .35 + speed * .19), pan = C.createStereoPanner(); pan.pan.value = side ? .16 : -.16; pan.connect(out); const n = 5 + Math.floor(R() * 3), len = .15 - Math.min(.07, speed * .015); for (let i = 0; i < n; i++) { const a = t + len * (i / n) + R() * .012; burst(a, .034 + R() * .03, 'bandpass', 1500 + R() * 1900, 900 + R() * 700, 1.6 + R() * 2.2, k * (.055 + R() * .07), .003, [pan]); } burst(t, .11, 'lowpass', 260, 90, .5, k * .34, .006, [pan]); },
     /** the blast: a crack of pressed air, a long breath rolling away, twigs and snow hissing after it */

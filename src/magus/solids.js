@@ -8,7 +8,7 @@ export function createSolids(things, ground) {
     for (let i = L.from; i < L.from + L.n; i++) { const j = i * 6, s = S[j + 4], a = S[j + 3], c = Math.cos(a), n = Math.sin(a); if (r * s < .06) continue; add({ x: S[j] + (cx * c + cz * n) * s, z: S[j + 2] + (cz * c - cx * n) * s, r: Math.max(r * s, /^fir/.test(kind) ? 1.9 * s : 0), top: S[j + 1] + top * s }); }
   }
   const boxes = things.place.houses.map(h => ({ x: h.at[0], z: h.at[1], c: Math.cos(h.turn * Math.PI / 180), s: Math.sin(h.turn * Math.PI / 180), w: h.size[0] / 2 + .2, d: h.size[1] / 2 + .2, top: h.y + 6 }));
-  const near = (x, z) => cells.get(key(x, z)) ?? [], BODY = .30, WET = -.28;
+  const near = (x, z) => cells.get(key(x, z)) ?? [], BODY = .30, WET = -.78;
   const free = (x, z) => { for (const o of near(x, z)) if (Math.hypot(x - o.x, z - o.z) < o.r + BODY) return false; for (const b of boxes) { const u = x - b.x, v = z - b.z; if (Math.abs(u * b.c + v * b.s) < b.w + BODY && Math.abs(v * b.c - u * b.s) < b.d + BODY) return false; } return ground.height(x, z) > WET && Math.abs(x) < 160 && Math.abs(z) < 160; };
   return {
     free, near, boxes, 

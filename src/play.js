@@ -2,9 +2,10 @@
 // Also the camera: it hangs behind his shoulder with a weight of its own, and starts in the painting.
 import * as THREE from 'three/webgpu';
 import { wrap, smooth } from './magus/quat.js';
+import { createPowers } from './powers/index.js';
 
 const LN = Math.LN2 * 4, WALK = 1.45, RUN = 3.8;
-export function createPlay({ root, camera, light, ground, things, magus, solids, gusts, powder, marks, sound, film, view }) {
+export function createPlay({ root, camera, light, ground, things, magus, solids, gusts, powder, marks, sound, film, view, weather, water, hours, fx }) {
   const stick = document.createElement('div'); stick.className = 'stick'; stick.innerHTML = '<i></i>'; root.append(stick); const knob = stick.firstChild, keys = new Set();
   let on = false, move = null, look = null, used = 0, wx = 0, wz = 0, faceFor = 0, swap = 0, t = 0, auto = null, coil = 0;
   // camera: heading (0 = south, as his own), tilt, and the springs behind them
@@ -15,24 +16,31 @@ export function createPlay({ root, camera, light, ground, things, magus, solids,
   const down = e => { if (!on || (e.clientY < innerHeight * .2 && e.clientX > innerWidth * .8)) return; e.preventDefault?.(); used++; if (e.clientX < innerWidth * .45 && !move) { move = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0 }; stick.style.transform = `translate(${e.clientX}px,${e.clientY}px)`; stick.classList.add('on'); knob.style.transform = ''; } else if (!look) look = { id: e.pointerId, x: e.clientX, y: e.clientY, far: 0, t: 0, raised: false }; };
   const drag = e => {
     if (move?.id === e.pointerId) { let x = e.clientX - move.x, y = e.clientY - move.y, l = Math.hypot(x, y), m = 52; if (l > m) { x *= m / l; y *= m / l; } move.dx = x / m; move.dy = y / m; knob.style.transform = `translate(${x}px,${y}px)`; }
-    else if (look?.id === e.pointerId) { const x = e.clientX - look.x, y = e.clientY - look.y; look.far += Math.hypot(x, y); look.x = e.clientX; look.y = e.clientY; if (look.far > 10 || look.raised) { cam.va -= x * .0052; cam.vp -= y * .0040; cam.idle = 0; } }
+    else if (look?.id === e.pointerId) { const x = e.clientX - look.x, y = e.clientY - look.y; look.far += Math.hypot(x, y); look.x = e.clientX; look.y = e.clientY; if (look.raised) { look.sx += x; look.sy += y; const l = Math.hypot(look.sx, look.sy); if (l > 74) { look.sx *= 74 / l; look.sy *= 74 / l; } if (l > 30) { const X = look.sx / l, Y = -look.sy / l, s = Math.sin(cam.a), c = Math.cos(cam.a); send(s * Y - c * X, c * Y + s * X); } } else if (look.far > 10) { cam.va -= x * .0052; cam.vp -= y * .0040; cam.idle = 0; } }
   };
-  const up = e => { if (move?.id === e.pointerId) { move = null; stick.classList.remove('on'); } if (look?.id === e.pointerId) { const l = look; look = null; if (e.type !== 'pointercancel') { if (l.raised) cast(2); else if (l.far < 14 && l.t < .45) cast(1); } else if (l.raised) lower(); } };
+  const up = e => { if (move?.id === e.pointerId) { move = null; stick.classList.remove('on'); } if (look?.id === e.pointerId) { const l = look; look = null; if (e.type !== 'pointercancel') { if (l.raised) let_go(); else if (l.far < 14 && l.t < .45) cast(1); } else if (l.raised) lower(); } };
   root.addEventListener('pointerdown', down); addEventListener('pointermove', drag); addEventListener('pointerup', up); addEventListener('pointercancel', up);
-  addEventListener('keydown', e => { if (!e.repeat && on) { used++; if (e.code === 'Space') cast(1); if (e.code === 'KeyF') raise(); } keys.add(e.code); }); addEventListener('keyup', e => { keys.delete(e.code); if (on && e.code === 'KeyF' && act?.kind === 'raise') cast(2); });
+  addEventListener('keydown', e => { if (!e.repeat && on) { used++; if (e.code === 'Space') cast(1); if (e.code === 'KeyF') raise(); } keys.add(e.code); }); addEventListener('keyup', e => { keys.delete(e.code); if (on && e.code === 'KeyF' && powers.held) let_go(); });
 
   // --- casting --------------------------------------------------------------------------------------
   const { db, body, walker } = magus, FLING = db.gesture('fling'), RAISE = db.gesture('raise_'), g = { frame: 0, part: 0, weight: 0 }, aim = { yaw: 0, pitch: 0, weight: 0, look: 0 }; let act = null;
   const dirOf = () => [Math.sin(cam.a), Math.cos(cam.a)];
-  function raise() { if (act?.kind === 'raise') return; act = { kind: 'raise', t: 0 }; body.hold([0, 1], 'claw'); sound.gather(true); buzz(12); }
-  function lower() { sound.gather(false); if (act?.kind === 'raise') { act = { kind: 'lower', t: 0, w: g.weight }; body.hold([0, 1], 'rest'); } }
+  const powers = createPowers({ root, camera, ground, gusts, weather, sound, fx, water, marks, buzz, shake: v => { cam.shake = Math.min(1, Math.max(cam.shake, v)); } });
+  function raise() { if (act?.kind === 'raise') return; powers.close(); powers.press(walker.s, cam.a); act = { kind: 'raise', t: 0 }; body.hold([0, 1], 'claw'); sound.gather(true); buzz(12); }
+  /** the thumb slides while a cast is held: both hands throw it that way */
+  function send(dx, dz) { const k = powers.slide(dx, dz); if (!k) return; fling(dx, dz, 1.6, true); cam.vk += 4.4; }
+  function let_go() { powers.release(); lower(); }
+  function lower() { sound.gather(false); if (powers.held) powers.release(); if (act?.kind === 'raise') { act = { kind: 'lower', t: 0, w: g.weight }; body.hold([0, 1], 'rest'); } }
   function cast(power) {
-    const s = walker.s, [dx, dz] = dirOf(); if (act?.kind === 'cast' && act.t < .28) return false; const strong = power > 1 ? 1 + Math.min(1, coil) : 1; swap ^= 1; act = { kind: 'cast', t: 0, power: strong, both: power > 1, side: swap, dx, dz, w: g.weight }; sound.gather(false); body.hold(power > 1 ? [0, 1] : [swap], 'open'); faceFor = .9; coil = 0;
-    gusts.cast(s.x + dx * .55, s.z + dz * .55, dx, dz, strong); sound.blast(strong); buzz(power > 1 ? [28, 30, 70, 40, 24] : [16, 24, 34]); cam.vk += 2.1 + strong * 1.3; cam.shake = Math.min(1, cam.shake + .28 + strong * .22); magus.u.glow.value = 1; faceYaw = Math.atan2(dx, dz); return true;
+    const s = walker.s, [dx, dz] = dirOf(); if (act?.kind === 'cast' && act.t < .28) return false; powers.close(); const p = powers.tap(s, cam.a, power > 1 ? 2.2 : 1), strong = Math.min(2, p); buzz(power > 1 ? [28, 30, 70, 40, 24] : [16, 24, 34]); cam.vk += 2.1 + strong * 1.3; cam.shake = Math.min(1, cam.shake + .28 + strong * .22); fling(dx, dz, strong, power > 1); return true;
+  }
+  function fling(dx, dz, strong, both) {
+    const power = both ? 2 : 1; swap ^= 1; act = { kind: 'cast', t: 0, power: strong, both: power > 1, side: swap, dx, dz, w: g.weight }; sound.gather(false); body.hold(power > 1 ? [0, 1] : [swap], 'open'); faceFor = .9; coil = 0;
+    magus.u.glow.value = 1; faceYaw = Math.atan2(dx, dz);
   }
   let faceYaw = 0, held = ''; const arm = body.arms;
   function gestures(dt) {
-    coil = act?.kind === 'raise' ? Math.min(1, coil + dt / 1.1) : coil; aim.pitch = cam.p + .17; aim.yaw = act?.kind === 'cast' ? faceYaw : cam.a; for (const a of arm) a.k = 0; let W = 0;
+    coil = act?.kind === 'raise' ? powers.charge : coil * Math.exp(-dt * 4); aim.pitch = cam.p + .17; aim.yaw = act?.kind === 'cast' ? faceYaw : cam.a; for (const a of arm) a.k = 0; let W = 0;
     if (act) {
       const a = act; a.t += dt;
       if (a.kind === 'cast') { // the arm is thrown forward within a tenth of a second, held against the air, and let fall
@@ -50,11 +58,11 @@ export function createPlay({ root, camera, light, ground, things, magus, solids,
   const trail = [1e9, 0]; magus.onstep = (i, x, z, s) => { const y = ground.height(x, z); marks.step(x, z, s.yaw + (i ? -.09 : .09), i, .95); const k = Math.min(1, s.speed / 3); powder.kick(x, y, z, s.vx, s.vz, 3 + Math.round(k * 5)); sound.step(s.speed, i); cam.jolt -= .006 + k * .02; if (s.speed > 2.6) buzz(6); };
 
   const springTo = (x, v, goal, dt, half) => { const y = LN / half / 2, j0 = x - goal, j1 = v + j0 * y, e = Math.exp(-y * dt); return [e * (j0 + j1 * dt) + goal, e * (v - j1 * y * dt)]; };
-  const air = [0, 0];
+  const air = [0, 0]; let gustHere = 0;
   function world(dt) { // wind and blasts on his clothes; the marks and the flying snow
-    const s = walker.s; gusts.update(dt); gusts.at(s.x, s.z, air); const sway = 1 + .35 * Math.sin(t * .7) + .2 * Math.sin(t * 1.9); magus.air[0] = things.u.gust.value.x * 1.2 * sway + air[0] * 2.4; magus.air[2] = things.u.gust.value.y * 1.2 * sway + air[1] * 2.4; magus.air[1] = coil * (act?.kind === 'raise' ? 2.2 : 0) + Math.hypot(air[0], air[1]) * .35;
+    const s = walker.s; gusts.update(dt); gusts.at(s.x, s.z, air); const sway = 1 + .25 * Math.sin(t * .7) + .2 * Math.sin(t * 1.9), W = [0, 0]; gustHere = weather.airAt(s.x, s.z, W); magus.air[0] = W[0] * 1.7 * sway + air[0] * 2.4; magus.air[2] = W[1] * 1.7 * sway + air[1] * 2.4; sound.wind(weather.u.strength.value * (.32 + 1.25 * gustHere)); const rd = ground.riverDist(s.x, s.z), rf = water.flowAt(s.x, s.z); sound.river(Math.max(0, 1 - Math.max(0, rd) / 34) * Math.exp(-Math.max(0, ground.height(s.x, s.z) - 4) / 9), Math.min(1, Math.hypot(rf[0], rf[1]))); magus.air[1] = coil * (act?.kind === 'raise' ? 2.2 : 0) + Math.hypot(air[0], air[1]) * .35;
     if (Math.hypot(s.x - trail[0], s.z - trail[1]) > .22) { if (trail[0] < 1e8) marks.hem(s.x - Math.sin(s.yaw) * .22, s.z - Math.cos(s.yaw) * .22, .26); trail[0] = s.x; trail[1] = s.z; } for (const b of gusts.live) if (b && b.t < 2.2 && b.front < 15) { b.laid ??= .8; while (b.laid < b.front) { const w = (b.width + b.laid * .42) * 1.5; marks.comb(b.x + b.dx * b.laid, b.z + b.dz * b.laid, Math.atan2(b.dx, b.dz), w, 1.8, .62 * Math.max(.15, 1 - b.laid / 15), b.laid); b.laid += .9; } }
-    things.u.man.value.set(s.x, ground.height(s.x, s.z), s.z, .75); marks.update(s.x, s.z); powder.update(dt);
+    things.u.man.value.set(s.x, ground.height(s.x, s.z), s.z, .75); marks.update(s.x, s.z); powder.update(dt); water.update(dt, s.x + Math.sin(cam.a) * 9, s.z + Math.cos(cam.a) * 9, s);
   }
   function follow(dt) {
     const s = walker.s, moving = s.speed > .4; cam.idle += dt; const calm = Math.exp(-dt * 17); cam.a += cam.va * (1 - calm); cam.p += cam.vp * (1 - calm); cam.va *= calm; cam.vp *= calm; cam.p = Math.max(-1.05, Math.min(.55, cam.p));
@@ -69,7 +77,7 @@ export function createPlay({ root, camera, light, ground, things, magus, solids,
   }
   // the eye gets used to the dark of the woods; in the open, and so in the painting, nothing changes
   const EXPOSURE = film.u.exposure.value; let open = 1;
-  const eyes = (dt, now) => { const s = walker.s, x = s.x, z = s.z, a = light.bright, L = (a(x, z, 1.5) + a(x, z, 4) + a(x + Math.sin(cam.a) * 6, z + Math.cos(cam.a) * 6, 2) + a(camera.position.x, camera.position.z, 2)) / 4, want = Math.max(1, Math.min(2, (.46 / Math.max(.01, L)) ** .42)); open = now ? want : open + (want - open) * (1 - Math.exp(-dt * .9)); film.u.exposure.value = EXPOSURE * (1 + (open - 1) * cam.mix * .85); light.u.lift.value = (open - 1) * cam.mix; };
+  const eyes = (dt, now) => { const s = walker.s, x = s.x, z = s.z, a = light.bright, L = (a(x, z, 1.5) + a(x, z, 4) + a(x + Math.sin(cam.a) * 6, z + Math.cos(cam.a) * 6, 2) + a(camera.position.x, camera.position.z, 2)) / 4, r = .46 * light.clock.level / Math.max(.01, L), want = r > 1 ? Math.min(2, r ** .42) : Math.max(.72, r ** .20); film.u.dazzle.value = 1 + (Math.max(.10, Math.min(1, r * 1.25)) - 1) * cam.mix; open = now ? want : open + (want - open) * (1 - Math.exp(-dt * .9)); film.u.exposure.value = EXPOSURE * (1 + (open - 1) * cam.mix * .85); light.u.lift.value = Math.max(0, open - 1) * cam.mix * light.clock.level; const glow = Math.min(1, L / (.62 * light.clock.level)); film.u.mistLight.value += (glow - film.u.mistLight.value) * (now ? 1 : 1 - Math.exp(-dt * .8)); };
   const settle = () => { const s = walker.s; Object.assign(cam, { x: s.x, z: s.z, y: ground.height(s.x, s.z) + 1.52, vx: 0, vy: 0, vz: 0, va: 0, vp: 0, kick: 0, vk: 0, shake: 0, jolt: 0, far: 4.5, side: .52, room: 1, fov: 0, idle: 9 }); };
   const HOME = [-109.0, 4.2, 1.62];
   // the walk used by the speed test: down the trodden path and back, running, with a blast now and then
@@ -77,19 +85,19 @@ export function createPlay({ root, camera, light, ground, things, magus, solids,
   const pilot = dt => { const s = walker.s, p = ROUTE[leg % ROUTE.length], x = p[0] - s.x, z = p[1] - s.z, l = Math.hypot(x, z); if (l < 1.6) leg++; beat += dt; if (beat > 2.6) { beat = 0; cast(leg % 3 ? 1 : 2); } return [x / l * RUN, z / l * RUN]; };
   settle();
   return {
-    cam, solids, get act() { return act; }, cast, raise, lower, ROUTE,
-    set on(v) { on = v; if (!v) { move = look = null; stick.classList.remove('on'); lower(); } }, get on() { return on; }, set auto(v) { auto = v; if (v) { used++; cam.mix = 1; } }, get auto() { return auto; },
+    cam, solids, powers, raise, let_go, send, get act() { return act; }, cast, lower, ROUTE,
+    set on(v) { on = v; powers.show(v); if (!v) { move = look = null; stick.classList.remove('on'); lower(); } }, get on() { return on; }, set auto(v) { auto = v; if (v) { used++; cam.mix = 1; } }, get auto() { return auto; },
     /** back to the painting: he stands on the path, the camera in the painter's place */
-    home() { act = null; coil = 0; used = 0; leg = 0; beat = 0; cam.mix = 0; cam.a = 1.427; cam.p = -.17; move = look = null; magus.gesture = magus.aim = null; for (const a of arm) a.k = 0; magus.set(...HOME); settle(); trail[0] = 1e9; marks.clear(); marks.update(HOME[0], HOME[1]); for (let i = 0; i < 9; i++) { const k = i * .66 + .5, side = i & 1, bend = Math.sin(k * .55) * .30; marks.step(HOME[0] - k * 1.0 + (side ? -.03 : .03), HOME[1] + bend + k * .10 + (side ? .13 : -.13), 1.62 + (side ? -.09 : .09), side, .95); marks.hem(HOME[0] - k, HOME[1] + bend + k * .10, .26); } for (const x of gusts.live) if (x) x.t = 9; follow(1 / 30); eyes(1, true); film.cut(); },
+    home() { powers.clear(); act = null; coil = 0; used = 0; leg = 0; beat = 0; cam.mix = 0; cam.a = 1.427; cam.p = -.17; move = look = null; magus.gesture = magus.aim = null; for (const a of arm) a.k = 0; magus.set(...HOME); settle(); trail[0] = 1e9; marks.clear(); marks.update(HOME[0], HOME[1]); for (let i = 0; i < 9; i++) { const k = i * .66 + .5, side = i & 1, bend = Math.sin(k * .55) * .30; marks.step(HOME[0] - k * 1.0 + (side ? -.03 : .03), HOME[1] + bend + k * .10 + (side ? .13 : -.13), 1.62 + (side ? -.09 : .09), side, .95); marks.hem(HOME[0] - k, HOME[1] + bend + k * .10, .26); } for (const x of gusts.live) if (x) x.t = 9; follow(1 / 30); eyes(1, true); film.cut(); },
     update(dt) {
-      t += dt; let gx = 0, gz = 0;
+      t += dt; weather.update(dt); hours.update(dt); let gx = 0, gz = 0;
       if (auto) [gx, gz] = pilot(dt); else if (on) {
         let dx = move?.dx ?? 0, dy = move?.dy ?? 0, fast = false; if (keys.size) { const k = c => keys.has(c) ? 1 : 0, X = k('KeyD') - k('KeyA'), Y = k('KeyS') - k('KeyW'), l = Math.hypot(X, Y); if (l) { dx = X / l * .85; dy = Y / l * .85; fast = keys.has('ShiftLeft'); } }
         const l = Math.hypot(dx, dy), v = l < .12 ? 0 : fast || l > .93 ? RUN : WALK * smooth(.05, .6, l); if (v) { const x = dx / l, y = -dy / l, fx = Math.sin(cam.a), fz = Math.cos(cam.a); wx = (fx * y - fz * x) * v; wz = (fz * y + fx * x) * v; } else wx = wz = 0; gx = wx; gz = wz;
-        if (look) { look.t += dt; if (!look.raised && look.t > .30 && look.far < 14) { look.raised = true; raise(); } }
+        if (look) { look.t += dt; if (!look.raised && look.t > .30 && look.far < 14) { look.raised = true; look.sx = look.sy = 0; raise(); } }
       }
-      if (act?.kind === 'raise') { gx *= .35; gz *= .35; } faceFor = Math.max(0, faceFor - dt); const face = faceFor > 0 || act?.kind === 'raise' ? (act?.kind === 'cast' ? faceYaw : cam.a) : null;
-      gestures(dt); magus.update(dt, gx, gz, face, solids.block); world(dt); follow(dt); eyes(dt);
+      { const deep = .06 - ground.height(walker.s.x, walker.s.z), k = deep > .05 ? 1 - .62 * Math.min(1, deep / .7) : 1; gx *= k; gz *= k; } if (act?.kind === 'raise') { gx *= .35; gz *= .35; } faceFor = Math.max(0, faceFor - dt); const face = faceFor > 0 || act?.kind === 'raise' ? (act?.kind === 'cast' ? faceYaw : cam.a) : null;
+      powers.update(dt, t, walker.s, cam.a); gestures(dt); magus.update(dt, gx, gz, face, solids.block); world(dt); follow(dt); eyes(dt);
     },
   };
 }

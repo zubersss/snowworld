@@ -2,9 +2,13 @@ import * as THREE from 'three/webgpu';
 import { createGfx } from './gfx.js';
 import { createSky } from './world/sky.js';
 import { createLight } from './world/light.js';
-import { createGround } from './world/ground.js';
+import { createGround, LEVEL } from './world/ground.js';
+import { createWater } from './world/water.js';
+import { createMirror } from './world/mirror.js';
 import { createThings } from './world/things.js';
 import { createAir } from './world/air.js';
+import { createWeather } from './world/weather.js';
+import { createHours } from './world/hours.js';
 import { createFilm } from './film.js';
 import { createGovernor } from './governor.js';
 import { createMagus } from './magus/magus.js';
@@ -12,6 +16,7 @@ import { createPlay } from './play.js';
 import { createSolids } from './magus/solids.js';
 import { createMarks } from './magus/marks.js';
 import { createGusts, createPowder } from './world/gusts.js';
+import { createEffects } from './powers/effects.js';
 import { createSound } from './sound.js';
 import { createBench, PLAN } from './test/bench.js';
 import { show, asText } from './test/report.js';
@@ -27,14 +32,14 @@ let writing = false, queued = null, savedOk = false;
 async function push(r) { if (!db) return; queued = r; if (writing) return; writing = true; while (queued) { const x = JSON.parse(JSON.stringify(queued)); queued = null; try { await db.doc('runs/' + x.id).set(x); savedOk = true; } catch (e) { savedOk = false; note('save: ' + (e?.message ?? e)); } } writing = false; }
 const save = (r, small) => { r.errors = errors; try { localStorage.setItem(KEY, JSON.stringify(r)); } catch { /* full or off */ } if (!small) push(r); };
 
-let g, scene, camera, sky, light, ground, things, air, film, magus, view, governor, bench, play, gusts, powder, marks, facts, mode = 'load', loadSeconds;
+let g, scene, camera, sky, light, ground, things, air, film, magus, water, mirror, weather, hours, view, governor, bench, play, gusts, powder, marks, facts, mode = 'load', loadSeconds;
 const sound = createSound(), setView = () => { const [x, z] = view.eye; camera.position.set(x, view.y, z); camera.lookAt(view.at[0], view.atY, view.at[1]); camera.updateMatrixWorld(true); };
 // a wide phone sees what the painting sees; a narrow one keeps the oak, the path and the hamlet
 const size = () => { const w = innerWidth, h = innerHeight; if (!w || !h) return; g.renderer.setPixelRatio(Math.min(devicePixelRatio * (q.has('ss') ? +q.get('ss') : 1), 1080 / Math.min(w, h))); g.renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w > h ? view.fov : 58; camera.updateProjectionMatrix(); film.cut(); };
 const D = new THREE.Vector3(), P = new THREE.Vector3();
 function draw() {
   camera.getWorldDirection(D); D.y = 0; D.normalize(); const { x, z } = camera.position, fresh = light.shadow.follow(P.set(x, ground.height(x, z), z), D);
-  things.choose(camera); air.follow(camera); if (fresh) { things.chooseCasters(camera.position); light.shadow.draw(); } magus.draw(camera); film.render();
+  things.choose(camera); air.follow(camera); if (fresh) { things.chooseCasters(camera.position); light.shadow.draw(); } magus.draw(camera); mirror.draw(camera, film.size); film.render();
 }
 
 async function boot() {
@@ -42,11 +47,11 @@ async function boot() {
   g.onprogress = v => { $('load').firstElementChild.style.width = v * 100 + '%'; };
   scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(40, 1, .12, 18000);
   if (g.gpu) { const d = g.renderer.backend.device; d.lost.then(i => { note('device lost: ' + i.message); $('hud').hidden = false; $('hud').firstElementChild.textContent = 'The graphics chip stopped. Reload the page to go on.'; }); d.addEventListener('uncapturederror', e => note(e.error.message)); }
-  sky = await createSky(g, scene); light = await createLight(g, sky); sky.u.sunDir.value.copy(light.dir); marks = createMarks(g); gusts = createGusts(); ground = await createGround(g, scene, sky, light, marks); things = await createThings(g, scene, sky, light, ground, gusts);
-  view = things.place.view; film = createFilm(g, scene, camera, sky, light, ground, gusts); magus = await createMagus(g, scene, sky, light, ground, film); air = createAir(g, scene, sky, light, things, things.texOf.leaf[0], film, ground, gusts); powder = createPowder(scene, sky, light, ground, film, gusts); governor = createGovernor({ g, film, things }); let t; addEventListener('resize', () => { clearTimeout(t); t = setTimeout(size, 120); }); play = createPlay({ root: $('pad'), camera, light, ground, things, magus, solids: createSolids(things, ground), gusts, powder, marks, sound, film, view }); size(); play.home(); setView();
+  sky = await createSky(g, scene); light = await createLight(g, sky); sky.u.sunDir.value = light.dir; marks = createMarks(g); gusts = createGusts(); weather = createWeather(); ground = await createGround(g, scene, sky, light, marks); things = await createThings(g, scene, sky, light, ground, gusts, weather); water = await createWater(g, scene, sky, light, ground, LEVEL, weather); mirror = createMirror(g, ground, things, LEVEL, water.mirror); 
+  view = things.place.view; film = createFilm(g, scene, camera, sky, light, ground, gusts, weather); hours = createHours({ sky, light, film }); hours.set(q.has('time') ? +q.get('time') : 0); magus = await createMagus(g, scene, sky, light, ground, film); powder = createPowder(scene, sky, light, ground, film, gusts); air = createAir(g, scene, sky, light, things, things.texOf.leaf[0], film, ground, gusts, weather); const fx = createEffects({ scene, sky, light, ground, film, gusts, weather }); governor = createGovernor({ g, film, things }); let t; addEventListener('resize', () => { clearTimeout(t); t = setTimeout(size, 120); }); play = createPlay({ root: $('pad'), camera, light, ground, things, magus, solids: createSolids(things, ground), gusts, powder, marks, sound, film, view, weather, water, hours, fx }); size(); play.home(); setView();
   if (q.has('scale')) { film.scale = +q.get('scale'); things.u.lod = +(q.get('lod') ?? 1); governor.step = () => {}; } if (q.has('quick')) g.quickMs = +q.get('quick') || 60;
   bench = createBench({ g, film, things, governor, camera, draw, play, magus }); facts = await g.facts(); draw();
-  Object.assign(self, { dbg: { g, scene, camera, sky, light, ground, things, air, film, magus, governor, bench, play, gusts, powder, marks, sound, THREE, errors, frame: draw, setView, asText } }); loadSeconds = (performance.now() - began) / 1000; mode = 'idle'; let was = 0;
+  Object.assign(self, { dbg: { g, scene, camera, sky, light, ground, things, air, film, magus, governor, bench, play, gusts, powder, marks, sound, water, mirror, weather, hours, THREE, errors, frame: draw, setView, asText } }); loadSeconds = (performance.now() - began) / 1000; mode = 'idle'; let was = 0;
   const tick = now => { requestAnimationFrame(tick); if (self.pause || mode === 'test' || mode === 'load' || !governor.due(now)) return; const dt = Math.min(.05, (now - was) / 1000); was = now; play.update(dt); g.renderer.info.reset(); draw(); governor.sent(); governor.step(); self.drawn = (self.drawn ?? 0) + 1; };
   requestAnimationFrame(tick); intro();
 }

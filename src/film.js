@@ -6,17 +6,17 @@ import { SLOTS } from './world/gusts.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 
 const halton = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
-export function createFilm(g, scene, camera, sky, light, ground, gusts) {
+export function createFilm(g, scene, camera, sky, light, ground, gusts, weather) {
   const R = g.renderer; R.outputColorSpace = THREE.LinearSRGBColorSpace; R.toneMapping = THREE.NoToneMapping;
   const small = g.gpu && R.backend.device.features.has('rg11b10ufloat-renderable');
   const rt = (depth, type = THREE.HalfFloatType, format = THREE.RGBAFormat) => { const t = new THREE.RenderTarget(4, 4, { type, format, depthBuffer: depth, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false }); if (depth) { t.depthTexture = new THREE.DepthTexture(4, 4, THREE.FloatType); } return t; };
-  const shot = rt(true); if (small) shot.texture.internalFormat = 'rg11b10ufloat'; const rays = rt(false), past = [rt(false), rt(false)];
+  const shot = rt(true); if (small) shot.texture.internalFormat = 'rg11b10ufloat'; const rays = rt(false), fogs = rt(false), past = [rt(false), rt(false)];
   const u = {
-    exposure: uniform(1 / .19), shafts: uniform(.0005), bloom: uniform(.07), contrast: uniform(1.2), sat: uniform(1.18), vignette: uniform(.20), sharpen: uniform(.45), hold: uniform(1),
+    exposure: uniform(1 / .19), shafts: uniform(.0005), bloom: uniform(.07), dazzle: uniform(1), contrast: uniform(1.2), sat: uniform(1.18), vignette: uniform(.20), sharpen: uniform(.45), hold: uniform(1),
     shadow: uniform(new THREE.Vector3(.190, .172, .236)), light: uniform(new THREE.Vector3(1.0, .99, .97)),
-    size: uniform(new THREE.Vector2(4, 4)), out: uniform(new THREE.Vector2(4, 4)), jitter: uniform(new THREE.Vector2()), invProj: uniform(new THREE.Matrix4()), proj: uniform(new THREE.Matrix4()), world: uniform(new THREE.Matrix4()), prevView: uniform(new THREE.Matrix4()), prevProj: uniform(new THREE.Matrix4()), view: uniform(new THREE.Matrix4()), eye: uniform(new THREE.Vector3()), fresh: uniform(1), young: uniform(1), man: uniform(new THREE.Vector4(0, -1e4, 0, .1)), manWas: uniform(new THREE.Matrix4()),
+    size: uniform(new THREE.Vector2(4, 4)), out: uniform(new THREE.Vector2(4, 4)), jitter: uniform(new THREE.Vector2()), invProj: uniform(new THREE.Matrix4()), proj: uniform(new THREE.Matrix4()), world: uniform(new THREE.Matrix4()), prevView: uniform(new THREE.Matrix4()), prevProj: uniform(new THREE.Matrix4()), view: uniform(new THREE.Matrix4()), eye: uniform(new THREE.Vector3()), fresh: uniform(1), mistLight: uniform(1), beam: uniform(new THREE.Vector3(1, .82, .64)), mistTint: uniform(new THREE.Vector3(.92, .95, 1.03)), young: uniform(1), man: uniform(new THREE.Vector4(0, -1e4, 0, .1)), manWas: uniform(new THREE.Matrix4()),
   };
-  const colour = texture(shot.texture), depth = texture(shot.depthTexture), beam = texture(rays.texture), old = texture(past[0].texture), done = texture(past[1].texture);
+  const colour = texture(shot.texture), depth = texture(shot.depthTexture), beam = texture(rays.texture), fog = texture(fogs.texture), old = texture(past[0].texture), done = texture(past[1].texture);
   const pass = node => { const m = new THREE.NodeMaterial(); m.depthTest = m.depthWrite = false; m.fragmentNode = node; return new THREE.QuadMesh(m); };
 
   // --- sun shafts: a march through the haze, asking at each step whether the sun gets there ------------
@@ -31,12 +31,28 @@ export function createFilm(g, scene, camera, sky, light, ground, gusts) {
     const k = max(dot(dir, light.u.sunDir), 0), phase = k.pow(6).mul(1.6).add(k.pow(2).mul(.35)).add(.05); return vec4(sum.mul(phase).mul(u.shafts).mul(select(far.greaterThan(9000), float(.08), float(1))), 0, 0, 1);
   })());
 
+  // --- mist: how much of it lies between the eye and four distances, whatever stands in the way. Read back with the true distance of
+  // each pixel, so its edges stay sharp although the march itself is small --------------------------------
+  const REACH = [7, 22, 60, 170], thick = Fn(([q]) => {
+    const land = texture(ground.heightTex, ground.mapUV(q.xz)).level(0), h = q.y.sub(max(land.r, .06)).toVar(), W = weather.u, b = q.xz.sub(W.blow.xz.mul(1.6)), n = texture(weather.tex, b.div(74).add(q.y.mul(.013))).level(0).g.mul(.62).add(texture(weather.tex, b.div(23).add(vec2(W.blow.x.mul(.02), q.y.mul(.045)))).level(0).g.mul(.38));
+    const m = W.mist, lie = exp(max(h, 0).div(m.mul(3.4).add(.9)).negate()), deep = exp(max(q.y, 0).div(W.top).negate()), patchy = smoothstep(mix(float(.52), float(.18), m), mix(float(.80), float(.62), m), n), steam = exp(max(h, 0).mul(-.9)).mul(smoothstep(7, -2, land.g)).mul(.045);
+    const torn = select(gusts.on.greaterThan(.5), exp(gusts.felt(q).length().mul(-.9)), float(1));
+    return m.mul(m).mul(m).mul(.115).mul(lie.mul(.55).add(deep.mul(.45)).add(m.mul(.18))).mul(patchy).add(steam.mul(patchy.mul(.8).add(.2)).mul(m.mul(.8).add(.45))).mul(torn).mul(smoothstep(-.6, .1, h));
+  });
+  const fogPass = pass(Fn(() => {
+    const p = uv(), far = u.world.mul(vec4(getViewPosition(p, float(.5), u.invProj), 1)).xyz.sub(u.eye), dir = normalize(far), q = light.noise(), sum = float(0).toVar(), at = [];
+    for (let k = 0; k < 4; k++) { const a = k ? REACH[k - 1] : .6, l = (REACH[k] - a) / 4; for (let i = 0; i < 4; i++) sum.addAssign(thick(u.eye.add(dir.mul(q.add(i).mul(l).add(a)))).mul(l)); at.push(sum.toVar()); } return vec4(at[0], at[1], at[2], at[3]);
+  })());
+  /** Mist in front of something at distance d on the screen point p: x = how much still comes through. */
+  const through = Fn(([p, d]) => { const f = fog.sample(p).level(0), t = float(0).toVar(), a = [0, f.x, f.y, f.z, f.w], D = [.6, ...REACH]; t.assign(f.w.add(min(max(d.sub(170), 0), 260).mul(max(f.w.sub(f.z), 0).div(110)))); for (let k = 3; k >= 0; k--) t.assign(select(d.lessThan(D[k + 1]), mix(a[k] || float(0), a[k + 1], d.sub(D[k]).div(D[k + 1] - D[k]).clamp(0, 1)), t)); return exp(t.negate()); });
+
   // --- gathering over time ----------------------------------------------------------------------------
-  const sun = vec3(1, .82, .64), weigh = c => c.div(max(c.r, max(c.g, c.b)).add(1)), unweigh = c => c.div(max(float(1).sub(max(c.r, max(c.g, c.b))), .002));
+  const sun = u.beam, weigh = c => c.div(max(c.r, max(c.g, c.b)).add(1)), unweigh = c => c.div(max(float(1).sub(max(c.r, max(c.g, c.b))), .002));
   const gather = pass(Fn(() => {
-    const p = uv(), at = p.mul(u.size), tapF = at.sub(vec2(.5).add(u.jitter)).round().toVar(), top = u.size.sub(1), load = o => colour.load(ivec2(clamp(tapF.add(o), vec2(0), top))).rgb;
+    const p = uv(), at = p.mul(u.size), tapF = at.sub(vec2(.5).add(u.jitter)).round().toVar(), top = u.size.sub(1), veil = vec4(0, 0, 0, 1).toVar(), load = o => colour.load(ivec2(clamp(tapF.add(o), vec2(0), top))).rgb.mul(veil.w).add(veil.xyz);
     let near = float(2).toVar(); const nearAt = tapF.toVar(); for (const o of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) { const q = clamp(tapF.add(vec2(...o)), vec2(0), top).toVar(), z = depth.load(ivec2(q)).r.toVar(); If(z.lessThan(near), () => { near.assign(z); nearAt.assign(q); }); }
     const vp = getViewPosition(nearAt.add(.5).div(u.size), near, u.invProj).toVar(), w = u.world.mul(vec4(vp, 1)).toVar(), his = w.y.greaterThan(u.man.y).and(w.y.lessThan(u.man.y.add(2.4))).and(length(w.xz.sub(u.man.xz)).lessThan(u.man.w)).and(near.lessThan(1)).toVar(); If(his, () => { If(w.y.greaterThan(texture(ground.heightTex, ground.mapUV(w.xz)).level(0).r.add(length(w.xz.sub(u.man.xz)).mul(.08).add(.05))), () => { w.assign(u.manWas.mul(w)); }).Else(() => { his.assign(false); }); });      // what belongs to him is looked up where he stood a moment ago
+    { const e = w.xyz.sub(u.eye).toVar(), l = length(e).toVar(), T = through(p, l).toVar(), dir = e.div(l), c = sky.soft(dir).mul(u.mistTint).mul(u.mistLight.mul(.82).add(.10)).add(light.u.sun.mul(max(dot(dir, light.u.sunDir), 0).pow(9).mul(.10)).mul(u.mistLight)); veil.assign(vec4(c.mul(float(1).sub(T)), T)); }
     const move = getScreenPosition(vp, u.proj).sub(getScreenPosition(u.prevView.mul(w).xyz, u.prevProj)).toVar(), hist = p.sub(move).toVar();
     const sum = vec3(0).toVar(), W = float(0).toVar(), m1 = vec3(0).toVar(), m2 = vec3(0).toVar(), best = float(0).toVar();
     for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) { const o = vec2(x, y), c = weigh(load(o)).toVar(), e = at.sub(tapF.add(o).add(.5).add(u.jitter)), k = exp(dot(e, e).mul(-2.6)).toVar(); sum.addAssign(c.mul(k)); W.addAssign(k); m1.addAssign(c); m2.addAssign(c.mul(c)); if (!x && !y) best.assign(k); }
@@ -56,7 +72,7 @@ export function createFilm(g, scene, camera, sky, light, ground, gusts) {
       p.addAssign(bend.div(max(length(w.sub(u.eye)).mul(.16), 1)));
     });
     const s = o => done.sample(p.add(px.mul(vec2(...o)))).rgb, c = s([0, 0]).toVar(), a = s([0, 1]), b = s([0, -1]), l = s([1, 0]), r = s([-1, 0]), lo = min(c, min(min(a, b), min(l, r))), hi = max(c, max(max(a, b), max(l, r)));
-    c.assign(clamp(c.add(c.sub(a.add(b).add(l).add(r).mul(.25)).mul(u.sharpen)), lo, hi)); const v = unweigh(c).add(glow.rgb.mul(u.bloom));
+    c.assign(clamp(c.add(c.sub(a.add(b).add(l).add(r).mul(.25)).mul(u.sharpen)), lo, hi)); const v = unweigh(c).add(glow.rgb.mul(u.bloom).mul(u.dazzle));
     const x = max(v.mul(u.exposure), 1e-5).pow(u.contrast), t = x.div(x.add(1)).toVar(), g0 = dot(t, vec3(.3, .59, .11)); t.assign(clamp(mix(vec3(g0), t, u.sat), 0, 1));     // a film curve that can be run backwards: the sky's colours are set from the paintings through it (tools/film.py)
     const film = mix(u.shadow, u.light, t).toVar();                                                                     // darks end in lavender, lights in cream
     const q = p.sub(.5); film.mulAssign(float(1).sub(dot(q, q).mul(u.vignette))); return vec4(film.add(interleavedGradientNoise(screenCoordinate.xy).sub(.5).div(255)), 1);
@@ -69,7 +85,7 @@ export function createFilm(g, scene, camera, sky, light, ground, gusts) {
   const whole = p => { const c = u.proj.mul(u.view).mul(vec4(p, 1)).toVar(), n = c.xy.div(c.w); return select(c.z.div(c.w).lessThan(depth.sample(vec2(n.x.mul(.5).add(.5), n.y.mul(-.5).add(.5))).level(0).r), float(1), float(0)); };
 
   const was = new THREE.Matrix4(), inv = new THREE.Matrix4(); let n = 0, scale = .5, outScale = 1, fresh = true, w = 0, h = 0, W = 0, H = 0, age = 0; const size = new THREE.Vector2(), o = { shafts: true };
-  const resize = () => { R.getDrawingBufferSize(size); const a = Math.max(2, Math.round(size.x * scale)), b = Math.max(2, Math.round(size.y * scale)), c = Math.max(2, Math.round(size.x * outScale)), d = Math.max(2, Math.round(size.y * outScale)); if (a !== w || b !== h) { w = a; h = b; shot.setSize(w, h); rays.setSize(w >> 1, h >> 1); u.size.value.set(w, h); } if (c !== W || d !== H) { W = c; H = d; past.forEach(t => t.setSize(W, H)); u.out.value.set(W, H); fresh = true; } };
+  const resize = () => { R.getDrawingBufferSize(size); const a = Math.max(2, Math.round(size.x * scale)), b = Math.max(2, Math.round(size.y * scale)), c = Math.max(2, Math.round(size.x * outScale)), d = Math.max(2, Math.round(size.y * outScale)); if (a !== w || b !== h) { w = a; h = b; shot.setSize(w, h); rays.setSize(w >> 1, h >> 1); fogs.setSize(Math.max(2, w >> 2), Math.max(2, h >> 2)); u.size.value.set(w, h); } if (c !== W || d !== H) { W = c; H = d; past.forEach(t => t.setSize(W, H)); u.out.value.set(W, H); fresh = true; } };
   return {
     u, o, overlay, film, inFront, whole, get scale() { return scale; }, set scale(v) { scale = v; }, get outScale() { return outScale; }, set outScale(v) { outScale = v; }, get size() { return [w, h, W, H]; }, cut() { fresh = true; }, now: () => past[1 - (n & 1)], shot, past,
     /** Where he stands now; the picture's memory follows him. */
@@ -79,6 +95,7 @@ export function createFilm(g, scene, camera, sky, light, ground, gusts) {
       camera.updateMatrixWorld(true); camera.clearViewOffset(); u.prevView.value.copy(camera.userData.view ?? camera.matrixWorldInverse); u.prevProj.value.copy(camera.userData.proj ?? camera.projectionMatrix); (camera.userData.view ??= new THREE.Matrix4()).copy(camera.matrixWorldInverse); (camera.userData.proj ??= new THREE.Matrix4()).copy(camera.projectionMatrix); u.proj.value.copy(camera.projectionMatrix); u.view.value.copy(camera.matrixWorldInverse); u.world.value.copy(camera.matrixWorld); u.eye.value.copy(camera.position);
       camera.setViewOffset(w, h, jx, jy, w, h); u.invProj.value.copy(camera.projectionMatrixInverse);
       R.setRenderTarget(shot); R.render(scene, camera); camera.clearViewOffset();
+      R.setRenderTarget(fogs); fogPass.render(R);
       if (o.shafts) { R.setRenderTarget(rays); shaftPass.render(R); } else if (o.was !== o.shafts) { R.setRenderTarget(rays); R.setClearColor(0, 1); R.clear(); } o.was = o.shafts;
       old.value = past[n & 1].texture; done.value = past[1 - (n & 1)].texture; R.setRenderTarget(past[1 - (n & 1)]); gather.render(R);
       R.setRenderTarget(null); develop.render(R); if (overlay.children.length) { R.autoClear = false; R.render(overlay, camera); R.autoClear = true; }
