@@ -6,16 +6,16 @@ export function createFate({ magus, acts, film, sound, buzz, root, powers, gusts
   const { walker, body } = magus, s = walker.s, el = document.createElement('div'), spine = body.I('spine_03'), KEEP = 'magus-longest'; el.id = 'fate'; el.innerHTML = '<p id="tell"></p><div id="fallen" hidden><h2></h2><p></p><small></small></div>'; root.after(el); const tell = el.firstChild, card = el.lastChild;
   const clock = t => { const m = Math.floor(t / 60), k = Math.floor(t % 60); return m ? `${m} minute${m > 1 ? 's' : ''}${k ? ` ${k} second${k > 1 ? 's' : ''}` : ''}` : `${k} second${k === 1 ? '' : 's'}`; }; let best = 0; try { best = +localStorage.getItem(KEEP) || 0; } catch { /* not kept on this phone */ }
   const F = {
-    life: 1, cap: 1, over: false, holder: null, kind: null, down: false, away: 0, sway: 0, chest: [0, 0, 0], hips: [0, 0, 0], y: 0, time: 0, grace: 0, calm: 9, dread: 0, struggle: 0, flash: 0, told: 0, horde: null, onend: null, ready: false, get busy() { return !!F.holder || acts.busy; }, get best() { return best; },
+    life: 1, cap: 1, over: false, safe: false, holder: null, kind: null, down: false, away: 0, sway: 0, chest: [0, 0, 0], hips: [0, 0, 0], y: 0, time: 0, grace: 0, calm: 9, dread: 0, struggle: 0, flash: 0, told: 0, horde: null, onend: null, ready: false, get busy() { return !!F.holder || acts.busy; }, get best() { return best; },
     /** how fast he can still go, 0..1 */
     get pace() { return (F.life < .45 ? .78 + .22 * F.life / .45 : 1) * (1 - .45 * F.dread); },
     hurt(k, dx, dz, how) {
-      if (F.over || (F.grace > 0 && !F.holder)) return; F.life -= k * (1 + .12 * ((F.nights ?? 1) - 1)); F.cap = Math.max(.35, F.cap - k * .22); F.calm = 0; F.flash = Math.min(1, F.flash + .35 + k * 2.4); F.push?.(dx, dz, k); buzz(how === 'bite' || how === 'leg' ? 22 : [30, 20, 60]); sound.hurt?.(how, F.life);
+      if (F.over || F.safe || (F.grace > 0 && !F.holder)) return; F.life -= k * (1 + .12 * ((F.nights ?? 1) - 1)); F.cap = Math.max(.35, F.cap - k * .22); F.calm = 0; F.flash = Math.min(1, F.flash + .35 + k * 2.4); F.push?.(dx, dz, k); buzz(how === 'bite' || how === 'leg' ? 22 : [30, 20, 60]); sound.hurt?.(how, F.life);
       if (F.life <= 0) return die(dx, dz, how); if (!F.holder) F.grace = .45; if (how === 'slam' && !acts.busy && acts.swim < .3) { powers.cancel(); s.yaw = Math.atan2(-dx, -dz); acts.play('stagger', { rate: 1.35, over: .12 }); }
     },
-    hold(b) { if (F.busy || F.over || F.grace > 0) return false; F.holder = b; F.kind = 'held'; start(); s.yaw = Math.atan2(b.fig.x - s.x, b.fig.z - s.z); acts.play('held', { stay: true, over: .25 }); return true; },
-    fell(b, dx, dz) { if (F.holder || F.over || F.down || acts.swim > .3) return false; F.holder = b; F.kind = 'down'; F.down = true; start(); s.yaw = Math.atan2(-dx, -dz); F.away = Math.atan2(dx, dz); acts.play('fall_back', { rate: 1.5, over: .14, stay: true, lie: 1 }); F.t = 0; F.grace = 0; F.hurt(.10, dx, dz, 'fall'); return true; },
-    snatch(b) { if (F.busy || F.over || acts.swim > .3) return false; F.holder = b; F.kind = 'leg'; start(); F.hurt(.05, 0, 0, 'leg'); return true; },
+    hold(b) { if (F.busy || F.over || F.safe || F.grace > 0) return false; F.holder = b; F.kind = 'held'; start(); s.yaw = Math.atan2(b.fig.x - s.x, b.fig.z - s.z); acts.play('held', { stay: true, over: .25 }); return true; },
+    fell(b, dx, dz) { if (F.holder || F.over || F.safe || F.down || acts.swim > .3) return false; F.holder = b; F.kind = 'down'; F.down = true; start(); s.yaw = Math.atan2(-dx, -dz); F.away = Math.atan2(dx, dz); acts.play('fall_back', { rate: 1.5, over: .14, stay: true, lie: 1 }); F.t = 0; F.grace = 0; F.hurt(.10, dx, dz, 'fall'); return true; },
+    snatch(b) { if (F.busy || F.over || F.safe || acts.swim > .3) return false; F.holder = b; F.kind = 'leg'; start(); F.hurt(.05, 0, 0, 'leg'); return true; },
     /** he fights: a sweep of the thumb, or a tap */
     fight(k) { if (!F.holder) return; F.struggle += k / (F.kind === 'down' ? 1500 : 1150); F.sway = Math.min(1, F.sway + k / 260); if ((F.beat = (F.beat ?? 0) + k) > 160) { F.beat = 0; buzz(9); sound.strain?.(); } if (F.struggle >= 1) F.free(true); },
     free(won) {

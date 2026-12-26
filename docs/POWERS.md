@@ -24,6 +24,7 @@ Built so far:
 
 - **Wind**: tap a gust, hold a whirlwind, short slide a stream that builds to a storm wind, long slide a tornado that walks for 12 seconds and turns into a waterspout over the river.
 - **Water**: tap a burst, hold a falling column that fills hollows and runs downhill, slide a flood wave (wider and longer the more was gathered). Not yet: rain at very large sizes (comes with Storm).
+- **Tiredness**: casting without a pause makes each cast weaker, down to under half its size; about eight quiet seconds bring all of it back. Without it the wind alone would keep the dead off for ever.
 
 ---
 

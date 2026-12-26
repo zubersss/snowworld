@@ -39,3 +39,11 @@ From the owner's picture (a snowy wood under a veiled moon; kept out of this rep
 Both are only a little darker than the mist behind them. They stand between trunks, never in the open.
 
 The light of that picture is the light of the night: a low moon behind bare branches, blue-grey mist that hides the wood after forty steps, black trunks with cold edges, snow the brightest thing in the picture. A run starts in the dusk of the overlook and goes into this night.
+
+Two more were added at the owner's wish, both bare, neither with any sex to it: **the husk**, dried onto its bones, who lies under the snow and in the river; and **the runner**, whole and quick, who stands as if forgotten until he hears something and then sprints.
+
+## Next for the dead, once the owner has played stage 5
+
+Their words, put on hold by them until they have seen this version:
+
+> Get rid of the opaque of the wraith like one these are all physical monsters and your over detailing the monsters sometimes just a gray frozen body looks scary lean more towards realstic zombies like the refernce photos and the naked ones and the skinny ones you can keep them all just make them look more real and mlre like the refernce scary things in the dark in the mist vibes walking towards you they detect you based on noise and sight but mostly noise and most of them should be kinda slow not slow but kinda besides the fit not withered ones which should be able to run and make sure that some are just sleeping before u get to them or waiting or hunching rare ones dig out of the ground but most just lurk in the mists or shadows

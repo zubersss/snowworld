@@ -5,8 +5,8 @@ One small place first: a 250 x 250 m valley with a river, a hamlet of 5 houses, 
 1. Empty scene and speed test on the phone (done, approved)
 2. One still view that matches a painting (done)
 3. The magus walking, running and casting in that view (done)
-4. **Wind and water, finished to the last detail**, with the mist that comes and goes on the wind (this stage)
-5. The dead: one of them finished first, then the ways they come and the ways they attack; noise; his death and the new run
+4. Wind and water, finished to the last detail, with the mist that comes and goes on the wind (done)
+5. **The dead**: the ways they come and the ways they attack; noise; his wounds, his death and the new run; swimming; new sounds (this stage, waiting for the owner to play it)
 6. The people of the hamlet, holding out: barricades, home-made guns, tools, watch fires
 7. The other powers, a few at a time
 8. The road: more of the world, more towns, the medicine
@@ -64,9 +64,21 @@ The night against the owner's night picture:
 | At the river | .06 | .07 | .18 | .63 | .67 | .08 |
 | Coming to the hamlet | .06 | .13 | .34 | .61 | .70 | .10 |
 
+## The dead (stage 5)
+
+- **Bodies**: four kinds from the MakeHuman base mesh (`tools/blender/dead_body.py`), clothed and torn in Blender (`dead.py`, `dead_build.py`), four detail levels each. Up to 14 at once; all of them are drawn from one small picture of bones, one draw call per kind and level.
+- **Movement**: 29 whole motion-capture clips (`tools/motion/acts.py`). Every change of clip melts into the next, feet are planted, head and hands are led to him (`src/dead/poser.js`).
+- **What they do**: `src/dead/horde.js`. One is always within about 36 m, never more than ten up at once. They stand behind trunks, lie under the snow, wait in the river, form in the mist. They go to where a noise was, not to where he is. Two attack at a time (three when he has been loud), the rest circle.
+- **Attacks**: claws from either side, both arms down, a grab he must break out of, a leap that throws him on his back with the body beside him, a hand round the ankle out of the snow, and the wraith's howl, which robs him of speed and wakes the others.
+- **Powers against them**: a gust makes them reel or throws them, trees and walls hurt; the whirlwind lifts them; waves, bursts and the falling water knock them down and soak them. Casting without rest tires him and each cast is weaker.
+- **His fate**: `src/dead/fate.js`. No numbers on the screen: colour drains, heart and breath are heard, he slows. He heals a little after seven quiet seconds, less each time. On death the longest run is kept on the phone and the world begins again.
+- **Day and night go round**: 4 minutes to nightfall, 8 of night, 2.5 of dawn, 3.5 of day. More of them each night.
+- **Swimming**: from chest depth he swims, slower against the current; cold water takes his strength after 14 seconds.
+- **Sound**: all made by `tools/sound/make.py` from noise, resonances and throats; nothing recorded, nothing borrowed. Night and day have their own beds and far-off events. The nearer they are, the lower the tone under everything; now and then it all falls silent. Steps, wading, swimming, heart and breath each have their own takes. They were checked by measurement, not by ear.
+
 ## Speed test
 
-About eight minutes: the chip is warmed up first, then each row is measured flat out (frames sent back to back, so the chip never rests): the view as shown, the magus running and casting, four picture sizes, three detail distances, and the view without one part at a time, night, thick mist, strong wind, the river bank with and without its mirror, and both powers. Five steady minutes of him running and casting at 30 frames a second follow, with the governor free to trade picture size and detail. The opening view is about 1,450,000 triangles in 159 draw calls (his nearest level has 87,000 for the clothes).
+About eight minutes: the chip is warmed up first, then each row is measured flat out (frames sent back to back, so the chip never rests): the view as shown, the magus running and casting, four picture sizes, three detail distances, and the view without one part at a time, night, thick mist, strong wind, the river bank with and without its mirror, both powers, and four and ten of the dead around him. Five steady minutes of him running and casting at night with the dead after him, at 30 frames a second, follow (they cannot kill him there), with the governor free to trade picture size and detail. The opening view is about 1,450,000 triangles in 159 draw calls (his nearest level has 87,000 for the clothes).
 
 `#speedtest` at the end of the page's link opens straight on the test.
 

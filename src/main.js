@@ -51,6 +51,7 @@ async function prepare() {
   const look = async (x, z, yaw, act, n = 3) => { play.place(x, z, yaw); act?.(); for (let i = 0; i < n; i++) play.update(1 / 30); draw(); draw(); await new Promise(r => setTimeout(r)); }, was = play.powers.power.id;
   await look(114, 44, -1.9, () => { play.powers.pick('wind'); play.raise(); }, 24); play.send(-1, 0); for (let i = 0; i < 6; i++) play.update(1 / 30); draw(); play.let_go();
   await look(114, 44, -1.9, () => { play.powers.pick('water'); play.raise(); }, 24); play.send(-1, 0); for (let i = 0; i < 6; i++) play.update(1 / 30); draw(); play.let_go();
+  for (const at of [[4, 4, 4, 4, 11, 11, 11, 11], [25, 25, 25, 25, 45, 45, 45, 45]]) { await look(114, 44, -1.9, () => { play.horde.clear(); play.horde.ring(114, 44, -1.9, at); }, 2); } play.horde.clear(); play.horde.want = undefined;
   await look(16, 37.5, .35, () => play.cast(1)); await look(-60, 30, 2.2); play.powers.pick(was); play.home(); setView(); mirror.cut(); draw(); if (g.gpu) await g.renderer.backend.device.queue.onSubmittedWorkDone();
 }
 async function boot() {
@@ -68,7 +69,7 @@ async function boot() {
 }
 function intro() {
   $('load').hidden = true; $('go').hidden = $('credit').hidden = $('upright').hidden = false; $('wide').textContent = 'The valley is made for a wide screen.'; const only = location.hash === '#speedtest'; document.body.classList.toggle('justtest', only); $('start').firstElementChild.textContent = only ? 'Speed test' : 'The overlook';
-  $('say').textContent = only && !last?.now ? 'It takes about eight minutes. Unplug the charger, press Speed test and leave the page open. The result is saved by itself.' : last?.now ? `The last test stopped during “${last.now}”. The next one will skip it.` : 'The magus is on the path at the last light. Night comes after four minutes. Sound on, if you can. The speed test takes about eight minutes: unplug the charger and leave the page open.';
+  $('say').textContent = only && !last?.now ? 'It takes about eight minutes. Unplug the charger, press Speed test and leave the page open. The result is saved by itself.' : last?.now ? `The last test stopped during “${last.now}”. The next one will skip it.` : 'Last light in the valley, and it is not empty. Night comes after four minutes. Noise draws them. If one gets hold of you, sweep your right thumb to break free. Sound on, if you can.';
 }
 let upright = false; const full = async () => { try { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); } catch { /* not allowed here */ } try { await screen.orientation.lock('landscape'); } catch { if (!upright) $('turn').classList.remove('off'); } };
 let wake = null; const awake = async on => { if (!on) { wake?.release?.().catch(() => {}); wake = null; $('awake').pause(); return 'off'; } try { wake = await navigator.wakeLock.request('screen'); return 'lock'; } catch { try { await $('awake').play(); return 'video'; } catch { return 'none'; } } };
@@ -83,14 +84,14 @@ $('pad').addEventListener('pointerdown', e => { if (mode === 'view') setTimeout(
 const again = () => { if (!q.has('time')) { hours.set(null); hours.restart(); } weather.set(null); play.home(); play.on = true; };
 function openView(night) { $('start').hidden = $('out').hidden = true; full(); awake(true); sound.start(); play.home(); if (!q.has('time')) { hours.set(night === true ? 1 : 0); if (night !== true) { hours.set(null); hours.restart(); } } weather.set(null); play.on = true; mode = 'view'; $('hint').hidden = false; hint.forEach(h => h.classList.remove('gone')); clearTimeout(hinted); hinted = setTimeout(() => { hush(0); hush(1); }, 9000); corner('Menu', () => { $('hint').hidden = true; play.on = false; play.home(); sound.quiet(true); mode = 'idle'; if (!q.has('time')) hours.set(0); awake(false); corner(null); $('start').hidden = false; intro(); }); }
 async function test() {
-  $('start').hidden = $('out').hidden = true; $('hud').hidden = false; hud('Getting ready', 0); full(); mode = 'test'; const kept = await awake(true); await new Promise(r => setTimeout(r, 900)); size(); play.on = false; play.home(); bench.reset();
-  const r = { v: 3, stage: 4, id: new Date().toISOString().replace(/[:.]/g, '-'), facts, loadSeconds, canvas: `${canvas.width}x${canvas.height}`, awake: kept, tests: [], skip: last?.now ? [...(last.skip ?? []), last.now] : [] }; last = null; corner('Stop', () => { bench.halt(); hud('Stopping', 0); });
+  $('start').hidden = $('out').hidden = true; $('hud').hidden = false; hud('Eight minutes. Unplug the charger, leave the page open', 0); full(); mode = 'test'; const kept = await awake(true); await new Promise(r => setTimeout(r, 900)); size(); play.on = false; play.home(); bench.reset();
+  const r = { v: 3, stage: 5, id: new Date().toISOString().replace(/[:.]/g, '-'), facts, loadSeconds, canvas: `${canvas.width}x${canvas.height}`, awake: kept, tests: [], skip: last?.now ? [...(last.skip ?? []), last.now] : [] }; last = null; corner('Stop', () => { bench.halt(); hud('Stopping', 0); });
   const mm = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`; let shown = 0;
   try {
     await bench.warm(+(q.get('warm') ?? 25), p => hud('Warming the chip up', p)); if (!bench.stopped) await bench.quick(PLAN, r, (n, i, k) => hud(`${n}  ${i + 1} of ${k}`, i / k), save);
     if (!bench.stopped) await bench.steady(+(q.get('min') ?? 5), r, (el, total, s, scale) => { if (performance.now() - shown < 500) return; shown = performance.now(); const b = s.bins.at(-1); hud(`${mm(el)} of ${mm(total)}   ${b ? b.fps.toFixed(1) + ' frames a second   ' : ''}${Math.round(Math.min(lines, 1080) * scale)}p`, el / total); }, save);
   } catch (e) { note(e.stack ?? e.message); }
-  r.now = null; save(r); awake(false); corner(null); $('hud').hidden = true; bench.apply({}); weather.set(null); governor.set(5); play.home(); mode = 'idle'; self.lastReport = r;
+  r.now = null; save(r); awake(false); corner(null); $('hud').hidden = true; bench.done(); weather.set(null); governor.set(5); play.home(); mode = 'idle'; self.lastReport = r;
   for (let i = 0; i < 20 && db && (writing || queued); i++) await new Promise(k => setTimeout(k, 150)); show($('out'), r, { saved: savedOk, onWalk: () => openView(), onAgain: test }); $('out').hidden = false;
 }
 $('test').onclick = test; $('open').onclick = () => openView(); $('night').onclick = () => openView(true); for (const [b, f] of [['test2', test], ['open2', openView]]) $(b).onclick = () => { upright = true; $('turn').classList.add('off'); f(); }; addEventListener('hashchange', () => { if (mode === 'idle' && !$('start').hidden) intro(); });

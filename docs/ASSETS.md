@@ -13,8 +13,10 @@ Everything is public domain or CC0, except the motion capture, which is free to 
 | Frosted branch ends for the crowns: the scanned trees' own twigs, photographed in Blender (`tools/blender/lace.py`) | made from the Poly Haven models above | CC0 |
 | Thatched farmhouse (Kraków Bronowice cottage), shingled granary (highlander's cottage clock), the Zbruch idol, common raven | Virtual Museums of Malopolska scans, through the Objaverse collection | CC0 |
 | The magus's body: MakeHuman base mesh, its age, build and face targets, skeleton and skin weights, from the MPFB extension 2.0.18 | extensions.blender.org | CC0 (the data; the extension's code is not used) |
+| The bodies of the dead: the same base mesh with its age, build and face targets (`tools/blender/dead_body.py`), clothes and wounds made in Blender | extensions.blender.org | CC0 |
+| Every sound | made from nothing by `tools/sound/make.py` | our own |
 | Cloth and leather: `caban`, `poly_wool_herringbone`, `rough_linen`, `brown_leather` | Poly Haven textures | CC0 |
-| Walking, running, turning, gestures | CMU Graphics Lab motion capture database, glTF copies from `codepawl/cmu-mocap-glb` | Free for all uses; credit below |
+| Walking, running, turning, gestures, falls, swimming, and all the dead do | CMU Graphics Lab motion capture database, glTF copies from `codepawl/cmu-mocap-glb` | Free for all uses; credit below |
 
 The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
 
@@ -22,7 +24,7 @@ The data used in this project was obtained from mocap.cs.cmu.edu. The database w
 
 ```
 npm install
-pip install numpy scipy pillow rasterio bpy
+pip install numpy scipy pillow rasterio bpy numba      # and ffmpeg with opus
 node tools/fetch.mjs
 python tools/hills.py                    # the hills beyond the valley, turned into place
 python tools/land.py                     # laser scan -> height map, river, footpath, close ground
@@ -46,6 +48,11 @@ python tools/motion/skeleton.py          # his bones
 python tools/motion/build.py             # the motion capture put on them, one file the game searches while playing
 python tools/blender/magus.py drape <gown|sleeve_l|sleeve_r|coat|mantle|hood .6>   # his clothes, cut and let fall layer over layer
 python tools/blender/magus_build.py cloth && python tools/blender/magus_build.py body && node tools/pack.mjs magus && python tools/blender/magus_build.py write
+python tools/blender/dead_body.py         # the four bodies of the dead and their bones
+python tools/motion/acts.py dead          # their movements; then `acts.py magus` for his falls, his struggles and his swimming
+python tools/blender/dead.py drape <legs|tunic|sleeves|shawl|hood|scarf|dress>   # their clothes, let fall on them
+python tools/blender/dead_build.py <walker|husk|wraith|runner>
+python tools/sound/make.py                # every sound
 node tools/pack.mjs --list | xargs -P4 -n1 node tools/pack.mjs
 npm run build                            # then `npm run textcopies` only for hosts that refuse binary files
 ```
