@@ -13,7 +13,6 @@
   "weathered_brown_planks": "2k",
   "snow_01": "2k",
   "snow_02": "2k",
-  "weathered_brown_planks": "2k",
   "thatch_roof_angled": "2k",
   "snow_03": "2k",
   "caban": "1k",
@@ -53,7 +52,8 @@
   "root_cluster_02": "2k",
   "bark_debris_01": "2k",
   "wooden_lantern_01": "2k",
-  "stone_fire_pit": "2k"
+  "stone_fire_pit": "2k",
+  "street_rat": "2k"
  },
  "extraMaps": {
   "jacaranda_tree": [
@@ -138,6 +138,48 @@
     "by": "WirtualneMuzeaMalopolski",
     "path": "glbs/000-116/ec9c0ac738fd4495af334ea2092e8d89.glb",
     "to": "relics/raven"
+   },
+   {
+    "name": "Raven",
+    "by": "WirtualneMuzeaMalopolski",
+    "path": "glbs/000-116/ec9c0ac738fd4495af334ea2092e8d89.glb",
+    "to": "beasts/raven"
+   },
+   {
+    "name": "Owl",
+    "by": "WirtualneMuzeaMalopolski",
+    "path": "glbs/000-041/0e65de5934db4f0eae02835ba7227dcc.glb",
+    "to": "beasts/owl"
+   },
+   {
+    "name": "Starling",
+    "by": "WirtualneMuzeaMalopolski",
+    "path": "glbs/000-116/2aefae6ec2e84abe83d4710c47515c85.glb",
+    "to": "beasts/starling"
+   },
+   {
+    "name": "Dipper",
+    "by": "WirtualneMuzeaMalopolski",
+    "path": "glbs/000-049/6b36ba4fba994bb59efeddf09034920c.glb",
+    "to": "beasts/dipper"
+   },
+   {
+    "name": "Bunting",
+    "by": "disc3d",
+    "path": "glbs/000-033/aa7963bd254b41bea5784066f47c0bf6.glb",
+    "to": "beasts/bunting"
+   },
+   {
+    "name": "Buzzard",
+    "by": "WirtualneMuzeaMalopolski",
+    "path": "glbs/000-034/e440e7d726f3411aa81ae37b10357124.glb",
+    "to": "beasts/buzzard"
+   },
+   {
+    "name": "Stag Table Ornament",
+    "by": "TheHuntMuseum",
+    "path": "glbs/000-029/41f0bbfbb0e34b9e853239a6d2d16716.glb",
+    "to": "beasts/stag"
    }
   ]
  },
@@ -293,14 +335,37 @@
   }
  },
  "sound": {
-  "note": "Real recordings given to the public domain (CC0) on freesound.org, as kept in the FSD50K collection: boots in snow (alegemaate, jamesrodavidson, mamos2, Aurelon, 13F_Panska_Petruzelova_Anna)",
+  "note": "Real recordings given to the public domain (CC0) on freesound.org, as kept in the FSD50K collection: boots in snow (alegemaate, jamesrodavidson, mamos2, Aurelon, 13F_Panska_Petruzelova_Anna); ravens, crows, owls, small birds, wings, a deer and rats (16coreyn, Adam_N, AlanCat, Anthousai, Bidone, cafity, DandyManchot, Godowan, howebzar, las98, lwdickens, nielstii, ohmypro, qubodup, Ragu21, sonia98cristina, Zabuhailo)",
   "base": "https://huggingface.co/datasets/Fhrozen/FSD50k/resolve/main/clips/",
   "files": [
    "eval/231852.wav",
    "dev/187381.wav",
    "dev/262699.wav",
    "eval/422630.wav",
-   "dev/379212.wav"
+   "dev/379212.wav",
+   "dev/66763.wav",
+   "dev/67356.wav",
+   "dev/346318.wav",
+   "dev/389609.wav",
+   "dev/182090.wav",
+   "dev/387543.wav",
+   "dev/392404.wav",
+   "dev/409779.wav",
+   "dev/240476.wav",
+   "dev/330964.wav",
+   "dev/330965.wav",
+   "dev/342160.wav",
+   "dev/342161.wav",
+   "dev/342163.wav",
+   "dev/342164.wav",
+   "dev/369546.wav",
+   "dev/398734.wav",
+   "dev/203520.wav",
+   "dev/143125.wav",
+   "dev/143250.wav",
+   "dev/400702.wav",
+   "dev/263487.wav",
+   "eval/415153.wav"
   ]
  }
 }

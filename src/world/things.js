@@ -20,7 +20,7 @@ const KINDS = {
   ...Object.fromEntries([0, 1, 2].map(v => ['stick' + v, small('deadwood', `stick${v}_{l}`, 'stick', [7, 16, 32, 60], { cast: true, stone: true })])),
   root0: small('deadwood', 'root0_{l}', 'root', [10, 24, 60, 190], { cast: true, stone: true, sink: .05, r: 2 }), root1: small('deadwood', 'root1_{l}', 'root', [10, 24, 60, 190], { cast: true, stone: true, sink: .05, r: 2 }),
   ...Object.fromEntries([0, 1].map(v => ['shrub' + v, small('shrub', `shrub${v}_{l}`, 'ash', [8, 20, 48, 140], { cast: true, red: true, r: 1.6, h: 2.2 })])),
-  idol: small('relics', 'idol_{l}', 'idol', [14, 34, 90, F], { cast: true, stone: true, sink: .3, r: .6, h: 2.8 }), raven: small('relics', 'raven_{l}', 'raven', [9, 26, 60, 200], { cast: true, stone: true, bare: true, sink: 0, r: .5, h: .6 }),
+  idol: small('relics', 'idol_{l}', 'idol', [14, 34, 90, F], { cast: true, stone: true, sink: .3, r: .6, h: 2.8 }),
   post: small('lamps', 'post_{l}', 'stick', [9, 24, 60, 170], { cast: true, stone: true, sink: 0, r: .8, h: 2.6 }), lantern: small('lamps', 'lantern_{l}', 'lantern', [7, 18, 46, 260], { stone: true, bare: 1, sink: 0, r: .5, h: .6, lamp: 1 }), pit: small('lamps', 'pit_{l}', 'pit', [9, 24, 60, 170], { stone: true, sink: 0, r: 1, h: .5 }), burnt: small('lamps', 'burnt_{l}', 'stick', [8, 20, 50, 120], { stone: true, bare: 1, sink: 0, r: .6, h: .5, lamp: 2 }),
   stump: small('deadwood', 'stump0_{l}', 'stump', [10, 24, 60, 190], { cast: true, stone: true, sink: .05, r: 2 }),
   tussock: small('grass', 'tussock{l}', 'tussock', [6, 13, 28, 75], { cast: true, thin: .5, grass: true }), tuft: small('grass', 'tuft{l}', 'tuft', [5, 10, 20, 42], { thin: .5, grass: true }),
@@ -30,6 +30,7 @@ const LACED = ['hero', 'oak', 'ash', 'maple'], LAYER = ['oak', 'ash', 'maple', '
 export async function createThings(g, scene, sky, light, ground, gusts, weather) {
   const [dress, place, spots, pictures, picA, picN] = await Promise.all([g.json('assets/scene/dress.json'), g.json('assets/scene/place.json'), g.bin('assets/scene/place.bin'), g.json('assets/scene/pictures.json'), g.tex('pic_a', { srgb: true, repeat: false }), g.tex('pic_n', { repeat: false })]);
   // lanterns on their posts, fires and lit windows are set by hand and join the lists here
+  delete place.items.raven;      // the ravens are alive now: src/beasts
   const HANG = [.582, 2.339, .004], extra = []; let S = new Float32Array(spots);
   {
     const put = (kind, rows) => { place.items[kind] = [(S.length + extra.length) / 6, rows.length]; for (const r of rows) extra.push(...r); }, at = ([x, z, turn = 0], i) => [x, ground.height(x, z), z, turn * Math.PI / 180, 1, (i * .37) % 1], P = dress.posts.map(at), F = dress.fires.map(at), L = P.map(([x, y, z, a, s, t]) => [x + HANG[0] * Math.cos(a) + HANG[2] * Math.sin(a), y + HANG[1], z + HANG[2] * Math.cos(a) - HANG[0] * Math.sin(a), a, s, t]);

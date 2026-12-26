@@ -4,6 +4,8 @@ const STEP = .034;      // how loud his own steps are
 export function createSound() {
   let C = null, hush0 = null, own = null, out, room, noise, soft, gather = null, breath = null, stream = null, storm = null, fall = null, on = true, all = null, beds = null, spots = null, taut = null, playing = 0, dark = 1, fear = 0, wait = 6, rings = null, held = 0, around = 0, siz = 0, sip = 0, beat = 0, puff = 0, hush = 0, still = 40, quietness = 1, inn = false, last = [], talk = 4, cry = 0, cool = 0, spark = 0, stopped = false, tock = false, side = () => [0, 0]; const R = Math.random, A2 = (a, b) => a + R() * (b - a), pick = a => a[Math.floor(R() * a.length)];
   const files = (async () => { const get = async n => { const q = await fetch(`assets/sound/${n}`); if (!q.ok) throw new Error(n); return q; }; const [j, ...b] = await Promise.all([get('sound.json').then(q => q.json()), ...['all.bin', 'night.bin', 'day.bin'].map(n => get(n).then(q => q.arrayBuffer()))]); return [j, ...b]; })().catch(() => null);
+  // the animals: real voices and wings, in a file of their own
+  let wild = null; const wildFiles = (async () => { const [j, b] = await Promise.all([fetch('assets/sound/wild.json').then(q => q.json()), fetch('assets/sound/wild.bin').then(q => q.arrayBuffer())]); return [j.spots, b]; })().catch(() => null), quietFor = {};
   const start = () => {
     on = true; if (C) { C.resume?.().catch(() => {}); return; } const A = self.AudioContext ?? self.webkitAudioContext; if (!A) return; try { C = new A({ latencyHint: 'interactive' }); } catch { return; }
     const rate = C.sampleRate, squash = C.createDynamicsCompressor(); squash.threshold.value = -14; squash.ratio.value = 5; out = C.createGain(); out.gain.value = .9; const last2 = C.createGain(); last2.gain.value = .74; hush0 = C.createBiquadFilter(); hush0.type = 'lowpass'; hush0.frequency.value = 20000; hush0.Q.value = .4; out.connect(squash).connect(last2).connect(hush0).connect(C.destination); own = C.createGain(); own.gain.value = .66; own.connect(C.destination);
@@ -14,6 +16,7 @@ export function createSound() {
     const loop = (type, f, q, rate2 = 1) => { const s = C.createBufferSource(), b = C.createBiquadFilter(), v = C.createGain(); s.buffer = rate2 > .99 ? noise : soft; s.loop = true; s.playbackRate.value = rate2 > .99 ? rate2 : 1; b.type = type; b.frequency.value = f; b.Q.value = q; v.gain.value = 0; s.connect(b).connect(v).connect(out); s.start(0, R() * 2); return { f: b.frequency, g: v.gain }; };
     breath = [loop('bandpass', 380, .8, .5), loop('bandpass', 1900, 1.6)]; stream = [loop('bandpass', 520, .7), loop('bandpass', 1700, 1.1, 1.3), loop('lowpass', 170, .5, .5)];
     storm = [loop('lowpass', 210, .9, .5), loop('bandpass', 700, 1.4, .5), loop('bandpass', 2600, 1.2)]; fall = [loop('bandpass', 620, .5), loop('highpass', 2200, .4, 1.1), loop('lowpass', 150, .5, .5)];
+    wildFiles.then(async f => { if (f && !wild) wild = { spots: f[0], buffer: await new OfflineAudioContext(1, 1, 32000).decodeAudioData(f[1].slice(0)) }; }).catch(() => {});
     files.then(async f => { if (!f || all) return; const [j, a, n, d] = f, as = (b, ch) => new OfflineAudioContext(ch, 1, 32000).decodeAudioData(b.slice(0)); const [x, y, z] = await Promise.all([as(a, 1), as(n, 2), as(d, 2)]); spots = j.spots; all = x;
       const loopOf = b => { const s = C.createBufferSource(), g = C.createGain(); s.buffer = b; s.loop = true; s.loopStart = j.loop[0]; s.loopEnd = j.loop[1]; g.gain.value = 0; s.connect(g).connect(out); s.start(0, j.loop[0] + R() * 20); return g.gain; }; beds = [loopOf(z), loopOf(y)];
       const s = C.createBufferSource(), g = C.createGain(), q = spots.bowed; s.buffer = all; s.loop = true; s.loopStart = q[0][0] + 1.6; s.loopEnd = q[0][0] + q[0][1] - 2.6; s.playbackRate.value = 1.32; g.gain.value = 0; s.connect(g); g.connect(out); g.connect(room); s.start(0, s.loopStart); taut = g.gain;
@@ -23,8 +26,8 @@ export function createSound() {
   const ready = () => C && on && C.state === 'running';
   /** one of the sounds made beforehand. o: at (s from now), rate, pan, far (m), wet, dull (Hz) */
   const play = (name, vol = 1, o = {}) => {
-    if (!ready() || !all || playing > 22) return null; let i; const L = spots[name]; do i = Math.floor(R() * L.length); while (L.length > 1 && i === last[name]); last[name] = i; S.heard?.(name, vol, o.far); const [from, len] = L[i], t = C.currentTime + (o.at ?? 0), rate = (o.rate ?? 1) * A2(.94, 1.06), far = o.far ?? 0, near = 1 / (1 + (far / 5) ** 1.35), s = C.createBufferSource(), g = C.createGain(), p = C.createStereoPanner(); let head = s;
-    s.buffer = all; s.playbackRate.value = rate; if (far > 3 || o.dull) { const f = C.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = o.dull ?? 900 + 9000 * Math.exp(-far / 13); s.connect(f); head = f; } vol *= 2.1; g.gain.value = vol * near; const to = o.own ? own : out; p.pan.value = Math.max(-1, Math.min(1, (o.pan ?? 0) * Math.min(1, .35 + far / 4))); head.connect(g).connect(p).connect(to);
+    if (!ready() || !all || playing > 22) return null; let i; const L = o.wild ? wild?.spots[name] : spots[name]; if (!L) return null; do i = Math.floor(R() * L.length); while (L.length > 1 && i === last[name]); last[name] = i; S.heard?.(name, vol, o.far); const [from, len] = L[i], t = C.currentTime + (o.at ?? 0), rate = (o.rate ?? 1) * A2(.94, 1.06), far = o.far ?? 0, near = 1 / (1 + (far / 5) ** 1.35), s = C.createBufferSource(), g = C.createGain(), p = C.createStereoPanner(); let head = s;
+    s.buffer = o.wild ? wild.buffer : all; s.playbackRate.value = rate; if (far > 3 || o.dull) { const f = C.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = o.dull ?? 900 + 9000 * Math.exp(-far / 13); s.connect(f); head = f; } vol *= 2.1; g.gain.value = vol * near; const to = o.own ? own : out; p.pan.value = Math.max(-1, Math.min(1, (o.pan ?? 0) * Math.min(1, .35 + far / 4))); head.connect(g).connect(p).connect(to);
     const wet = o.wet ?? Math.min(.8, far * .03); if (wet > .02) { const w = C.createGain(); w.gain.value = vol * wet * Math.sqrt(near); head.connect(w).connect(room); } playing++; s.onended = () => { playing--; }; s.start(t, from, len); return { s, g };
   };
   // what is said by whom: name, loudness, how high
@@ -34,7 +37,16 @@ export function createSound() {
     { notice: ['whisper', 1.2, 1.1], rise: ['whisper', 1, 1], whisper: ['whisper', 1.3, 1], attack: ['hiss', 1.2, 1], howl: ['howl', 1.35, 1], hit: ['hiss', 1, 1.3] },
     { notice: ['shriek', 1, 1], rise: ['pant', .8, 1], rasp: ['pant', 1, 1], moan: ['pant', .45, .8], attack: ['shriek', .9, 1.1], hit: ['screech', .6, .8] }];
   // what happens out there while nothing happens: name, weight, loudness, from, to (m), and when
-  const NIGHT = [['creak', 3, 1.1, 6, 22], ['snap', 2, 1.2, 8, 26], ['sheds', 1.6, 1, 7, 20], ['farhowl', 1.3, 1.7, 30, 60], ['bowed', .9, .8, 4, 8], ['sigh', 1.2, .9, 5, 14], ['whisper', .4, .35, 1, 2], ['scream', .25, 1.9, 40, 70], ['ice', 0, 1.7, 12, 34, 'river'], ['knock', 0, 1.6, 8, 26, 'homes']], DAYTIME = [['caw', 2.4, 2, 18, 50], ['creak', 1.6, .9, 8, 24], ['sheds', 2, 1.3, 7, 22], ['ice', 0, 1.4, 16, 40, 'river'], ['shutter', 0, 1.7, 10, 30, 'homes']];
+  const NIGHT = [['creak', 3, 1.1, 6, 22], ['snap', 2, 1.2, 8, 26], ['sheds', 1.6, 1, 7, 20], ['farhowl', 1.3, 1.7, 30, 60], ['bowed', .9, .8, 4, 8], ['sigh', 1.2, .9, 5, 14], ['whisper', .4, .35, 1, 2], ['scream', .25, 1.9, 40, 70], ['ice', 0, 1.7, 12, 34, 'river'], ['knock', 0, 1.6, 8, 26, 'homes']], DAYTIME = [['creak', 1.6, .9, 8, 24], ['sheds', 2, 1.3, 7, 22], ['ice', 0, 1.4, 16, 40, 'river'], ['shutter', 0, 1.7, 10, 30, 'homes']];
+  // what an animal is heard with: the recording, how loud, how high, how far it carries (times), and how long until the same may sound again (s)
+  const VOICES = {
+    raven: { call: ['caw', .55, .92, 3, .22], croak: ['croak', .6, .95, 3, .5], alarm: ['alarm', .6, .95, 3.2, .45], wings: ['wings', .5, 1, 1.3, .3], settle: ['flutter', .22, .7, 1, .3], ruffle: ['flutter', .14, .6, .8, .4], peck: ['gnaw', .12, .8, .7, .5] },
+    starling: { call: ['chatter', .34, 1, 1.6, .3], alarm: ['chatter', .4, 1.15, 1.8, .2], wings: ['flutter', .3, 1.05, 1.2, .16], settle: ['flutter', .1, 1.2, .8, .3] },
+    bunting: { call: ['chip', .3, 1, 1.4, .4], alarm: ['chip', .36, 1.15, 1.5, .2], wings: ['flutter', .2, 1.3, 1, .16], settle: ['flutter', .08, 1.4, .7, .3] },
+    dipper: { call: ['chip', .3, .8, 1.5, .5], alarm: ['chip', .36, .85, 1.6, .3], wings: ['flutter', .2, 1.25, 1, .2] },
+    owl: { call: ['hoot', .5, 1, 3, 4], croak: ['screech', .34, 1, 2.5, 6], alarm: ['screech', .4, 1.05, 2.5, 3] }, buzzard: { call: ['mew', .5, 1, 6, 5], alarm: ['mew', .5, 1.1, 5, 3] },
+    deer: { alarm: ['snort', .5, 1.15, 2, .8], call: ['bugle', .8, .9, 8, 20], blow: ['snort', .16, 1, 1, 2] }, rat: { call: ['squeak', .3, 1, 1.2, .3], alarm: ['squeak', .42, 1.1, 1.4, .15], gnaw: ['gnaw', .2, 1, 1, .8] }
+  };
   const S = {
     heard: null, start, get loaded() { return !!beds; }, get running() { return !!C && C.state === 'running'; }, quiet(v) { on = !v; if (C) (v ? C.suspend() : C.resume()).catch(() => {}); },
     /** how hard the air moves where he stands, 0 to 3; how near and how lively the river is, 0 to 1 */
@@ -64,6 +76,11 @@ export function createSound() {
     /** a voice of its own for every power: steel that sings, many cuts opening at once, a wire let go, light in its colours, thrown drops, life drawn out, a bell backwards, stone on stone, dead leaves */
     steel(v = 1, rate = 1) { play('steel', .5 * v, { rate, wet: .2 }); }, opened(k = 1) { play('opened', .75 + .1 * k, { rate: 1.08 - .03 * k, wet: .25 }); }, cable(v = 1) { play('cable', .75 * v, { rate: 1.18 - .16 * v, wet: .3 }); }, prism(v = 1) { play('prism', .7 * v, { wet: .35 }); }, drops(v = 1) { play('drops', .55 * v, { rate: 1.1 - .1 * v, wet: .15 }); },
     drunk(v = 1) { if (!ready() || C.currentTime < sip) return; sip = C.currentTime + 1.15; play('drunk', .6 * v, { wet: .2 }); }, toll(v = 1, rate = 1) { play('toll', .8 * v, { rate, wet: .25 }); }, grind(v = 1) { play('grind', .6 * v, { rate: 1.15 - .2 * v, wet: .2 }); }, leaves(v = 1) { play('leaves', .55 * v, { wet: .1 }); },
+    /** an animal: who it is, what it does, where. Loud throats carry, small ones do not; two of the same do not fall on one another */
+    animal(kind, what, x, y, z, v = 1) {
+      const q = VOICES[kind]?.[what]; if (!q || !ready() || !wild) return; const [name, vol, rate, carries, apart] = q, [d, s] = side(x, z), far = d / carries; if (far > 26) return; const t = C.currentTime; if (t < (quietFor[name] ?? 0)) return; quietFor[name] = t + apart * A2(.7, 1.3);
+      play(name, vol * v, { wild: true, far, pan: s, rate, at: Math.min(.2, d / 340), wet: Math.min(.7, .06 + d * .012) });
+    },
     whisper(v = 1, at = 0, x, z) { const [d, s] = x === undefined ? [0, R() * 1.6 - .8] : side(x, z); play('whisper', .8 * v, { at, far: d, pan: s, wet: .5 }); },
     /** what is heard, softly, when he takes a power up */
     take(id) { ({ wind: () => S.leaves(.7), fire: () => play('catch', .3, { rate: 1.35 }), water: () => S.drops(.8), ice: () => play('frost', .3, { rate: 1.4 }), storm: () => S.zap(.6), mist: () => play('whisper', .5, { rate: .9, wet: .5 }), gravity: () => S.grind(.7), bloom: () => play('grow', .35, { rate: 1.3 }), time: () => { S.tick(.4); play('tick', .4, { at: .34, rate: .84, own: true }); }, space: () => S.cable(.4), light: () => S.prism(.45), cut: () => S.steel(.8) })[id]?.(); },
@@ -76,6 +93,8 @@ export function createSound() {
       if (!ready()) return; if (!all) { const t = C.currentTime; burst(t, .11, 'lowpass', 260, 90, .5, .3, .006, [out]); burst(t, .09, 'bandpass', 2400, 1300, 1.6, .16, .004, [out]); return; } const run = Math.min(1, speed / 3.6), pan = side ? .2 : -.2, n = dark;
       const v = STEP * (.72 + .28 * run); if (n < .98) play('step', v * (1 - .8 * n), { rate: .94 + .10 * run, pan, dull: 2600 + 1800 * run }); if (n > .02) play('crunch', v * n, { rate: .92 + .12 * run, pan, dull: 2200 + 1600 * run });
     },
+    /** a hoof in the snow, at x, z: k 0 walking to 1 at a gallop */
+    hoof(x, z, k) { if (!ready() || !all) return; const t = C.currentTime; if (t < (quietFor.hoof ?? 0)) return; quietFor.hoof = t + .055; const [d, s] = side(x, z); play(dark > .5 ? 'crunch' : 'step', STEP * (.5 + .9 * k), { rate: .74 + .12 * R(), pan: s, far: d * .8, dull: 1500 + 900 * k }); },
     wade(speed, side, deep) { play('wade', .15 + .17 * deep, { rate: 1.1 - .25 * deep + .1 * speed / 3, pan: side ? .2 : -.2, wet: .1 }); }, stroke(v) { play('stroke', .24 + .16 * v, { rate: .95 + .1 * v, wet: .1 }); },
     /** one of the dead: 0 walker, 1 husk, 2 wraith, 3 runner. seen: he can see it now.
      *  They are heard when one is close, and otherwise only now and then: a breath they share keeps them from talking over each other. By day they are asleep in the dark. */

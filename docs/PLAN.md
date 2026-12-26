@@ -133,6 +133,17 @@ Everything here was judged beside the paintings, from the overlook and from ten 
 - **The magus**: heavy dark green wool with folds, worn at the edges.
 - **River**: a green depth and more of the sky.
 
+## The animals (stage 10b)
+
+All of them live by the same code by day and by night (`src/beasts/`), and nothing about them is a loop of film: every wingbeat and step is worked out from what the animal is doing.
+
+- **Birds** (`birds.js`, `birdrig.js`): ravens, crows and rooks in flocks, starlings, buntings, dippers at the river, a buzzard on the wind, owls at night. They sit on limbs, roofs, fences, stones and lamp posts, walk and peck, look about, quarrel, call to each other, lift off, wheel and land. Wings fold, spread and twist by feather groups.
+- **Deer** (`wild.js`, `beastrig.js`): a stag with four hinds and a second herd of three. They graze in the open with the muzzle at the snow, lift their heads, scratch, lie down, call. When he comes near one stares, snorts, and all are gone at a gallop. Hooves stay where they are set and leave split prints.
+- **Rats**: along the walls of the hamlet, more at night.
+- **They answer the world.** Wind tumbles birds and throws deer, gravity lifts them, water sweeps them, fire and lightning put them to flight; thrown ones land on their side, get up and run. The dead frighten them too: a herd that bolts or crows that go up all at once say that something is coming.
+- **Eyes** shine at night when they look at him.
+- **Cost**: 0.1 ms on the processor for the four-legged ones, 0.12 for the birds; 1 to 6 % of a frame on the chip.
+
 ## Play record
 
 While the game is played, one line is kept for every half minute: frames a second, late frames, the size of the picture, and (once in three seconds) the time the chip itself needed, pass by pass (`chip`, `parts`). It shows what holds the picture back on a real phone.

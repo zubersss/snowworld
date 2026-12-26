@@ -13,9 +13,13 @@ Everything is public domain or CC0, except the motion capture, which is free to 
 | Hero oak, oaks, ashes, maples (`island_tree_01/02`, `tree_small_02`, `jacaranda_tree` skeletons), spruces (`fir_tree_01`), ferns, shrubs, grasses, stones, stumps, roots, branches | Poly Haven models | CC0 |
 | Single leaves for the litter | ambientCG leaf sets | CC0 |
 | Frosted branch ends for the crowns: the scanned trees' own twigs, photographed in Blender (`tools/blender/lace.py`) | made from the Poly Haven models above | CC0 |
-| Thatched farmhouse (Kraków Bronowice cottage), shingled granary (highlander's cottage clock), the Zbruch idol, common raven | Virtual Museums of Malopolska scans, through the Objaverse collection | CC0 |
+| Thatched farmhouse (Kraków Bronowice cottage), shingled granary (highlander's cottage clock), the Zbruch idol | Virtual Museums of Malopolska scans, through the Objaverse collection | CC0 |
 | The magus's body: MakeHuman base mesh, its age, build and face targets, skeleton and skin weights, from the MPFB extension 2.0.18 | extensions.blender.org | CC0 (the data; the extension's code is not used) |
 | The bodies of the dead: the same base mesh with its age, build and face targets (`tools/blender/dead_body.py`), clothes and wounds made in Blender | extensions.blender.org | CC0 |
+| Birds: raven (as raven, crow and rook), owl, starling, dipper, buzzard; a bunting | Virtual Museums of Malopolska scans and one by disc3d, through the Objaverse collection | CC0 |
+| Stag and hind: the body of a silver table ornament, stood up, cleaned and given a coat painted hair by hair (`tools/blender/beasts/`) | "Stag Table Ornament", The Hunt Museum, through the Objaverse collection | CC0 |
+| Rat (`street_rat`) | Poly Haven model | CC0 |
+| Voices of the animals: ravens and crows (66763, 67356, 182090, 346318, 387543, 389609), wings (240476, 330964, 330965, 392404, 409779), small birds (342160, 342161, 342163, 342164, 369546), owls (203520, 398734, 415153), rats (143125, 143250), deer (263487, 400702), cut by `tools/sound/animals.py` | FSD50K, clips that carry a CC0 licence | CC0 |
 | Boots in snow (FSD50K clips 187381, 231852, 262699, 379212, 422630), fire (418274, 410404, 186924, 155660) | FSD50K, clips that carry a CC0 licence | CC0 |
 | Lanterns, the fire pit | put together in Blender from Poly Haven models and textures | CC0 |
 | Every other sound | made from nothing by `tools/sound/make.py` | our own |
@@ -38,7 +42,10 @@ python tools/blender/lace.py             # the bare trees' branch ends, photogra
 python tools/blender/trees.py <kind>     # hero, oak, ash, maple: snow on every limb, frosted branch ends
 python tools/blender/plants.py <kind>    # grass, fern, bush, stones, deadwood, litter; snow is let fall on the stones
 python tools/blender/houses.py
-python tools/blender/relics.py           # idol and raven
+python tools/blender/relics.py           # the idol
+python tools/blender/birds.py            # the birds: scan -> body, wings that fold, feathers, 4 detail levels
+python tools/perches.py                  # where birds can sit: limbs, roofs, fences, stones (after layout.py)
+bash tools/blender/beasts/make.sh        # the stag, the hind and the rat
 python tools/blender/firs.py sheet       # the scanned fir's boughs with snow let fall on them; then `relief`, `develop`, `trees`
 python tools/blender/pictures.py         # far-away pictures of trees and groves
 python tools/layout.py                   # where every plant and stone stands (tools/scene.json holds what is placed by hand)
