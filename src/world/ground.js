@@ -36,7 +36,7 @@ export async function createGround(g, scene, sky, light, marks, change) {
       const near = float(1).sub(smoothstep(u.reach.mul(.45), u.reach, dist)).toVar(), gx = dFdx(p).toVar(), gy = dFdy(p).toVar();
       const lamp = light.ground(p.xz, fine).toVar();
       If(near.greaterThan(0), () => {
-        const k = kind, rock = smoothstep(.72, .56, base.y), rest = max(float(1).sub(k.x).sub(k.y).sub(k.z).sub(k.w).sub(rock), 0);
+        const k = kind, rock = smoothstep(.60, .44, base.y), rest = max(float(1).sub(k.x).sub(k.y).sub(k.z).sub(k.w).sub(rock), 0);
         const w = [rest, k.x, k.z, k.y, k.w, rock.mul(1.5)].map(x => x.toVar());
         const i1 = int(0).toVar(), w1 = w[0].toVar(), i2 = int(0).toVar(), w2 = float(-1).toVar();
         for (let i = 1; i < 6; i++) If(w[i].greaterThan(w1), () => { i2.assign(i1); w2.assign(w1); i1.assign(int(i)); w1.assign(w[i]); }).ElseIf(w[i].greaterThan(w2), () => { i2.assign(int(i)); w2.assign(w[i]); });
@@ -59,7 +59,7 @@ export async function createGround(g, scene, sky, light, marks, change) {
       If(white.greaterThan(.02), () => {      // the relief the wind has laid, at three sizes: long backs seen from far, ridges and noses, crust at his feet
         const wave = (size, a) => { const c = Math.cos(a), s = Math.sin(a), q = v => vec2(v.x.mul(c).add(v.z.mul(s)), v.z.mul(c).sub(v.x.mul(s))).div(size), t = texture(N, q(p)).depth(int(LAYERS.length)).grad(q(gx).mul(light.u.fine), q(gy).mul(light.u.fine)).toVar(), k = t.xy.sub(.5).mul(1.25); return { s: vec2(k.x.mul(c).sub(k.y.mul(s)), k.x.mul(s).add(k.y.mul(c))), h: t.b, f: t.a }; };
         const far = wave(47, WIND + .5), mid = wave(9.4, WIND), slope = far.s.mul(u.far).add(mid.s.mul(u.mid).mul(worn.mul(-.5).add(1))).toVar(); lies.assign(far.h.mul(.42).add(mid.h.mul(.58)));
-        If(dist.lessThan(20), () => { const a = wave(2.6, WIND - .35); slope.addAssign(a.s.mul(u.close).mul(smoothstep(20, 7, dist))); }); slope.mulAssign(smoothstep(.70, .97, base.y).mul(.72).add(.28));
+        If(dist.lessThan(20), () => { const a = wave(2.6, WIND - .35); slope.addAssign(a.s.mul(u.close).mul(smoothstep(20, 7, dist))); }); slope.mulAssign(smoothstep(.72, .97, base.y).mul(.84).add(.16));
         If(way.a.greaterThan(.03), () => {      // two ruts with snow thrown up beside them, or the trough of a footpath
           const d = way.r.mul(4).add(mid.h.sub(.5).mul(.26)).toVar(), to = way.yz.mul(2).sub(1), cart = smoothstep(.55, .92, way.a), foot = smoothstep(.06, .40, way.a).mul(cart.oneMinus()), deep = far.h.add(.55), g = exp(d.sub(.74).div(.20).pow(2).negate()).mul(cart), b = exp(d.sub(1.52).div(.34).pow(2).negate()).mul(cart), t = exp(d.div(.38).pow(2).negate()).mul(foot), bed = smoothstep(1.5, 1.05, d).mul(cart).add(t.mul(.8));
           slope.addAssign(to.mul(g.mul(d.sub(.74)).mul(8).sub(b.mul(d.sub(1.52)).mul(3.0)).add(t.mul(d).mul(3.4))).mul(deep).mul(smoothstep(80, 22, dist))); rutted.assign(g.mul(deep).max(t.mul(.6)).min(1).mul(.72).add(bed.mul(.28))); });
@@ -67,7 +67,7 @@ export async function createGround(g, scene, sky, light, marks, change) {
       col.mulAssign(mix(vec3(1), mix(vec3(.93, .97, 1.03), vec3(1.02, 1.0, .985), n1.mul(.6).add(n2.mul(.4))).mul(mix(cool, vec3(1.08, 1.04, .95), smoothstep(.12, .7, lit))), white));
       // far fields: broad soft strokes of blue and cream, as the drifts lie across the slope
       col.mulAssign(mix(vec3(1), strokes(p), white.mul(smoothstep(45, 130, dist))));
-      const earth = smoothstep(.04, .22, big.r.sub(big.b)).mul(smoothstep(45, 120, dist)).mul(.72).toVar(); col.assign(mix(col, vec3(.80, .80, .86), earth));      // from afar the earth under thin snow hardly shows
+      const warm = smoothstep(.03, .20, big.r.sub(big.b)).toVar(); col.assign(mix(col, mix(dot(col, vec3(.3, .59, .11)).mul(vec3(1.02, .90, .88)), col, .45), warm)); col.assign(mix(col, vec3(.80, .80, .86), warm.mul(smoothstep(45, 120, dist)).mul(.72)));      // earth is a quiet russet, and from afar, under thin snow, it hardly shows
       // and close by the same in small: the wind has laid the snow in long low waves, blue in their hollows, cream on their backs
       col.mulAssign(mix(vec3(1), mix(vec3(.64, .72, .92), vec3(1.05, 1.03, 1.0), smoothstep(.22, .70, lies)), white.mul(smoothstep(75, 30, dist)).mul(mix(float(.20), float(.42), lit))));
       const pressed = rutted.mul(.45).toVar(), box = p.xz.sub(vec2(-120, -2.5)).div(vec2(26, 13)).toVar();      // boot prints: too deep for the low sun, so they fill with blue

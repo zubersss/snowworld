@@ -18,6 +18,10 @@ others = np.concatenate([old[k][:, [0, 2]] for k in names])
 t = spread(60000, (-340, -340, 340, 340), lambda x, z: np.interp(beyond(x, z), [0, NEAR], [7.0, 11.0]), lambda x, z: thick(x, z) * (beyond(x, z) > 0) * (beyond(x, z) < NEAR) * ((b_(x, z) < 50) | (b_(x, z) > 150)), 12)
 from scipy.spatial import cKDTree
 t = t[cKDTree(others).query(t)[0] > 5]; trees = dress(t, (.75, 1.2), mix=(.03, .32, .16, .28, .21), free=True, tone=.45); add = {n: trees[trees[:, 6] == i][:, :6] for i, n in enumerate(names)}
+# the hill below the overlook, seen from the village: frosted trees stand on it, none so tall that it would show in the view from the top, none reaching over the footpath
+eye = (-115.5, H(np.array([-109.]), np.array([1.62]))[0] + 2.2, .8); TALL = np.array([12.1, 17.9, 12.6, 19.6, 13.2]); tall_ = lambda x, z, f: eye[1] - f * np.hypot(x - eye[0], z - eye[2]) - H(x, z)
+low = spread(9000, (-97, -46, -40, 52), lambda x, z: np.full(len(x), 4.0), lambda x, z: (H(x, z) > 3) * (at(D, x, z) > 8.8) * (at(RIV, x, z) > 3) * (tall_(x, z, .27) > 3.2) * (cKDTree(others).query(np.c_[x, z])[0] > 2.6), 5); room = np.minimum(tall_(low[:, 0], low[:, 1], .27), 12.5); sort = rs.choice([1, 2, 3, 4], len(low), p=[.12, .42, .16, .30]); size_ = np.minimum(room / TALL[sort], .95); ok = size_ > .3
+low3 = np.c_[low[:, 0], H(low[:, 0], low[:, 1]) - .12, low[:, 1], rs.uniform(0, 6.283, len(low)), size_ * rs.uniform(.85, 1, len(low)), rs.random(len(low))]; print('on the hill', ok.sum()); add = {n: np.concatenate([add[n], low3[ok & (sort == i)]]) for i, n in enumerate(names)}
 g = spread(260000, (-3400, -3400, 3400, 3400), lambda x, z: np.clip(beyond(x, z) * .036 + 14, 21, 95), lambda x, z: thick(x, z) * (beyond(x, z) > NEAR - 6) * (away(x, z) < FAR) * (((b_(x, z) < 58) | (b_(x, z) > 140)) & ~((b_(x, z) > 50) & (b_(x, z) < 150) & (np.hypot(x + 100, z) < 630))), 100)
 x, z = g.T; v = rs.integers(0, 4, len(g)); y = H(x, z); G = np.c_[x, y, z, rs.uniform(0, 6.283, len(g)), rs.uniform(.85, 1.2, len(g)) * np.interp(beyond(x, z), [NEAR, 500], [.55, 1]), rs.random(len(g)) * .5]; add.update({f'grove{i}': G[v == i] for i in range(4)})
 items, rows, at0 = {}, [], 0
