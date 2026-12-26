@@ -36,12 +36,12 @@ export async function createLight(g, sky, names = ['sunset', 'night']) {
     show() { if (g.gpu) g.renderer.copyTextureToTexture(target2.depthTexture, depth); const z = g.gpu ? [1, 0] : [.5, .5]; u.shadowMat.value.set(.5, 0, 0, .5, 0, -.5, 0, .5, 0, 0, z[0], z[1], 0, 0, 0, 1).multiply(cam.projectionMatrix).multiply(cam.matrixWorldInverse); shadow.version++; },
   };
   const look = c => texture(depth, c.xy).compare(c.z).r, lamps = createLamps(g.gpu);
-  // sun reaching a point near the viewer: five by five points of the shadow picture, read as nine and weighed like a tent. The edge is soft, always the same, and has no grain
+  // sun reaching a point near the viewer: three by three points of the shadow picture, read as four and weighed like a tent. The edge is as fine as a twig, always the same, and has no grain
   const live = Fn(([p, nl]) => {
     const c = u.shadowMat.mul(vec4(p.add(u.sunDir.mul(.02)), 1)).xyz.toVar(); c.z.subAssign(float(.00022).add(float(.0009).mul(float(1).sub(nl))));
     c.xy.addAssign(vec2(sin(time.mul(1.3).add(p.x.mul(.9)).add(p.z.mul(.4))), cos(time.mul(1.1).add(p.z.mul(.8)))).mul(.00016).mul(u.sway));          // sun flecks tremble with the leaves
-    const q = c.xy.mul(SIZE).toVar(), b = q.add(.5).floor().toVar(), f = q.add(.5).sub(b).toVar(), k = [f.mul(-3).add(4), vec2(7), f.mul(3).add(1)].map(x => x.toVar()), o = [f.mul(-2).add(3).div(k[0]).sub(2), f.add(3).div(7), f.div(k[2]).add(2)].map(x => x.toVar());
-    let sum = float(0); for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) sum = sum.add(look(vec3(b.sub(.5).add(vec2(o[i].x, o[j].y)).div(SIZE), c.z)).mul(k[i].x.mul(k[j].y))); return sum.div(144);
+    const q = c.xy.mul(SIZE).toVar(), b = q.add(.5).floor().toVar(), f = q.add(.5).sub(b).toVar(), k = [f.mul(-2).add(3), f.mul(2).add(1)].map(x => x.toVar()), o = [f.negate().add(2).div(k[0]).sub(1.5), f.div(k[1]).add(.5)].map(x => x.toVar());
+    let sum = float(0); for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) sum = sum.add(look(vec3(b.add(vec2(o[i].x, o[j].y)).div(SIZE), c.z)).mul(k[i].x.mul(k[j].y))); return sum.div(16);
   });
   const inside = p => { const c = u.shadowMat.mul(vec4(p, 1)).xy.sub(.5).abs(); return float(1).sub(smoothstep(.43, .49, max(c.x, c.y))); };
   // --- a second, small and fine shadow picture that travels with the magus and is drawn every frame --------
