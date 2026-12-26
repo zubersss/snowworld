@@ -14,7 +14,9 @@ Everything is public domain or CC0, except the motion capture, which is free to 
 | Thatched farmhouse (Kraków Bronowice cottage), shingled granary (highlander's cottage clock), the Zbruch idol, common raven | Virtual Museums of Malopolska scans, through the Objaverse collection | CC0 |
 | The magus's body: MakeHuman base mesh, its age, build and face targets, skeleton and skin weights, from the MPFB extension 2.0.18 | extensions.blender.org | CC0 (the data; the extension's code is not used) |
 | The bodies of the dead: the same base mesh with its age, build and face targets (`tools/blender/dead_body.py`), clothes and wounds made in Blender | extensions.blender.org | CC0 |
-| Every sound | made from nothing by `tools/sound/make.py` | our own |
+| Boots in snow (FSD50K clips 187381, 231852, 262699, 379212, 422630), fire (418274, 410404, 186924, 155660) | FSD50K, clips that carry a CC0 licence | CC0 |
+| Lanterns, the fire pit | put together in Blender from Poly Haven models and textures | CC0 |
+| Every other sound | made from nothing by `tools/sound/make.py` | our own |
 | Cloth and leather: `caban`, `poly_wool_herringbone`, `rough_linen`, `brown_leather` | Poly Haven textures | CC0 |
 | Walking, running, turning, gestures, falls, swimming, and all the dead do | CMU Graphics Lab motion capture database, glTF copies from `codepawl/cmu-mocap-glb` | Free for all uses; credit below |
 

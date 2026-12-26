@@ -30,6 +30,7 @@ export function createPlay({ root, camera, light, ground, things, magus, solids,
   const dirOf = () => [Math.sin(cam.a), Math.cos(cam.a)];
   const powers = createPowers({ root, camera, ground, gusts, weather, sound, fx, water, marks, solids, change, flames, blaze, loose, gravityFx, discs, light, film, hours, things, powder, buzz, shake: v => { cam.shake = Math.min(1, Math.max(cam.shake, v)); } });
   const horde = createHorde({ skins, lib, ground, solids, weather, gusts, water, powers, powder, marks, sound, fx, camera, hours, film, light, flames, blaze, loose }), fate = createFate({ magus, acts, film, sound, buzz, root, powers, gusts, weather }); horde.fate = fate; fate.horde = horde; fate.onend = () => onend?.(); fate.push = (dx, dz, k) => { cam.shake = Math.min(1, cam.shake + .35 + k); cam.vx += dx * 3 * k; cam.vz += dz * 3 * k; cam.vk += 3 * k; }; fate.shake = v => { cam.shake = Math.max(cam.shake, v); };
+  powers.onpick = (id, how) => fate.tip(how, id);
   function raise(second = false) { if (act?.kind === 'raise' || fate.busy || fate.over) return; powers.close(); powers.press(walker.s, cam.a, second); act = { kind: 'raise', t: 0 }; body.hold([0, 1], 'claw'); sound.gather(true); buzz(12); }
   /** the thumb slides while a cast is held: both hands throw it that way */
   function send(dx, dz) { const k = powers.slide(dx, dz); if (!k) return; fling(dx, dz, 1.6, true); cam.vk += 4.4; }

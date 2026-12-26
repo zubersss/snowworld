@@ -8,7 +8,7 @@ The owner's words, kept as they were written:
 
 **The run.** The magus carries a case of medicine through a cursed winter that has swallowed the woods, towards people who may be able to use it. One life. When he dies, the run is over: he starts again and the world starts again with him. There is no winning. What counts is how long he lasted, how far he carried the case and how many people were still alive behind him. The premise is a courier alone in the snow with something that matters in his bag; the story, places, names, creatures and pictures are our own, nothing is taken from any film or game.
 
-**The dead.** Thin, dark, half smoke. In mist they are a shape first and a body second. One is always somewhere near, seldom many. They come
+**The dead.** Thin, dark, solid. In mist they are a shape first and a body second. One is always somewhere near, seldom many. They come
 
 - out of the snow: a drift that was not there before, then hands
 - out of the woods: standing still between trunks, closer each time he looks back
@@ -27,6 +27,8 @@ They grab, tackle and pin him, drag him by the leg, drop from a crouch, circle, 
 
 ## How it changes the plan
 
+**Day belongs to the people, night to the dead.** By day the villagers are out: mending barricades, carrying wood, getting ready. The dead sleep in dark places then, because the sun burns them; by day they are hardly heard, unless he comes close to one or walks into the dark they lie in. At night the dead are out, and whoever is outside is defending the place or being killed. (The dead already keep to this; the villagers come in a later stage.)
+
 The place stays the same small valley until it is approved. The mood goes from a bit creepy to properly gloomy: the dusk of the paintings with a mist that rolls in and out on the wind, thick enough to hide a man at thirty steps.
 
 ## How the dead look from afar
@@ -34,7 +36,7 @@ The place stays the same small valley until it is approved. The mood goes from a
 From the owner's picture (a snowy wood under a veiled moon; kept out of this repository like the other paintings). Two kinds are in it, and the game has many of both:
 
 - **The walker**: hunched forward from the hips, hooded, wrapped in torn cloth to the knee, arms hanging wide and too long, fingers like claws, feet apart in the snow. One solid dark shape on the pale path; pale spots for eyes and mouth only when he is near.
-- **The wraith**: thin, upright, floating a hand's width above the snow, head bowed, long hair and a torn dress streaming on the wind. Half as dark as the walker, the trunks behind it show through; it is missed at first glance.
+- **The wraith**: thin, upright, head bowed, long hair and a torn shift. It began as something half see-through that floated; since stage 6 it is a solid frozen body that walks like the others.
 
 Both are only a little darker than the mist behind them. They stand between trunks, never in the open.
 
@@ -42,8 +44,8 @@ The light of that picture is the light of the night: a low moon behind bare bran
 
 Two more were added at the owner's wish, both bare, neither with any sex to it: **the husk**, dried onto its bones, who lies under the snow and in the river; and **the runner**, whole and quick, who stands as if forgotten until he hears something and then sprints.
 
-## Next for the dead, once the owner has played stage 5
+## The dead, second version (done in stage 6)
 
-Their words, put on hold by them until they have seen this version:
+The owner's words. All of it is in the game now: every body is solid, most are plain grey frozen people, they hear far better than they see, most are slow, the whole bare ones run, and many are found asleep, hunched or waiting:
 
 > Get rid of the opaque of the wraith like one these are all physical monsters and your over detailing the monsters sometimes just a gray frozen body looks scary lean more towards realstic zombies like the refernce photos and the naked ones and the skinny ones you can keep them all just make them look more real and mlre like the refernce scary things in the dark in the mist vibes walking towards you they detect you based on noise and sight but mostly noise and most of them should be kinda slow not slow but kinda besides the fit not withered ones which should be able to run and make sure that some are just sleeping before u get to them or waiting or hunching rare ones dig out of the ground but most just lurk in the mists or shadows

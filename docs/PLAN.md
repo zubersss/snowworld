@@ -76,9 +76,19 @@ The night against the owner's night picture:
 - **Swimming**: from chest depth he swims, slower against the current; cold water takes his strength after 14 seconds.
 - **Sound**: all made by `tools/sound/make.py` from noise, resonances and throats; nothing recorded, nothing borrowed. Night and day have their own beds and far-off events. The nearer they are, the lower the tone under everything; now and then it all falls silent. Steps, wading, swimming, heart and breath each have their own takes. They were checked by measurement, not by ear.
 
+## Night light, speed and three more powers (stage 6)
+
+- **Night light**: lanterns, fires and lit windows are real lights with their own shadows and their own glow in the mist (`src/world/lamps.js`); a moon in the branches, moonlit shafts, soft dark in corners and under things (`src/film.js`), snow that glints, and a film curve with deeper blacks.
+- **Speed**: everything standing still is drawn from one recorded list of orders (`src/world/bundle.js`), so the processor does next to nothing for it; half the passes for the glow; triangles are given out from one budget by how large a thing is on the screen. Only what the phone manages limits the picture now: the governor (`src/governor.js`) goes up to the phone's full 1080 lines as long as it holds 30 frames.
+- **Fire, Gravity, Light** (`src/powers/fire.js`, `gravity.js`, `suns.js`) and how all five meet (`meet.js`): see POWERS.md.
+- **A world that keeps marks**: a layer over the valley holds what is melted, wet, burnt, frozen or dug (`src/world/change.js`). The ground is really lower in a pit, water stands in it, grass sinks in, stones roll in. Fire lives on the same layer: things have to dry before they burn, and it spreads with the wind (`blaze.js`). Up to 150 loose stones, branches and clods have weight (`loose.js`).
+- **The dead**: see GAME.md. They answer every power: thrown, lifted, crushed, burnt, swallowed; a small sun keeps them off and burns those who stay.
+- **Sound**: boots in dry snow and fire come from public-domain recordings, everything else is still made by `tools/sound/make.py`. Three quarters as many voices of the dead at night as there used to be by day, almost none by day.
+- **No first-time stutter**: everything the powers can show is drawn once behind the loading screen.
+
 ## Speed test
 
-About eight minutes: the chip is warmed up first, then each row is measured flat out (frames sent back to back, so the chip never rests): the view as shown, the magus running and casting, four picture sizes, three detail distances, and the view without one part at a time, night, thick mist, strong wind, the river bank with and without its mirror, both powers, and four and ten of the dead around him. Five steady minutes of him running and casting at night with the dead after him, at 30 frames a second, follow (they cannot kill him there), with the governor free to trade picture size and detail. The opening view is about 1,450,000 triangles in 159 draw calls (his nearest level has 87,000 for the clothes).
+About eight minutes: the chip is warmed up first, then each row is measured flat out (frames sent back to back, so the chip never rests): the view as shown, the magus running and casting, four picture sizes, three detail distances, and the view without one part at a time, night, thick mist, strong wind, the river bank with and without its mirror, the powers (whirlwind, falling water, a great fire, a fire whirl, a gathered mass, a black hole, a small sun), the lit yard at night, and four and ten of the dead around him. Five steady minutes of him running and casting at night with the dead after him, at 30 frames a second, follow (they cannot kill him there), with the governor free to trade picture size and detail. The opening view is about 1,450,000 triangles in 159 draw calls (his nearest level has 87,000 for the clothes).
 
 `#speedtest` at the end of the page's link opens straight on the test.
 

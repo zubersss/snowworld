@@ -18,12 +18,16 @@ Later still the game became a survival run (see [GAME.md](GAME.md)) and nothing 
 | Out | Flight, teleport, folded land |
 | What the world still lacks | loose things to throw, trees and houses that break, ground that can be burnt, frozen or dug, animals, and people |
 
-How to cast, for all of them: **tap** is quick; **hold** builds it up where he looks, and the ring fills; **hold, then slide** sends it the way the thumb goes and keeps following the thumb. A short hold gives the plain slide, a long one (the mark on the ring) throws everything that was gathered. The round button opens the powers and the size.
+How to cast, for all of them: **tap** is quick; **hold** builds it up where he looks, and the ring fills; **hold, then slide** sends it the way the thumb goes and keeps following the thumb. **Tap, then hold** gives the second form of a power. A short hold gives the plain slide, a long one (the mark on the ring) throws everything that was gathered. The round button opens the powers and the size.
 
 Built so far:
 
 - **Wind**: tap a gust, hold a whirlwind, short slide a stream that builds to a storm wind, long slide a tornado that walks for 12 seconds and turns into a waterspout over the river.
 - **Water**: tap a burst, hold a falling column that fills hollows and runs downhill, slide a flood wave (wider and longer the more was gathered). Not yet: rain at very large sizes (comes with Storm).
+- **Fire**: tap a flash of flame; hold gathers heat where he looks, which melts, dries, burns and boils; a short slide drives fire along the ground, a long one throws a ball of fire that arcs and bursts. Tap, then hold draws the heat out of a place and puts fires out. Snow melts, wood dries, then burns; grass, bushes, trees and thatch carry the fire with the wind.
+- **Gravity**: tap a slam; hold pulls stones, branches and clods into one mass that falls with a crater, slide throws it. Slide right after a short hold: away lifts everything in the circle, back crushes it, sideways pushes. At the smallest size a black hole, which bends the light, digs and swallows. Aimed at the river or the sky, a hanging ball of water. Tap, then hold lays down a circle of other weight for 30 seconds: away weightless, sideways light or heavy, back crushing.
+- **Light**: tap a small sun, hold a larger one, slide to send and steer it. It lights the place, melts snow, and the dead flee from it or burn. Tap, then hold opens a round of day in the night, or of night in the day. It costs the most strength of all.
+- **How they meet**: wind fans a fire, pushes a sun and blows out small flames; a whirlwind over a fire becomes a pillar of fire; water puts fire out in steam; a hanging ball of water and a ball of fire burst into steam; blasts and slams throw loose things; the black hole pulls in fire, suns, waves, whirlwinds and the dead.
 - **Tiredness**: casting without a pause makes each cast weaker, down to under half its size; about eight quiet seconds bring all of it back. Without it the wind alone would keep the dead off for ever.
 
 ---

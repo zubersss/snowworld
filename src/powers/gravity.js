@@ -22,7 +22,7 @@ export function createGravity({ sound, change, ground, noise, buzz, shake, loose
     hold(a, second) {
       if (second) { if (fields.length > 2) fields[0].left = Math.min(fields[0].left, 1); field = { x: a.ax, z: a.az, r: .5, goal: a.size / 2, kind: 0, k: 0, left: 30, held: true, t: 0 }; fields.push(field); sound.weigh(.5); return; }
       const x = a.ax, z = a.az, y = floor(x, z), sky = a.up > .16, wet = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].filter(([i, j]) => LEVEL - ground.height(x + i * a.size * .16, z + j * a.size * .16) > .05).length > 2;
-      if (sky || wet) { const X = sky ? a.x + a.dx * 13 : x, Z = sky ? a.z + a.dz * 13 : z; globe = { x: X, z: Z, y: floor(X, Z) + (sky ? 11 : 3), r: .1, size: a.size, sky, t: 0, free: false, slot: fx.ball(), wob: 0 }; if (!sky) globe.spray = water.stream(1, X, Z, a.size * .08, .7); sound.weigh(.4); sound.pour(.25); return; }
+      if (sky || (wet && a.size > 5.2)) { const X = sky ? a.x + a.dx * 13 : x, Z = sky ? a.z + a.dz * 13 : z; globe = { x: X, z: Z, y: floor(X, Z) + (sky ? 11 : 3), r: .1, size: a.size, sky, t: 0, free: false, slot: fx.ball(), wob: 0 }; if (!sky) globe.spray = water.stream(1, X, Z, a.size * .08, .7); sound.weigh(.4); sound.pour(.25); return; }
       if (a.size <= 5.2) { hole = { x, z, y: y + 1.7, r: .10, k: 0, t: 0, led: false, vx: 0, vz: 0, pit: 'h' + ++id, px: x, pz: z, ate: 0, l: glow(x, y + 1.7, z, .2, 18) }; sound.void(.3); return; }
       mass = { x, z, y: y + 2.2, size: a.size, k: 0, charge: 0, r: 0, t: 0, next: 0, n: 0, l: glow(x, y + 3, z, .1, 24), end: 1e9 }; loose.chunks('snow', x, z, 1.4, 6, 3, .4, .12); fx.wave(x, y, z, a.size * .5, .4); sound.weigh(.35);
     },
