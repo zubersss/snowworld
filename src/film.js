@@ -141,6 +141,7 @@ export function createFilm(g, scene, camera, sky, light, ground, gusts, weather)
   const whole = p => varying(Fn(() => { const c = u.proj.mul(u.view).mul(vec4(p, 1)).toVar(), n = c.xy.div(c.w).toVar(), z = c.z.div(c.w).toVar(), at = vec2(n.x.mul(.5).add(.5), n.y.mul(-.5).add(.5)).mul(u.size).sub(u.jitter.add(.5)).round().toVar(), sum = float(0).toVar(); for (const [x, y] of [[0, 0], [2, 1], [-1, 2], [-2, -1], [1, -2], [4, -1], [1, 4], [-4, 1], [-1, -4]]) sum.addAssign(step(z, depth.load(ivec2(clamp(at.add(vec2(x, y)), vec2(0), u.size.sub(1)))).r)); return smoothstep(0, 3, sum); })());
 
   let n = 0, scale = .5, outScale = 1, fresh = true, w = 0, h = 0, W = 0, H = 0; const size = new THREE.Vector2(), o = { shafts: true, fog: true }, lastView = new THREE.Matrix4(), lastProj = new THREE.Matrix4(); let lastTime = 0, first = true;
+  let warm = 3;      // the lamps' glow is drawn in the first frames even with no lamp near, so that its shaders are ready
   const resize = () => { R.getDrawingBufferSize(size); const a = Math.max(2, Math.round(size.x * scale)), b = Math.max(2, Math.round(size.y * scale)), c = Math.max(2, Math.round(size.x * outScale)), d = Math.max(2, Math.round(size.y * outScale)); if (a !== w || b !== h) { w = a; h = b; shot.setSize(w, h); ready.setSize(w, h); const q = [Math.max(2, w >> 2), Math.max(2, h >> 2)]; for (const t of [rays, raysT, fogs, fogsT, lamps, lampsT]) t.setSize(...q); for (const t of [nook, nookT]) t.setSize(Math.max(2, w >> 1), Math.max(2, h >> 1)); u.size.value.set(w, h); u.sizeQ.value.set(...q); u.quarter.value.set(1 / q[0], 1 / q[1]); } if (c !== W || d !== H) { W = c; H = d; past.forEach(t => t.setSize(W, H)); u.out.value.set(W, H); const gw = Math.round(200 * W / H); [200, 100, 50, 25].forEach((q, i) => { const a = Math.max(2, gw >> i); shine[i].setSize(a, q); texel[i].value.set(1 / a, 1 / q); }); shine[4].setSize(gw, 200); fresh = true; } };
   const draw = (to, m) => { R.setRenderTarget(to); m.render(R); }, empty = (to, a) => { R.setRenderTarget(to); R.setClearColor(0, a); R.clear(); };
   return {
@@ -155,7 +156,7 @@ export function createFilm(g, scene, camera, sky, light, ground, gusts, weather)
       draw(nookT, nookPass); draw(nook, nookCalm);
       if (o.fog) { draw(fogsT, fogPass); draw(fogs, fogCalm); } else if (o.fogWas !== o.fog) empty(fogs, 0); o.fogWas = o.fog;
       if (o.shafts) { draw(raysT, shaftPass); draw(rays, shaftCalm); } else if (o.was !== o.shafts) empty(rays, 0); o.was = o.shafts;
-      const lit = o.shafts && light.lamps.used > 0; u.glows.value = lit ? 1 : 0; if (lit) { draw(lampsT, lampPass); draw(lamps, lampCalm); }
+      const lit = warm > 0 || (o.shafts && light.lamps.used > 0); if (warm) warm--; u.glows.value = lit ? 1 : 0; if (lit) { draw(lampsT, lampPass); draw(lamps, lampCalm); }
       draw(ready, readyPass); old.value = past[n & 1].texture; done.value = past[1 - (n & 1)].texture; draw(past[1 - (n & 1)], gather);
       shineAll(); R.setRenderTarget(null); develop.render(R); if (overlay.children.length) { R.autoClear = false; R.render(overlay, camera); R.autoClear = true; }
     },
