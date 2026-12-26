@@ -1,4 +1,4 @@
-// How loud he is. Everything he does adds to it, wind and running water cover it, and it fades. The dead will listen to this (stage 5).
+// How loud he is. Everything he does adds to it, wind and running water cover it, and it fades. The dead listen to this far more than they look: a walk is heard at about ten steps, a run at thirty, a blast across the valley.
 export function createNoise(weather, ground) {
   const n = { level: 0, last: null, cover: 0,
     /** amount: 1 = a tap of wind; heard within about 40 m times the amount */

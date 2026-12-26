@@ -1,9 +1,10 @@
-"""Every sound of the game, made from nothing: noise, resonances and throats that do not exist. No recordings are used.
+"""Every sound of the game. The voices and the creaking are made from nothing: noise, resonances and throats that do not exist.
+Boots in snow and fire are cut from real recordings given to the public domain (CC0; listed in tools/assets.json, fetched by tools/fetch.mjs into assets/raw/sound).
 Run: python tools/sound/make.py            (needs numpy, scipy, numba and ffmpeg with libopus; writes public/assets/sound/)
      python tools/sound/make.py x.npz       (also keeps the plain waves, for checking)"""
-import sys, os, json, subprocess, numpy as np
+import sys, os, json, wave, subprocess, numpy as np
 from numba import njit
-from scipy.signal import fftconvolve
+from scipy.signal import fftconvolve, resample_poly, find_peaks
 SR = 48000; ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); OUT = ROOT + '/public/assets/sound/'
 G = np.random.default_rng(7); N = lambda s: int(round(s * SR)); U = lambda a, b: float(G.uniform(a, b)); tt = lambda s: np.arange(N(s)) / SR; white = lambda n: G.standard_normal(n)
 
@@ -147,6 +148,35 @@ def day():
     for pan in (-.8, 0, .8): both(ring(140, 900, n, -.7) * tide(n, (1, 2, 3, 5), .25, 1), pan, .22); both(ring(700, 3200, n, -.5) * tide(n, (2, 3, 5, 7), 0, 1) ** 2, pan, .055); both(ring(4000, 10000, n) * tide(n, (3, 5, 8), 0, 1) ** 3, pan, .016)
     both(moaning(n, 523, 9, .10) * tide(n, (1, 3), 0, 1) ** 3, .4, .040); both(moaning(n, 349, 8, .08) * tide(n, (1, 2), 0, 1) ** 3, -.5, .050); return np.stack([L, R])
 
+# --- boots in real snow: single footfalls cut out of recordings ------------------------------------------------------------------
+Q = np.random.default_rng(11); V = lambda a, b: float(Q.uniform(a, b))      # its own dice, so the voices above stay exactly as they were
+def record(name):
+    with wave.open(f'{ROOT}/assets/raw/sound/{name}.wav') as w: sr, x = w.getframerate(), np.frombuffer(w.readframes(w.getnframes()), '<i2').reshape(-1, w.getnchannels()).mean(1) / 32768.
+    k = int(np.gcd(SR, sr)); return resample_poly(x, SR // k, sr // k)
+def quieted(x, floor): # what lies under the steps (wind, the recorder's own hiss) is taken away band by band
+    n = 1024; h = 256; W = np.hanning(n); p = np.pad(x, (n, n)); m = (len(p) - n) // h; F = np.array([np.fft.rfft(p[i * h:i * h + n] * W) for i in range(m)]); P = np.abs(F); lo = np.percentile(P, floor, 0); g = np.clip(1 - 1.9 * lo / (P + 1e-9), .03, 1); g = (g + np.roll(g, 1, 0) + np.roll(g, -1, 0)) / 3
+    y = np.zeros(len(p)); c = np.zeros(len(p)); [(y.__setitem__(slice(i * h, i * h + n), y[i * h:i * h + n] + np.fft.irfft(F[i] * g[i]) * W), c.__setitem__(slice(i * h, i * h + n), c[i * h:i * h + n] + W * W)) for i in range(m)]; return (y / np.maximum(c, 1e-3))[n:n + len(x)]
+def footfalls(name, floor=20, lo=.16, hi=.46, strong=.25):
+    x = hp(quieted(record(name), floor), 90); h = N(.01); r = np.sqrt(np.array([np.mean(x[i:i + h] ** 2) for i in range(0, len(x) - h, h)])); e = np.convolve(r, np.hanning(17) / np.hanning(17).sum(), 'same'); pk, _ = find_peaks(e, distance=26, prominence=e.max() * strong); out = []
+    for q in pk:
+        a = q; b = q; edge = e[q] * .13
+        while a > 0 and e[a] > edge and q - a < 24: a -= 1
+        while b < len(e) - 1 and e[b] > edge and b - q < 34: b += 1
+        if (b - a) * .01 < lo or a < 2: continue
+        y = x[a * h:min(b * h, a * h + N(hi))].copy(); top = np.sqrt(np.convolve(y * y, np.ones(1200) / 1200, 'same').max()); y = np.tanh(y / (top * 3.2)) * top * 3.2      # single hard clicks are pressed down: snow has none
+        u, d = N(.014), N(.09); y[:u] *= np.linspace(0, 1, u) ** 2; y[-d:] *= np.linspace(1, 0, d) ** 2; out.append(y / top)
+    return out
+def boot(y, weight=.5, bright=6200, rate=1.): # one footfall as he makes it: a little darker, with his weight under it
+    y = np.interp(np.arange(0, len(y) - 1, rate), np.arange(len(y)), y); n = len(y); y = lp(y, bright, .6); m = min(n, N(.16)); w = lp(bp(Q.standard_normal(m), 128, .8), 260) * env(m, .016, .040); w /= np.abs(w).max() + 1e-9; y = y.copy(); y[:m] += w * weight * .9; return y
+BOOTS = {}
+def boots():
+    if not BOOTS: fine = footfalls('231852') + footfalls('187381'); crust = footfalls('262699') + footfalls('422630') + footfalls('379212', 30, .2, .6); BOOTS.update(step=[boot(y, V(.35, .6), V(5200, 6600)) for y in fine], crunch=[boot(y, V(.5, .8), V(4300, 5600), V(.92, 1.)) for y in crust]); print({k: len(v) for k, v in BOOTS.items()})
+    return BOOTS
+def trail(): # a dead leg pulled through deep snow, and the other one set down
+    x = hp(quieted(record('379212'), 30), 140); m = N(V(.55, .75)); a = int(V(.1, .75) * (len(x) - m)); y = np.zeros(m + N(.42)); w = x[a:a + m]; w = np.tanh(w / (np.std(w) * 2.6)); put(y, lp(w, 3800) * swell(m, .35, .45) * .55, 0); b = boots()['crunch']; put(y, b[int(V(0, len(b)))] * .8, m / SR - .10); return y
+def runner(): b = boots()['step']; y = np.zeros(N(2.3)); at = 0.; [put(y, b[int(V(0, len(b)))] * k, a) for a, k in zip(np.cumsum([0, .30, .28, .27, .27, .29, .31]), (.4, .6, .85, 1, .8, .5, .3))]; return room(lp(y, 2600), 1.4, 1800, .4)
+REAL = {'step': (12, .17, lambda i: boots()['step'][i % len(boots()['step'])]), 'crunch': (12, .17, lambda i: boots()['crunch'][i % len(boots()['crunch'])]), 'drag': (5, .17, lambda i: trail()), 'running': (2, .20, lambda i: runner())}
+
 # --- the list: name, how many, how loud, how it is made -------------------------------------------------------------------------
 LIST = [
     ('step', 6, .20, lambda: snow(.30, 34, .8, .10, 1700, 8000, .10)), ('crunch', 7, .26, lambda: snow(.46, 40, 1.5, .55, 1100, 6200, .16, .8)), ('drag', 4, .22, drag), ('wade', 4, .22, wade), ('stroke', 3, .22, lambda: wade(1.2, 1.2)),
@@ -160,7 +190,9 @@ if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True); spots = {}; line = [np.zeros(N(.1))]; at = .1
     for name, many, k, make in LIST:
         spots[name] = []
-        for _ in range(many): x = tail(loud(hp(make(), 60), k)); spots[name].append([round(at, 4), round(len(x) / SR, 4)]); line += [x, np.zeros(N(.06))]; at += len(x) / SR + .06; at = round(at * SR) / SR
+        made = [make() for _ in range(many)]                                          # the old boots are still thrown with the same dice, so every voice after them stays the one that was chosen
+        if name in REAL: many, k, real = REAL[name]; made = [real(i) for i in range(many)]
+        for x in made: x = tail(loud(hp(x, 60), k)); spots[name].append([round(at, 4), round(len(x) / SR, 4)]); line += [x, np.zeros(N(.06))]; at += len(x) / SR + .06; at = round(at * SR) / SR
     one = np.concatenate(line).astype('f4'); pad = N(.25); beds = {}
     for k, f in (('night', night), ('day', day)): x = f(); x = x / np.abs(x).max() * .82; beds[k] = np.concatenate([x[:, -pad:], x, x[:, :pad]], 1).astype('f4')
     def pack(x, ch, name, rate): subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', str(ch), '-i', '-', '-c:a', 'libopus', '-b:a', rate, '-f', 'ogg', OUT + name + '.bin'], input=(x.T if ch > 1 else x).astype('f4').tobytes(), check=True)

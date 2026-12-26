@@ -35,6 +35,7 @@ for (const id of list.leaves?.sets ?? []) add(`https://ambientcg.com/get?file=Le
 
 // the magus: base bodies and hair (CC0), and Carnegie Mellon's motion capture
 for (const [to, url] of Object.entries(list.human?.zips ?? {})) if (!fs.existsSync(`${raw}/${to.slice(0, -4)}`)) add(url, `${raw}/${to}`);
+for (const f of list.sound?.files ?? []) add(list.sound.base + f, `${raw}/sound/${path.basename(f)}`);
 for (const f of list.motion?.files ?? []) add(list.motion.base + f, `${raw}/mocap/${path.basename(f)}`);
 
 let n = 0;

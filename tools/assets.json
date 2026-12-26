@@ -110,19 +110,19 @@
   "note": "Museum scans by the Virtual Museums of Malopolska project, CC0, from the Objaverse collection on Hugging Face.",
   "items": [
    {
-    "name": "Krak\u00f3w Bronowice cottage",
+    "name": "Kraków Bronowice cottage",
     "by": "WirtualneMuzeaMalopolski",
     "path": "glbs/000-005/d052ced61340496890eda53122c02d67.glb",
     "to": "houses/farmhouse"
    },
    {
-    "name": "Clock shaped as a highlander\u2019s cottage",
+    "name": "Clock shaped as a highlander’s cottage",
     "by": "WirtualneMuzeaMalopolski",
     "path": "glbs/000-056/ff9472f821a24a1d876ec7dd0de386a9.glb",
     "to": "houses/granary"
    },
    {
-    "name": "Svetovid \u2013 Zbruch Idol",
+    "name": "Svetovid – Zbruch Idol",
     "by": "WirtualneMuzeaMalopolski",
     "path": "glbs/000-105/60676fdca61245dc819045312c08b199.glb",
     "to": "relics/idol"
@@ -285,5 +285,16 @@
    "human/x.zip": "https://download.blender.org/demo/asset-bundles/human-base-meshes/human-base-meshes-bundle-v1.4.1.zip",
    "mpfb/x.zip": "https://extensions.blender.org/download/sha256:c075b3e9b94b8e5556a5f03f4653602d02ea306de08126e8f55ed6dee28a2dad/add-on-mpfb-v2.0.18.zip"
   }
+ },
+ "sound": {
+  "note": "Real recordings given to the public domain (CC0) on freesound.org, as kept in the FSD50K collection: boots in snow (alegemaate, jamesrodavidson, mamos2, Aurelon, 13F_Panska_Petruzelova_Anna)",
+  "base": "https://huggingface.co/datasets/Fhrozen/FSD50k/resolve/main/clips/",
+  "files": [
+   "eval/231852.wav",
+   "dev/187381.wav",
+   "dev/262699.wav",
+   "eval/422630.wav",
+   "dev/379212.wav"
+  ]
  }
 }

@@ -68,6 +68,8 @@ export async function createLight(g, sky, names = ['sunset', 'night']) {
   // the same light read by the game itself, for the eye that gets used to the shade of the woods
   const H16 = v => { const e = (v >> 10) & 31, m = v & 1023; return e ? 2 ** (e - 15) * (1 + m / 1024) : m * 2 ** -24; }, upD = upTex.image.data, dnD = downTex.image.data, snD = sunTex.image.data;
   const bright = (x, z, h) => { const at = (D, f0, f1, f2) => { const i = Math.min(D[0] - 1, Math.max(0, Math.floor((x + HALF) / (HALF * 2) * D[0]))), j = Math.min(D[1] - 1, Math.max(0, Math.floor((z + HALF) / (HALF * 2) * D[1]))), k = Math.min(D[2] - 1, Math.round((Math.sqrt(Math.max(h - f0, 0) * 4 * f2 + f1 * f1) - f1) / (2 * f2))); return (k * D[1] + j) * D[0] + i; }; const o = at(d, .5, 1.4, .74) * 4, q = at(d2, .3, .95, .36); return (H16(upD[o]) + H16(upD[o + 1]) + H16(upD[o + 2]) + H16(dnD[o]) + H16(dnD[o + 1]) + H16(dnD[o + 2])) / 6 + snD[q] / 255 * (u.sun.value.x + u.sun.value.y + u.sun.value.z) / 3 * .5; };
+  /** Bare sunlight on a body standing at a place, 0 to 1. Nothing once the sun has gone, and none under the trees. */
+  const daylight = (x, z, h = 1) => { const f = clock.side ? 0 : 1 - clock.t * 2.6; if (f <= 0) return 0; const g = (D, f0, f1, f2) => { const u1 = (x + HALF) / (HALF * 2) * D[0] - .5, v1 = (z + HALF) / (HALF * 2) * D[1] - .5, i = Math.max(0, Math.min(D[0] - 2, Math.floor(u1))), j = Math.max(0, Math.min(D[1] - 2, Math.floor(v1))), a = Math.max(0, Math.min(1, u1 - i)), b = Math.max(0, Math.min(1, v1 - j)), k = Math.min(D[2] - 1, Math.round((Math.sqrt(Math.max(h - f0, 0) * 4 * f2 + f1 * f1) - f1) / (2 * f2))), o = (k * D[1] + j) * D[0] + i; return ((snD[o] * (1 - a) + snD[o + 1] * a) * (1 - b) + (snD[o + D[0]] * (1 - a) + snD[o + D[0] + 1] * a) * b) / 255; }; return g(d2, .3, .95, .36) * Math.min(1, f * 1.7); };
   // --- the hour: 0 = the first time of day, 1 = the second. The sun sinks to nothing before the moon takes over -----
   const half2 = sets.map(s => new Uint16Array(s[1], 16)), days = sets.map(s => new Uint8Array(s[2], 16)), L3 = i => sets[i][0].sky.reduce((x, y) => x + y) / 3, clock = { t: 0, level: 1, side: 0, job: null };
   const blend = (t, now) => { // the pictures at once, the air a layer at a time over the next frames
@@ -90,5 +92,5 @@ export async function createLight(g, sky, names = ['sunset', 'night']) {
     const rim = float(1).sub(max(dot(n, v), 0)).pow(4).mul(float(1).sub(rough)).mul(.5).add(spec); // sky seen in the surface at a low angle
     return direct.mul(u.sun).mul(sun).add(soft.mul(albedo.add(rim)).mul(ao));
   };
-  return { u, dir, info, near, clock, blend, step: step3, shadow, own, others, contact, look, sunAt, sunFrom, sunBaked, bright, airAt, ambient, ground, shade, noise };
+  return { u, dir, info, near, clock, blend, step: step3, shadow, own, others, contact, look, sunAt, sunFrom, sunBaked, bright, daylight, airAt, ambient, ground, shade, noise };
 }
