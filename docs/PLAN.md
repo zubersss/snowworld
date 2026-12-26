@@ -117,6 +117,21 @@ The night against the owner's night picture:
 - **The sword** (`tools/blade.py`, `src/powers/blade.js`): an old estoc, scanned. It grows out of its grip into his hand.
 - **Clean edges**: what stands before a sign or a stroke covers it smoothly, and a cloud beside him is drawn wholly before or wholly behind him.
 
+## The picture (stage 10)
+
+Everything here was judged beside the paintings, from the overlook and from ten other places, by day and by night.
+
+- **Sky** (`tools/sky.py`): a scanned winter evening whose streaks fan out from its glow. The glow is laid where the sun stands; lit cloud takes the paintings' cream and rose, the gaps their pale blue. Opposite the sun lies the blue shadow of the earth.
+- **Air** (`src/world/hours.js`): a little haze from fourteen steps on, so trunks fade one behind the other, as they do in every one of the paintings. Under trees some light finds its way in by day (`hollow`): the woods are dim, not black.
+- **Film** (`src/film.js`, `tools/film.py`): sunlit snow is drawn apart again, so every drift has a light and a dark side. Both files hold the same curve.
+- **Snow** (`tools/drifts.py`): relief laid by the wind at three sizes, from the long backs seen across a field to the crust at his feet. Cart roads and footpaths lead between the houses, the wood and the water.
+- **Firs** (`tools/blender/firs.py`): seven boughs of the scanned tree, each photographed from above and from the side with snow let fall on it, hung in a spruce's order and bent to the shape they were scanned in. Hoar lies on the needles round the snow.
+- **Bare trees** (`tools/blender/trees.py`): a twig is only shown together with all that hold it up.
+- **The horizon** (`tools/horizon.py`): woods on every hillside, not only on those the first painting shows.
+- **Houses**: up close the grain of planks and straw is laid over the scan, and snow is blown against the foot of the walls.
+- **The magus**: heavy dark green wool with folds, worn at the edges.
+- **River**: a green depth and more of the sky.
+
 ## Speed test
 
 About eight minutes: the chip is warmed up first, then each row is measured flat out (frames sent back to back, so the chip never rests): the view as shown, the magus running and casting, four picture sizes, three detail distances, and the view without one part at a time, night, thick mist, strong wind, the river bank with and without its mirror, the powers (whirlwind, falling water, a great fire, a fire whirl, a gathered mass, a black hole, a small sun), the lit yard at night, and four and ten of the dead around him. Five steady minutes of him running and casting at night with the dead after him, at 30 frames a second, follow (they cannot kill him there), with the governor free to trade picture size and detail. The opening view is about 1,450,000 triangles in 159 draw calls (his nearest level has 87,000 for the clothes).

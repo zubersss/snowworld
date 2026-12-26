@@ -191,12 +191,33 @@ def sprays(name, C, foot, axis, crown, size, many, minr, tol, load, bark, rs):
         for j in k: c, r, LL = e[j]; q = c * ln[i]; q = foot[i] + D[i] * q[:, :1] + W[i] * q[:, 1:2] + F[i] * q[:, 2:] * .8 - up * (.10 * ln[i] * c[:, :1] ** 2 * (1 - abs(D[i, 1]))); sk.append((q, np.minimum(r * ln[i], .012), LL * ln[i])); ld.append(load[i]); own.append(i)
     big = np.array([q[1].max() for q in sk]) > .006; q = snowy(sk, np.where(big, 4, 3), tol, 1, minr, bark, rs, np.array(ld)); q['far'] = None; return q
 
+def joined(sk, tP, tol=.05):
+    """Which twig grows from which: -1 from the trunk, -2 from nothing. A twig is only ever shown together with all that hold it up."""
+    from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import dijkstra
+    n = len(sk); P = np.concatenate([c for c, _, _ in sk]); own = np.repeat(np.arange(n), [len(c) for c, _, _ in sk]); big = np.array([r.max() for _, r, _ in sk]); near, trunk = cKDTree(P), cKDTree(tP); I, J, W = [], [], []
+    for end in (0, -1):
+        e = np.array([c[end] for c, _, _ in sk]); d, _ = trunk.query(e); k = d < tol + big * 2.5; I += list(np.flatnonzero(k)); J += [n] * int(k.sum()); W += list(d[k] + .01); d, j = near.query(e, k=24)
+        for a in range(24): o = own[j[:, a]]; k = (o != np.arange(n)) & (d[:, a] < tol + big * 1.5 + big[o]); I += list(np.flatnonzero(k)); J += list(o[k]); W += list(d[k, a] + .05)
+    g = coo_matrix((W, (I, J)), shape=(n + 1, n + 1)).tocsr(); _, par = dijkstra(g, directed=False, indices=n, return_predecessors=True); return np.where(par[:n] == n, -1, np.where(par[:n] < 0, -2, par[:n]))
+
+def held(par, count):
+    have, out = set(), []
+    for i in range(len(par)):
+        if len(out) >= count: break
+        chain, j = [], i
+        while j >= 0 and j not in have: chain.append(j); j = par[j]
+        if j == -2 or len(out) + len(chain) > count: continue
+        have.update(chain); out += chain
+    return out
+
 def build(name):
     S = SPEC[name]; rs = np.random.default_rng(S['seed']); tP, tU, tT, sk, C, A, F = traced(name); info = json.load(open(ROOT + '/assets/work/lace/lace.json'))
     size = np.array([LL * r.max() ** .5 for c, r, LL in sk]); order = np.argsort(-size); sk = [sk[i] for i in order]; H = max(tP[:, 1].max(), C[:, 1].max()); crown = np.r_[C[:, 0].mean(), np.percentile(C[:, 1], 25), C[:, 2].mean()]; reach = np.percentile(np.linalg.norm(C - crown, axis=1), 97); print(name, 'height', C[:, 1].max().round(1), 'twigs', len(sk), 'scan leaves', len(C))
     # where the lace hangs: spread through the scan's leaves, each piece growing from the nearest real branch
-    wood = np.concatenate([c for c, r, _ in sk[:S['limbs']]] + [tP[tP[:, 1] > H * .3][::9]]); ax = np.concatenate([np.gradient(c, axis=0) for c, r, _ in sk[:S['limbs']]] + [np.zeros_like(tP[tP[:, 1] > H * .3][::9]) + [0, .01, 0]]); ax /= np.linalg.norm(ax, axis=1, keepdims=True) + 1e-9
-    keep = C[(C[:, 1] > S['clear'] * H) | (np.hypot(C[:, 0], C[:, 2]) > S.get('skirt', 99))]; i = far_first(keep, max(S['ends'][0][0], S['lace'][2]), rs); C = keep[i]; _, j = cKDTree(wood).query(C); foot, axis = wood[j], ax[j]; gap = np.linalg.norm(C - foot, axis=1); far = gap > S['size'] * .5; foot = np.where(far[:, None], C - (C - foot) / gap[:, None] * S['size'] * .5, foot); box = (np.minimum(tP.min(0), C.min(0)) - 1, np.maximum(tP.max(0), C.max(0)) + 1)
+    par = joined(sk, tP); print('held', int((par > -2).sum()), 'of', len(sk)); sk0 = sk
+    limbs = [sk[i] for i in held(par, max(S['limbs'], int(S['twigs'][1] * .8)))]; high = tP[tP[:, 1] > H * .3][::9]
+    wood = np.concatenate([c for c, r, _ in limbs] + [high]); ax = np.concatenate([np.gradient(c, axis=0) for c, r, _ in limbs] + [np.zeros_like(high) + [0, .01, 0]]); ax /= np.linalg.norm(ax, axis=1, keepdims=True) + 1e-9
+    keep = C[(C[:, 1] > S['clear'] * H) | (np.hypot(C[:, 0], C[:, 2]) > S.get('skirt', 99))]; wt = cKDTree(wood); keep = keep[wt.query(keep)[0] < S['size'] * .55]; print('ends on wood', len(keep)); i = far_first(keep, max(S['ends'][0][0], S['lace'][2]), rs); C = keep[i]; _, j = wt.query(C); foot, axis = wood[j], ax[j]; gap = np.linalg.norm(C - foot, axis=1); far = gap > S['size'] * .5; foot = np.where(far[:, None], C - (C - foot) / gap[:, None] * S['size'] * .5, foot); box = (np.minimum(tP.min(0), C.min(0)) - 1, np.maximum(tP.max(0), C.max(0)) + 1)
     allc = np.concatenate([c for c, _, _ in sk]); allr = np.concatenate([np.r_[np.linalg.norm(np.diff(c, axis=0), axis=1), 0] * r * 2 for c, r, _ in sk]); sky = openness(C, np.full(len(C), S['size'] ** 2 * .10), allc, allr, box); tone = rs.random(len(C)); out = {}
     def frost(q, f, open_):                             # rime gathers where the wind comes through: high, outside and at the tips. Below, the twigs stay plum
         t = np.clip(np.linalg.norm(q - f, axis=1) / S['size'], 0, 1); h = np.clip((q[:, 1] / H - S['clear']) / (1 - S['clear']), 0, 1); r = np.clip(np.linalg.norm((q - crown) * [1, .8, 1], axis=1) / reach, 0, 1.1); k = h * .55 + r ** 2 * .45 + (open_ - .5) * .35 + noise3(q, 1.3, 8) * .30 - .30; return np.clip(np.clip(k * 1.5, 0, 1) * (.45 + .75 * t), 0, 1)
@@ -204,7 +225,7 @@ def build(name):
         fresh(); m = reduce(obj('t', tP, tU, tT), S['tris'][lod]); p, u, t = arrays(m); u = u.copy(); u[:, 0] = STRIP + .008 + u[:, 0] * (1 - STRIP - .008); N = normals(p, t)
         p, k = blanket(p, t, S['heap'] * (1, .8, .7, .6)[lod]); N = normals(p, t)
         trunk = dict(P=p, N=N, U=u, T=t); trunk['C'] = np.c_[sky(p), np.clip(p[:, 1] / H, 0, 1) ** 2 * .3, k, np.ones(len(p))]
-        n = max(6, int(S['twigs'][lod])); use = sk[:n]; grow = (1, 1.1, 1.45, 2.2)[lod]; rm = np.array([r.max() for _, r, _ in use]); big = np.quantile(rm, .9); sides = [(8 if q > .05 else 6 if q > .022 else 4 if q > .008 else 3) if lod == 0 else (6 if q > .05 else 4 if q > .02 else 3) if lod == 1 else 3 for q in rm]; r3 = np.random.default_rng(6)
+        use = [sk0[i] for i in held(par, max(6, int(S['twigs'][lod])))]; grow = (1, 1.1, 1.45, 2.2)[lod]; rm = np.array([r.max() for _, r, _ in use]); big = np.quantile(rm, .9); sides = [(8 if q > .05 else 6 if q > .022 else 4 if q > .008 else 3) if lod == 0 else (6 if q > .05 else 4 if q > .02 else 3) if lod == 1 else 3 for q in rm]; r3 = np.random.default_rng(6)
         tw = snowy(use, sides, (.010, .025, .08, .2)[lod] * (1 if name == 'hero' else 1.4), grow, (.0045, .006, .010, .020)[lod], S['bark'], r3, 1.0, (.24, .6, 0, 0)[lod]); q = tw['P']; sway = np.clip(q[:, 1] / H, 0, 1) ** 2 * .3 + np.clip(1 - tw['R'] / .05, 0, 1) * .5; tw['C'] = np.c_[sky(q), sway, tw['B'], np.clip(tw['R'] / .05, .02, 1)]; ms = [trunk, tw]
         if lod < 2:
             c, many = S['ends'][lod]; ld = (1, .55)[lod] * .35 + (1, .55)[lod] * 1.05 * frost(C[:c], foot[:c], sky(C[:c])); w = sprays(name, C[:c], foot[:c], axis[:c], crown, S['size'], many, (.0050, .0080)[lod], (.024, .06)[lod], ld, S['bark'], np.random.default_rng(1)); q = w['P']; w['C'] = np.c_[np.maximum(sky(q), .3), np.clip(q[:, 1] / H, 0, 1) ** 2 * .3 + .5, w['B'], np.clip(w['R'] / .05, .02, 1)]; ms.append(w)

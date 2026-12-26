@@ -23,7 +23,7 @@ export async function createSky(g, scene, names = ['sunset', 'night']) {
     const v = p.sub(cameraPosition), dist = v.length(), dy = v.y.mul(u.fall), base = exp(cameraPosition.y.mul(u.fall).negate()), flat = abs(dy).lessThan(.01), h = select(flat, float(1), float(1).sub(exp(dy.negate())).div(select(flat, float(1), dy)));
     const past = max(dist.sub(u.start), 0); return float(1).sub(exp(past.mul(u.haze).mul(smoothstep(250, 1500, past).mul(u.far).add(1)).mul(base).mul(h).negate()).mul(float(1).sub(u.veil.mul(float(1).sub(exp(past.div(-34)))))));       // a thin veil close by sets the first trees off from the woods behind
   });
-  const colour = Fn(([p]) => { const d = normalize(p.sub(cameraPosition)), c = mix(at(normalize(vec3(d.x, .17, d.z))), soft(d), u.calm); return c.mul(u.tint).mul(float(1).add(max(dot(d, u.sunDir), 0).pow(5).mul(u.glow))); });
+  const colour = Fn(([p]) => { const d = normalize(p.sub(cameraPosition)), c = mix(at(normalize(vec3(d.x, .10, d.z))), soft(d), u.calm); return c.mul(u.tint).mul(float(1).add(max(dot(d, u.sunDir), 0).pow(5).mul(u.glow))); });
   /** 0 = the first sky, 1 = the second. */
   const blend = t => { T.value = t; u.moon.value = Math.max(0, t * 2 - 1) ** 2; LOW.forEach((v, i) => v.value.set(...low[0][i].map((x, k) => x + (low[1][i][k] - x) * t))); const r = g.renderer, was = r.getRenderTarget(); r.setRenderTarget(rt); quad.render(r); r.setRenderTarget(was); };
   return { u, at, amount, colour, soft, blend, dome };

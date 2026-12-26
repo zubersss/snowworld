@@ -20,7 +20,7 @@ function ripples(n = 256) {
 
 export async function createWater(g, scene, sky, light, ground, LEVEL, weather) {
   const M = 706, raw = new Uint8Array(await g.bin('assets/land/flow.bin')), flowTex = new THREE.DataTexture(raw, M, M, THREE.RGBAFormat); flowTex.minFilter = flowTex.magFilter = THREE.LinearFilter; flowTex.needsUpdate = true;
-  const wave = ripples(), u = { rough: uniform(1), ice: uniform(1), dark: uniform(new THREE.Vector3(.0022, .0068, .0098)), body: uniform(new THREE.Vector3(.010, .024, .029)), glint: uniform(1) };
+  const wave = ripples(), u = { rough: uniform(1), ice: uniform(1), dark: uniform(new THREE.Vector3(.0030, .0135, .0175)), body: uniform(new THREE.Vector3(.013, .046, .050)), glint: uniform(1) };
   const flowUV = p => p.add(HALF + .5).div(353), flood = createFlood(g, ground, LEVEL), out = { u, flowTex, wave, flood };
   out.flowAt = (x, z) => { const i = Math.round((x + HALF + .25) * 2), j = Math.round((z + HALF + .25) * 2); if (i < 0 || j < 0 || i >= M || j >= M) return [0, 0]; const o = (j * M + i) * 4; return [(raw[o] / 255 - .5) * 4, (raw[o + 1] / 255 - .5) * 4]; };
 
@@ -45,13 +45,13 @@ export async function createWater(g, scene, sky, light, ground, LEVEL, weather) 
     If(flood.u.on.greaterThan(.01), () => { const q = flood.uvOf(p.xz), e = max(abs(q.x.sub(.5)), abs(q.y.sub(.5))); If(e.lessThan(.49), () => { const k = 1 / flood.cells, at = (x, y) => flood.out.sample(q.add(vec2(x * k, y * k))).level(0).x, c = flood.out.sample(q).level(0), m = smoothstep(.49, .42, e).mul(flood.u.on).mul(smoothstep(.05, .22, deep)); s.addAssign(vec2(at(1, 0).sub(at(-1, 0)), at(0, 1).sub(at(0, -1))).div(2 * flood.spread / flood.cells).mul(m).clamp(-.9, .9)); broken.addAssign(c.z.mul(m)); }); });
     const nn = normalize(vec3(s.x.negate(), 1, s.y.negate())).toVar(), cosv = max(dot(d.negate(), nn), 0), r = reflect(d, nn).toVar(); r.y.assign(max(r.y, .012));
     // --- what the surface shows ---------------------------------------------------------------
-    const skyward = sky.at(r).mul(mix(vec3(.40, .57, .82), vec3(.64, .80, .97), smoothstep(.0, .5, r.y))).toVar(), refl = skyward.toVar();
+    const skyward = sky.at(r).mul(mix(vec3(.52, .69, .88), vec3(.72, .87, .99), smoothstep(.0, .5, r.y))).toVar(), refl = skyward.toVar();
     If(mirror.on.lessThan(.99), () => {      // from far away: a short march over the height map is enough
       const over = float(-1).toVar(), at = float(60).toVar(); Loop(10, ({ i }) => { const t = float(i).add(.6).pow(1.8).mul(1.5), q = p.add(r.mul(t)), o = texture(ground.heightTex, ground.mapUV(q.xz)).level(0).r.add(5).sub(q.y).div(t.mul(.05).add(2)); If(o.greaterThan(over), () => { over.assign(o); at.assign(t); }); If(o.greaterThan(1), () => { Break(); }); });
       const lands = mix(vec3(.10, .07, .075), sky.colour(p.add(r.mul(400))), float(1).sub(exp(at.add(far).mul(-.004)))); refl.assign(mix(skyward, lands, smoothstep(-.2, 1, over).mul(.85)));
     });
-    If(mirror.on.greaterThan(.01), () => { const q = p.add(vec3(s.x, 0, s.y).mul(min(far.mul(.15).add(.35), 4))), c = mirror.mat.mul(vec4(q.x, LEVEL, q.z, 1)), n = c.xy.div(c.w), e = vec2(n.x.mul(.5).add(.5), n.y.mul(-.5).add(.5)), t = mirror.map.sample(clamp(e, vec2(.002), vec2(.998))).level(0); refl.assign(mix(refl, mix(skyward, t.rgb.div(max(t.a, .001)).mul(vec3(.56, .76, .98)), smoothstep(.05, .9, t.a)), mirror.on)); });
-    const fres = float(.022).add(float(.978).mul(float(1).sub(cosv).pow(5))).toVar();
+    If(mirror.on.greaterThan(.01), () => { const q = p.add(vec3(s.x, 0, s.y).mul(min(far.mul(.15).add(.35), 4))), c = mirror.mat.mul(vec4(q.x, LEVEL, q.z, 1)), n = c.xy.div(c.w), e = vec2(n.x.mul(.5).add(.5), n.y.mul(-.5).add(.5)), t = mirror.map.sample(clamp(e, vec2(.002), vec2(.998))).level(0); refl.assign(mix(refl, mix(skyward, t.rgb.div(max(t.a, .001)).mul(vec3(.66, .85, 1.0)), smoothstep(.05, .9, t.a)), mirror.on)); });
+    const fres = float(.040).add(float(.960).mul(float(1).sub(cosv).pow(5))).toVar();
     // --- light on it --------------------------------------------------------------------------
     const E = light.airAt(p, float(.5)), base = light.sunBaked(p, float(.4)), sun = light.sunAt(p, float(1), base).toVar(), soft = E.up.toVar(), h = normalize(light.u.sunDir.sub(d)), nh = dot(nn, h).max(0), lobe = a2 => { const k = nh.mul(nh).mul(a2.sub(1)).add(1); return a2.div(k.mul(k)).mul(.022); }, a2 = lost.mul(.55).add(.010).add(broken.mul(.05)), spark = lobe(a2.mul(.35)).mul(smoothstep(.52, .66, w.w)).mul(1.5), glint = lobe(a2).mul(.42).add(spark).min(3.2).mul(sun).mul(u.glint);
     const seen = float(1).sub(exp(deep.mul(-3.4).div(max(cosv, .25)))), body = mix(u.body, u.dark, smoothstep(.15, 1.3, deep)).mul(soft.add(light.u.sun.mul(sun).mul(.35)));

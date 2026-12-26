@@ -6,9 +6,10 @@ Everything is public domain or CC0, except the motion capture, which is free to 
 |---|---|---|
 | The valley, 352 x 352 m plus its near hills | USGS 3DEP 1 m laser scan, Kickapoo River, Wisconsin | Public domain |
 | The hills beyond, to 14 km | USGS 3DEP 1/3 arc-second survey, tile n43w075, New York; turned and scaled so its ridges stand like the painted ones | Public domain |
+| Grain of the house walls and roofs up close (`weathered_brown_planks`, `thatch_roof_angled`) | Poly Haven textures | CC0 |
 | Ground: fresh snow, thin snow, trodden snow, fallen leaves, river pebbles, cliff rock | Poly Haven textures | CC0 |
 | The sword (`antique_estoc`), converted by `tools/blade.py` | Poly Haven | CC0 |
-| Dusk sky (`qwantani_dusk_2_puresky`) and cloud pattern (`rocky_ridge_puresky`) | Poly Haven | CC0 |
+| Evening sky whose streaks fan out from the sun (`scythian_tombs_puresky`), night sky (`qwantani_dusk_2_puresky`), cloud pattern (`rocky_ridge_puresky`) | Poly Haven | CC0 |
 | Hero oak, oaks, ashes, maples (`island_tree_01/02`, `tree_small_02`, `jacaranda_tree` skeletons), spruces (`fir_tree_01`), ferns, shrubs, grasses, stones, stumps, roots, branches | Poly Haven models | CC0 |
 | Single leaves for the litter | ambientCG leaf sets | CC0 |
 | Frosted branch ends for the crowns: the scanned trees' own twigs, photographed in Blender (`tools/blender/lace.py`) | made from the Poly Haven models above | CC0 |
@@ -38,9 +39,12 @@ python tools/blender/trees.py <kind>     # hero, oak, ash, maple: snow on every 
 python tools/blender/plants.py <kind>    # grass, fern, bush, stones, deadwood, litter; snow is let fall on the stones
 python tools/blender/houses.py
 python tools/blender/relics.py           # idol and raven
+python tools/blender/firs.py sheet       # the scanned fir's boughs with snow let fall on them; then `relief`, `develop`, `trees`
 python tools/blender/pictures.py         # far-away pictures of trees and groves
 python tools/layout.py                   # where every plant and stone stands (tools/scene.json holds what is placed by hand)
 python tools/river.py                    # frees the river's bed, sets its stones and works out how it flows (once, after layout.py)
+python tools/horizon.py                  # the woods on every hillside round the valley (after river.py)
+python tools/drifts.py drift             # the relief the wind leaves in the snow; `drifts.py ways` leads the roads and footpaths of tools/scene.json
 python tools/ground.py                   # which ground lies where, colours of the hills
 python tools/tracks.py                   # the boot prints on the path
 python tools/blender/land.py             # light land meshes
