@@ -185,15 +185,43 @@ LIST = [
     ('bite', 3, .26, bite), ('hit', 3, .26, lambda: thump(.4, 110, 1.4)), ('thud', 3, .26, lambda: put(np.pad(thump(.5, 80, .5), (0, N(.1))), snow(.5, 26, .8, 0), .0)), ('swish', 3, .16, swish), ('dig', 2, .24, dig), ('break', 2, .28, lambda: put(cracks(1.1, 16, 500, 2400, .006) * 1.4, thump(.5, 90, .6), .05)),
     ('farhowl', 3, .20, farhowl), ('ice', 3, .22, ice), ('creak', 4, .18, creak), ('snap', 3, .24, snap), ('knock', 2, .24, knock), ('bowed', 3, .17, bowed), ('caw', 3, .20, caw), ('sheds', 2, .16, sheds), ('shutter', 2, .22, shutter), ('sigh', 3, .15, lambda: sigh(U(330, 560))), ('bell', 1, .20, bell), ('scream', 1, .20, scream), ('running', 2, .22, running)]
 
+# --- the powers: real fire (public domain recordings, docs/ASSETS.md), and what heavy things sound like, made here ------------------------
+def round_(x, s, seam=.7): # a stretch that closes on itself; .3 s of it repeated at both ends so that a player may cut anywhere there
+    n = N(s); m = N(seam); x = np.resize(x, n + m).copy(); k = np.sqrt(np.linspace(0, 1, m)); y = x[:n].copy(); y[:m] = x[:m] * k + x[n:n + m] * k[::-1]; p = N(.3); return np.concatenate([y[-p:], y, y[:p]])
+def crackling(): x = hp(quieted(record('418274'), 15), 140); y = hp(record('410404'), 200); h = max(len(x), len(y)); x = np.resize(x, h) / np.sqrt((x ** 2).mean()); y = np.resize(y, h) / np.sqrt((y ** 2).mean()); z = x + .6 * y; z = np.tanh(z * .28) / .28; return z                     # single loud cracks are held back a little
+def burning(s=6.): n = N(s + 1); x = crackling()[N(1):N(1) + n]; low = record('186924')[:n]; low = low / np.sqrt((low ** 2).mean()); air = bp(white(n), smoothed(n, 5, 260, 620), .8); air /= np.sqrt((air ** 2).mean()); puffs = smoothed(n, 9, .35, 1.); return round_(x * .55 + low * .35 + air * puffs * .8 + bp(white(n), smoothed(n, 7, 900, 2100), .9) * puffs * .16, s)
+def catching(): s = U(1.1, 1.4); n = N(s); f = arr([240, 980, 620, 300], n); y = bp(white(n), f, .7) * swell(n, .10, .8) * 1.5 * smoothed(n, 22, .5, 1) + lp(white(n), arr([120, 420, 90], n), .8) * swell(n, .07, .7) * 2.4; c = crackling(); a = int(G.integers(0, len(c) - n)); return y + c[a:a + n] * swell(n, .25, .6) * .12
+def boom(): n = N(2.6); t = tt(2.6); y = np.sin(2 * np.pi * np.cumsum(150 * np.exp(-t * 6) + 38) / SR) * env(n, .003, .42) * 1.1 + np.tanh(lp(white(n), arr([2400, 700, 220, 120], n), .7) * 3) * env(n, .003, .34) * 1.2 + bp(white(n), 340, .8) * env(n, .01, .7) * .9; [put(y, bp(white(N(.09)), U(500, 2600), 3) * env(N(.09), .002, .02) * U(.1, .5), a) for a in .25 + np.sort(G.random(34)) ** 1.5 * 1.7]; return y
+def sizzle(): x = record('155660'); x = x / np.sqrt((x ** 2).mean()); s = U(1.6, 2.3); n = N(s); y = np.resize(np.concatenate([x[:N(.9)], x[:N(.9)][::-1]]), n) * smoothed(n, 26, .4, 1); return bp(y, arr([4200, 3000, 1900], n), .6) * swell(n, .04, .8) + y * swell(n, .03, .85) * .4
+def slam(): n = N(2.0); t = tt(2.); y = np.sin(2 * np.pi * np.cumsum(96 * np.exp(-t * 9) + 41) / SR) * env(n, .002, .36) * 1.5 + bp(white(n), 250, .8) * env(n, .003, .16) * 2.6 + cracks(2., 14, 260, 1500, .012) * env(n, .001, .5) * 1.6; m = N(.9); put(y, snow(.5, 60, 2.2, 0, 500, 3600, .05) * 1.2, .015); return put(y, bp(white(m), arr([900, 420], m), .8) * swell(m, .1, .8) * .7, .10)
+def heavy(s=6.): # a weight that leans on the ears: slow beats low down, and their voice higher up for a small loudspeaker
+    n = N(s); t = tt(s); q = lambda f: np.round(f * s) / s; w = .72 + .28 * np.sin(2 * np.pi * q(1.5) * t); y = sum(np.sin(2 * np.pi * q(f) * t + p) * g for f, g, p in ((55, .8, 0), (57.5, .7, 1), (110, .5, 2), (165.3, .34, .4), (331, .22, 1.1), (334, .20, .3), (497, .10, 2))) * w; e = np.concatenate([y, y[:N(.7)]]); r = bp(white(len(e)), 420, 3.) * .5 + bp(white(len(e)), 150, 1.2) * .8; return round_(np.tanh((e + r) * .9), s)
+def hollow(s=6.): # where nothing is: air torn over an edge, and something under it that breathes in
+    n = N(s + .7); t = np.arange(n) / SR; y = sum(bp(white(n), smoothed(n, 1.2, f * .9, f * 1.12), 14) * g for f, g in ((310, 2.2), (466, 1.7), (702, 1.1), (1180, .5))) * smoothed(n, 5, .5, 1) + lp(white(n), 130, .8) * 2.4 * smoothed(n, 3, .5, 1); q = lambda f: np.round(f * s) / s; return round_(np.tanh(y * .7 + np.sin(2 * np.pi * q(44) * t) * .5 + np.sin(2 * np.pi * q(132) * t + 3 * np.sin(2 * np.pi * q(.33) * t)) * .28), s)
+def rising(): n = N(2.2); f = arr([48, 60, 88, 120], n); y = (np.sin(2 * np.pi * np.cumsum(f) / SR) + .5 * np.sin(2 * np.pi * np.cumsum(f * 3.01) / SR) + .3 * np.sin(2 * np.pi * np.cumsum(f * 5.02) / SR)) * swell(n, .5, .35); [put(y, bp(white(N(.12)), U(300, 1700), 3) * env(N(.12), .003, .03) * U(.2, .7), a) for a in G.random(26) * 1.8]; return y + bp(white(n), arr([200, 700, 1500], n), 1.2) * swell(n, .7, .25) * .8
+def clatter(): y = np.zeros(N(1.5)); [put(y, sum(np.sin(2 * np.pi * f * U(.94, 1.06) * tt(.16)) * np.exp(-tt(.16) / d) * g for f, d, g in ((U(420, 760), .018, .7), (U(1100, 1900), .010, .5), (U(2400, 3900), .005, .3))) * U(.3, 1) + bp(white(N(.16)), 500, 1) * env(N(.16), .002, .03) * .8, a) for a in np.sort(G.random(11)) ** 1.6 * 1.15]; return y
+def sunrise(): n = N(3.2); t = tt(3.2); return sum(np.sin(2 * np.pi * f * t + 1.4 * np.sin(2 * np.pi * .7 * t + i)) * swell(n, .12 + .06 * i, .7) * g for i, (f, g) in enumerate(((196, .8), (293.7, .6), (392.6, .5), (587.3, .30), (881, .16), (1318, .08)))) + bp(white(n), arr([700, 2600, 1500], n), 1.5) * swell(n, .2, .7) * .35
+MORE = [('fire', 1, .20, burning), ('catch', 3, .24, catching), ('boom', 2, .30, boom), ('sizzle', 3, .18, sizzle), ('slam', 3, .30, slam), ('heavy', 1, .20, heavy), ('hollow', 1, .20, hollow), ('rising', 1, .20, rising), ('clatter', 4, .20, clatter), ('sunrise', 1, .16, sunrise)]
+
 def tail(x): e = np.abs(x); k = np.flatnonzero(e > .006); m = min(len(x), (k[-1] if len(k) else 0) + N(.03)); x = x[:m].copy(); q = N(.02); x[-q:] *= np.linspace(1, 0, q); return x
-if __name__ == '__main__':
-    os.makedirs(OUT, exist_ok=True); spots = {}; line = [np.zeros(N(.1))]; at = .1
-    for name, many, k, make in LIST:
-        spots[name] = []
-        made = [make() for _ in range(many)]                                          # the old boots are still thrown with the same dice, so every voice after them stays the one that was chosen
-        if name in REAL: many, k, real = REAL[name]; made = [real(i) for i in range(many)]
-        for x in made: x = tail(loud(hp(x, 60), k)); spots[name].append([round(at, 4), round(len(x) / SR, 4)]); line += [x, np.zeros(N(.06))]; at += len(x) / SR + .06; at = round(at * SR) / SR
-    one = np.concatenate(line).astype('f4'); pad = N(.25); beds = {}
-    for k, f in (('night', night), ('day', day)): x = f(); x = x / np.abs(x).max() * .82; beds[k] = np.concatenate([x[:, -pad:], x, x[:, :pad]], 1).astype('f4')
-    def pack(x, ch, name, rate): subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', str(ch), '-i', '-', '-c:a', 'libopus', '-b:a', rate, '-f', 'ogg', OUT + name + '.bin'], input=(x.T if ch > 1 else x).astype('f4').tobytes(), check=True)
-    pack(one, 1, 'all', '72k'); [pack(x, 2, k, '56k') for k, x in beds.items()]; json.dump(dict(spots=spots, loop=[pad / SR, pad / SR + LONG]), open(OUT + 'sound.json', 'w'), separators=(',', ':')); print(round(len(one) / SR, 1), 's of sounds,', round(sum(os.path.getsize(OUT + f) for f in os.listdir(OUT)) / 1024), 'KB'); np.savez(sys.argv[1], one=one, **beds) if len(sys.argv) > 1 else None
+def pack(x, ch, name, rate): subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', str(ch), '-i', '-', '-c:a', 'libopus', '-b:a', rate, '-f', 'ogg', OUT + name + '.bin'], input=(x.T if ch > 1 else x).astype('f4').tobytes(), check=True)
+def one_more(job): # each of the powers' sounds has dice of its own, so that one can be changed alone
+    name, i, seed = job; k, make = next((q[2], q[3]) for q in MORE if q[0] == name); G.bit_generator.state = np.random.default_rng(seed).bit_generator.state; x = loud(hp(make(), 45), k); return x if name in ('fire', 'heavy', 'hollow') else tail(x)
+if __name__ == '__main__': # python tools/sound/make.py [more]   more: only the powers' sounds, onto what was made before (assets/work/sound.npz)
+    from multiprocessing import Pool
+    os.makedirs(OUT, exist_ok=True); KEPT = ROOT + '/assets/work/sound.npz'; more = sys.argv[1:] == ['more']; pad = N(.25)
+    if not more:
+        spots = {}; line = [np.zeros(N(.1))]; at = .1
+        for name, many, k, make in LIST:
+            spots[name] = []
+            made = [make() for _ in range(many)]                                          # the old boots are still thrown with the same dice, so every voice after them stays the one that was chosen
+            if name in REAL: many, k, real = REAL[name]; made = [real(i) for i in range(many)]
+            for x in made: x = tail(loud(hp(x, 60), k)); spots[name].append([round(at, 4), round(len(x) / SR, 4)]); line += [x, np.zeros(N(.06))]; at += len(x) / SR + .06; at = round(at * SR) / SR
+        beds = {}
+        for k, f in (('night', night), ('day', day)): x = f(); x = x / np.abs(x).max() * .82; beds[k] = np.concatenate([x[:, -pad:], x, x[:, :pad]], 1).astype('f4')
+        [pack(x, 2, k, '56k') for k, x in beds.items()]; first = np.concatenate(line).astype('f4'); np.savez(KEPT, one=first, spots=json.dumps(spots), at=at)
+    else: q = np.load(KEPT); first, spots, at = q['one'], json.loads(str(q['spots'])), float(q['at'])
+    jobs = [(name, i, 23 + 97 * j + i) for j, (name, many, _, _) in enumerate(MORE) for i in range(many)]; line = [first]
+    with Pool(3) as P:
+        for (name, i, _), x in zip(jobs, P.map(one_more, jobs, 1)): spots.setdefault(name, []).append([round(at, 4), round(len(x) / SR, 4)]); line += [x, np.zeros(N(.06))]; at += len(x) / SR + .06; at = round(at * SR) / SR
+    one = np.concatenate(line).astype('f4'); pack(one, 1, 'all', '72k'); json.dump(dict(spots=spots, loop=[pad / SR, pad / SR + LONG]), open(OUT + 'sound.json', 'w'), separators=(',', ':')); print(round(len(one) / SR, 1), 's of sounds,', round(sum(os.path.getsize(OUT + f) for f in os.listdir(OUT)) / 1024), 'KB')

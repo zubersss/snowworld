@@ -7,14 +7,14 @@ import { SPAN } from '../magus/marks.js';
 
 export const HALF = 176, LAYERS = ['snow', 'patchy', 'trodden', 'leaves', 'pebbles', 'rock'], LEVEL = .06;
 const MEANS = [[0.8548, 0.8621, 0.9130], [0.6170, 0.5713, 0.6039], [0.8225, 0.8395, 0.9046], [0.2541, 0.1274, 0.0976], [0.4341, 0.4125, 0.4564], [0.3050, 0.2346, 0.2270]];
-export async function createGround(g, scene, sky, light, marks) {
+export async function createGround(g, scene, sky, light, marks, change) {
   const [tracks, meta, buf, meshes, kinds, slopes, macro, hills, far2, A, N] = await Promise.all([g.tex('land_tracks', { repeat: false }), g.json('assets/land/height.json'), g.bin('assets/land/height.bin'), g.mesh('land'), g.tex('land_kinds', { repeat: false }), g.tex('land_normal', { repeat: false }), g.tex('land_colour', { srgb: true, repeat: false }), g.tex('hills', { srgb: true }), g.tex('hills_wide', { srgb: true, repeat: false }), g.stack(LAYERS.map(n => `g_${n}_a`), { srgb: true, aniso: 8 }), g.stack(LAYERS.map(n => `g_${n}_n`), { aniso: 4 })]);
   const n = meta.size, q = new Uint16Array(buf), H = new Float32Array(n * n), R = new Float32Array(n * n), hf = new Uint16Array(n * n * 2);
   for (let i = 0; i < n * n; i++) { H[i] = q[i * 2] / 65535 * (meta.hi - meta.lo) + meta.lo; R[i] = (q[i * 2 + 1] - 16000) / 1000; hf[i * 2] = THREE.DataUtils.toHalfFloat(H[i]); hf[i * 2 + 1] = THREE.DataUtils.toHalfFloat(R[i]); }
   const heightTex = new THREE.DataTexture(hf, n, n, THREE.RGFormat, THREE.HalfFloatType); heightTex.minFilter = heightTex.magFilter = THREE.LinearFilter; heightTex.needsUpdate = true;
   const lerp2 = (M, x, z) => { x = Math.min(n - 1.001, Math.max(0, x + HALF)); z = Math.min(n - 1.001, Math.max(0, z + HALF)); const i = x | 0, j = z | 0, a = x - i, b = z - j, k = j * n + i; return (M[k] * (1 - a) + M[k + 1] * a) * (1 - b) + (M[k + n] * (1 - a) + M[k + n + 1] * a) * b; };
   const mapUV = p => p.add(HALF + .5).div(n), u = { detail: uniform(.72), reach: uniform(42), size: uniform(2.1), frost: light.u.frost, bump: uniform(1.15) }, means = uniformArray(MEANS.map(m => new THREE.Vector3(...m)), 'vec3');
-  const P = fit => positionGeometry.mul(fit.w).add(fit.xyz), hazed = (p, c) => { const f = varying(sky.amount(p)), k = varying(sky.colour(p)); return mix(c, k, f); };
+  const P = (fit, sinks) => { const p = positionGeometry.mul(fit.w).add(fit.xyz); return sinks ? p.sub(vec3(0, change.pit(p.xz), 0)) : p; }, hazed = (p, c) => { const f = varying(sky.amount(p)), k = varying(sky.colour(p)); return mix(c, k, f); };
 
   // frost: pale rime on whatever faces the sky, thickest on raised edges, thin where the sun has been
   const rime = (up, high, sun, n1) => smoothstep(.14, .66, n1.mul(.60).add(high.sub(.5).mul(1.1)).add(.23).add(up.sub(.85).mul(1.0))).mul(mix(float(1), float(.72), sun)).mul(u.frost);
@@ -26,9 +26,9 @@ export async function createGround(g, scene, sky, light, marks) {
   const strokes = p => { const a = vec2(p.x.mul(.020).add(p.z.mul(.012)), p.z.mul(.085).sub(p.x.mul(.050))); return mix(vec3(.60, .68, .87), vec3(1.0, .98, .95), smoothstep(.22, .70, drifts(a).mul(.6).add(drifts(a.yx.mul(vec2(2.3, 2.9)).add(5.1)).mul(.4)))); };
 
   const surface = (fit, fine) => {
-    const m = new THREE.MeshBasicNodeMaterial({ fog: false }); const pos = P(fit); m.positionNode = pos; const p = varying(pos), gn = varying(normalGeometry);
+    const m = new THREE.MeshBasicNodeMaterial({ fog: false }); const pos = P(fit, true); m.positionNode = pos; const p = varying(pos), gn = varying(normalGeometry), hole = varying(change.pit(positionGeometry.xz.mul(fit.w).add(fit.xz)));
     m.colorNode = Fn(() => {
-      const uvM = mapUV(p.xz), eye = cameraPosition.sub(p), dist = eye.length().toVar(), v = eye.div(dist), base = (fine ? normalize(gn) : (() => { const t = texture(slopes, uvM); return normalize(vec3(t.x.mul(2).sub(1), t.z, t.y.mul(2).sub(1))); })()).toVar();
+      const uvM = mapUV(p.xz), eye = cameraPosition.sub(p), dist = eye.length().toVar(), v = eye.div(dist), base = (fine ? normalize(gn) : (() => { const t = texture(slopes, uvM); return normalize(vec3(t.x.mul(2).sub(1), t.z, t.y.mul(2).sub(1))); })()).toVar(); const dug = smoothstep(.10, .5, hole).toVar(); If(dug.greaterThan(0), () => { const e = .7, s = d => change.pit(p.xz.add(d)); base.assign(normalize(base.add(vec3(s(vec2(e, 0)).sub(s(vec2(-e, 0))), 0, s(vec2(0, e)).sub(s(vec2(0, -e)))).div(2 * e)))); });
       const big = texture(macro, uvM).rgb.toVar(), col = big.toVar(), nn = base.toVar(), ao = float(1).toVar(), rough = float(.92).toVar(), high = float(.5).toVar(), n1 = drifts(p.xz.div(3.1)).toVar(), wet = fine ? float(0) : texture(slopes, uvM).a, worn0 = texture(kinds, uvM).b, worn = smoothstep(.04, .52, worn0).toVar(), n2 = drifts(p.zx.div(1.13).add(3.7));
       const near = float(1).sub(smoothstep(u.reach.mul(.45), u.reach, dist)).toVar(), gx = dFdx(p).toVar(), gy = dFdy(p).toVar();
       const lamp = light.ground(p.xz, fine).toVar();
@@ -44,8 +44,11 @@ export async function createGround(g, scene, sky, light, marks) {
         const c = mix(a1.rgb.div(means.element(i1)), a2.rgb.div(means.element(i2)), t); col.assign(big.mul(mix(vec3(1), mix(c, max(c, vec3(.86)), smoothstep(.45, .70, big.b)), near.mul(u.detail)))); high.assign(mix(float(.5), mix(a1.a, a2.a, t), near)); ao.assign(mix(float(1), mix(n1s.a, n2s.a, t), near)); rough.assign(mix(float(.92), mix(n1s.b, n2s.b, t), near));
         nn.assign(normalize(base.add(select(steep, vec3(s.x.mul(.7), s.y.mul(.7), s.x.mul(.7)), vec3(s.x, 0, s.y.negate())))));
       });
+      // what fire and gravity left: snow gone to wet black earth, earth burnt to coal, a glaze of ice
+      const done = change.at(p.xz).toVar(), thaw = max(smoothstep(.22, .62, done.g.add(n1.mul(.22)).add(high.mul(.22)).sub(.24)), dug).mul(smoothstep(.02, .12, max(done.g, dug))).toVar(), burnt = smoothstep(.12, .80, done.r.add(n2.mul(.20)).add(high.sub(.5).mul(.3)).sub(.08)).toVar(), ice = smoothstep(.15, .6, done.b.add(n2.mul(.15))).toVar();
+      If(max(max(thaw, burnt), ice).greaterThan(.003), () => { const grit = sin(p.x.mul(31).add(sin(p.z.mul(23)).mul(2))).mul(sin(p.z.mul(29).add(sin(p.x.mul(17)).mul(2)))).mul(.5).add(.5), soil = mix(vec3(.060, .044, .036), vec3(.155, .118, .092), high.mul(.7).add(grit.mul(.3))).mul(mix(float(1), float(.75), dug)); col.assign(mix(col, soil, thaw)); rough.assign(mix(rough, float(.55), thaw)); col.assign(mix(col, mix(vec3(.012, .011, .011), vec3(.10, .098, .096), smoothstep(.72, .98, grit.mul(.6).add(high.mul(.5)))), burnt)); rough.assign(mix(rough, float(.92), burnt)); ao.assign(mix(ao, high.mul(.7).add(.45).min(1), thaw)); col.assign(mix(col, vec3(.40, .56, .64), ice.mul(.75))); rough.assign(mix(rough, float(.16), ice)); });
       // what is not snow keeps a dusting on whatever stands up
-      const bare = smoothstep(.62, .30, col.b), f = bare.mul(smoothstep(.45, .95, high.add(n1.mul(.2).add(.15)).add(base.y.sub(.8).mul(.6)))).mul(.55).mul(u.frost).toVar(); col.assign(mix(col, RIME, f));
+      const bare = smoothstep(.62, .30, col.b).mul(thaw.oneMinus()).mul(burnt.oneMinus()).mul(ice.oneMinus()), f = bare.mul(smoothstep(.45, .95, high.add(n1.mul(.2).add(.15)).add(base.y.sub(.8).mul(.6)))).mul(.55).mul(u.frost).toVar(); col.assign(mix(col, RIME, f));
       const nl = max(dot(base, light.u.sunDir), 0).toVar(), lit = light.sunAt(p, nl, float(1), lamp.a).toVar(), cool = mix(vec3(.90, .995, 1.10), vec3(.84, 1.02, 1.10), smoothstep(.3, .8, n1).mul(smoothstep(26, 8, dist)));      // cream in the sun, blue in the shade, a breath of turquoise close by
       const white = smoothstep(.45, .70, col.b).toVar(); rough.assign(mix(rough, float(.62), white)); const calm = white.mul(mix(float(.84), float(.38), smoothstep(.35, .75, n2.mul(.65).add(n1.mul(.35))))); nn.assign(normalize(mix(nn, base, calm))); ao.assign(mix(ao, float(1), calm.mul(.8))); col.mulAssign(mix(vec3(1), mix(vec3(.93, .97, 1.03), vec3(1.02, 1.0, .985), n1.mul(.6).add(n2.mul(.4))).mul(mix(cool, vec3(1.10, 1.055, .96), smoothstep(.15, .75, lit))), white));
       // far fields: broad soft strokes of blue and cream, as the drifts lie across the slope
@@ -55,8 +58,8 @@ export async function createGround(g, scene, sky, light, marks) {
       const w = p.xz.sub(marks.u.centre), mine = smoothstep(SPAN * .49, SPAN * .43, max(abs(w.x), abs(w.y))).mul(marks.u.on).mul(white).toVar();                        // his own steps, pressed as he makes them
       If(mine.greaterThan(.01), () => { const t = texture(marks.texture, vec2(p.x, p.z.negate()).div(SPAN)).level(0).toVar(), k = t.b.mul(mine); pressed.assign(max(pressed, k)); nn.assign(normalize(nn.add(vec3(t.x.mul(2).sub(1), 0, t.y.mul(2).sub(1)).mul(mine).mul(1.35)))); col.mulAssign(vec3(1).sub(vec3(.62, .47, .20).mul(k))); ao.mulAssign(k.mul(-.42).add(1)); });
       col.mulAssign(mix(float(1), float(.45), wet)); rough.assign(mix(rough, float(.35), wet));
-      const kept = light.others.at(p).toVar(), sun = lit.mul(pressed.mul(-.85).add(1)).mul(kept.x.oneMinus()); ao.mulAssign(kept.y.mul(-.62).add(1));
-      return light.shade({ p, albedo: col, n: nn, v, sun, soft: lamp.rgb.mul(float(.72).add(nn.y.mul(.28))).mul(light.contact(p, base)), rough, ao });
+      const kept = light.others.at(p).toVar(), sun = lit.mul(pressed.mul(-.85).add(1)).mul(kept.x.oneMinus()); ao.mulAssign(kept.y.mul(-.62).add(1)); ao.mulAssign(exp(hole.max(0).mul(-.55))); const coals = done.a.mul(smoothstep(.35, .9, high.mul(.5).add(drifts(p.xz.mul(5.3).add(time.mul(.25))).mul(.8)))).toVar();
+      return light.shade({ p, albedo: col, n: nn, v, sun, soft: lamp.rgb.mul(float(.72).add(nn.y.mul(.28))).mul(light.contact(p, base)), rough, ao }).add(vec3(4.6, .95, .12).mul(coals.mul(coals)));
     })();
     m.colorNode = hazed(pos, m.colorNode); return m;
   };
@@ -72,7 +75,7 @@ export async function createGround(g, scene, sky, light, marks) {
   };
   const order = { near: 60, core: 61, far: 70, wide: 71 }, out = {};
   for (const [k, o] of Object.entries(meshes)) { const e = o.userData.world.elements, fit = uniform(new THREE.Vector4(e[12], e[13], e[14], e[0])); const mesh = new THREE.Mesh(o.geometry, k === 'near' || k === 'core' ? surface(fit, k === 'near') : distant(fit, k === 'wide')); mesh.name = 'land_' + k; mesh.frustumCulled = false; mesh.renderOrder = order[k]; mesh.matrixAutoUpdate = false; scene.add(mesh); out[k] = mesh;
-    if (k === 'near' || k === 'core') { const s = new THREE.MeshBasicNodeMaterial({ colorWrite: false, side: THREE.DoubleSide }); s.positionNode = P(fit); const c = new THREE.Mesh(o.geometry, s); c.frustumCulled = false; c.matrixAutoUpdate = false; light.shadow.casters.add(c); } }
+    if (k === 'near' || k === 'core') { const s = new THREE.MeshBasicNodeMaterial({ colorWrite: false, side: THREE.DoubleSide }); s.positionNode = P(fit, true); const c = new THREE.Mesh(o.geometry, s); c.frustumCulled = false; c.matrixAutoUpdate = false; light.shadow.casters.add(c); } }
 
   /** The banks as the river's mirror sees them: plain colour and baked light, nothing below the water line. */
   const mirrored = () => ['near', 'core', 'far'].map(k => {

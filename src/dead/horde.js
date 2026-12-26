@@ -10,8 +10,8 @@ const R = Math.random, pick = a => a[Math.floor(R() * a.length)], range = (a, b)
 export const KINDS = ['walker', 'husk', 'wraith', 'runner'];
 const LIES = new Set(['rise', 'rise2', 'rise_back', 'fall_face', 'fall_back', 'crawl', 'dive']);      // no feet to plant in these
 const BLOWS = { claw_r: { clip: 'claw_r', rate: 1.3, hit: .76, reach: 1.75, hurt: .15, over: .22 }, claw_l: { clip: 'claw_l', rate: 1.3, hit: .70, reach: 1.75, hurt: .15, over: .22 }, slam: { clip: 'slam', rate: 1.1, hit: .76, reach: 1.7, hurt: .25, over: .25 } };
-export function createHorde({ skins, lib, ground, solids, weather, gusts, water, powers, powder, marks, sound, fx, camera, hours, film, light }) {
-  const rigs = skins.info.map(i => createRig(i.skeleton.bones)), H = ground.height, noise = powers.noise, wind = powers.list[0], sea = powers.list[1], LEVEL = .06, free = Array.from({ length: ROWS }, (_, i) => ROWS - 1 - i), all = [], air = [0, 0];
+export function createHorde({ skins, lib, ground, solids, weather, gusts, water, powers, powder, marks, sound, fx, camera, hours, film, light, flames, blaze }) {
+  const rigs = skins.info.map(i => createRig(i.skeleton.bones)), H = ground.height, noise = powers.noise, wind = powers.by.wind, sea = powers.by.water, fire = powers.by.fire, LEVEL = .06, free = Array.from({ length: ROWS }, (_, i) => ROWS - 1 - i), all = [], air = [0, 0];
   const S = { list: all, on: false, alarm: 0, t: 0, most: 10, quiet: 0, tally: 0, fate: null, him: null, day: 0 }; let think = 0, wait = 6, wave = 0;
   const say = (b, what) => { const f = b.fig, dx = f.x - camera.position.x, dz = f.z - camera.position.z, d = len(dx, dz) || 1, m = camera.matrixWorld.elements; sound.dead?.(b.kind, what, (dx * m[0] + dz * m[2]) / d, d, b.fig.seed, inView(b)); };
   /** Can he see it now: before the camera, not too deep in the mist, nothing in between. */
@@ -24,7 +24,7 @@ export function createHorde({ skins, lib, ground, solids, weather, gusts, water,
     b.gait = kind === WALKER ? pick(['shamble', 'shamble', 'drag', 'reach']) : kind === HUSK ? pick(['shamble', 'creep', 'creep', 'drag']) : kind === RUNNER ? 'creep' : pick(['shamble', 'creep', 'shamble']); Object.assign(fig, { x, z, yaw, seed, scale: range(.94, 1.06), wide: kind === WRAITH ? range(.12, .26) : kind === RUNNER ? .06 : range(.24, .46) }); fig.onstep = (f, i, px, pz) => { if (b.near < 15) { marks.step(px, pz, f.yaw + (i ? -.2 : .2), i, .8); if (b.near < 9) { powder.kick(px, H(px, pz), pz, 0, 0, 2); say(b, 'step'); } } };
     all.push(b); set(b, state); return b;
   }
-  const drop = b => { const i = all.indexOf(b); if (i < 0) return; all.splice(i, 1); free.push(b.row); if (S.fate?.holder === b) S.fate.free(false); };
+  const drop = b => { const i = all.indexOf(b); if (i < 0) return; all.splice(i, 1); free.push(b.row); if (S.fate?.holder === b) S.fate.free(false); b.flame?.out(.8); b.flame = null; };
   const play = (b, clip, o) => { b.fig.player.play(clip, o); b.clip = clip; };
   function set(b, state, o) {
     b.state = state; b.t = 0; const p = b.fig;
@@ -39,7 +39,7 @@ export function createHorde({ skins, lib, ground, solids, weather, gusts, water,
     if (state === 'wet') { play(b, 'creep', { at: R() }); p.sink = -1.9; }
     if (state === 'rise') { const wasDown = b.lies ?? (b.back ? 'rise_back' : R() < .5 ? 'rise' : 'rise2'); b.lies = null; play(b, wasDown, { rate: range(1.15, 1.5) * (b.kind === RUNNER ? 1.5 : 1), over: .25, again: true }); say(b, 'rise'); }
     if (state === 'down') b.rest = range(.7, 2.6) * (b.kind === RUNNER ? .5 : 1);
-    if (state === 'broken') { S.tally++; say(b, 'break'); }
+    if (state === 'broken') { S.tally++; say(b, 'break'); if (b.lit) { b.lit = 0; b.flame?.out(1.6); b.flame = null; flames.cloud(2, p.x, p.z, .5, 5, .9, 1.0, 2.6, .8); } }
   }
   const gait = (b, first) => { const d = b.near, k = b.kind, hot = b.heat; let clip = b.gait, rate = 1.25, over = .45; if (k === RUNNER) { clip = d < 2.0 ? 'prowl' : hot > .25 || d < 16 ? 'sprint' : 'creep'; rate = clip === 'sprint' ? 1.16 : 1.3; over = .3; } else if (d < 3.4) { const chase = S.pace > .7 && d > 1.3; clip = chase ? 'stumble' : 'reach'; rate = chase ? 1.15 + .35 * hot : 1.7; } else if (d < 11 && hot > .3 && b.gait !== 'reach') { clip = 'stumble'; rate = 1.12 + .22 * hot; } if (b.wet > .2) rate *= 1 - .3 * b.wet; if (deep(b.fig.x, b.fig.z) > .3) { clip = clip === 'run' || clip === 'sprint' ? 'stumble' : clip; rate *= .75; } if (clip !== b.clip || first) play(b, clip, { at: R(), rate, over }); else b.fig.player.rate += (rate - b.fig.player.rate) * .1; };
   /** Struck by air or water: a shove, or off the feet. */
@@ -48,6 +48,14 @@ export function createHorde({ skins, lib, ground, solids, weather, gusts, water,
     if ((b.state === 'thrown' || b.state === 'down' || b.state === 'rise') && k <= 1.3 && b.hp > 0) { b.vx += vx * .3; b.vz += vz * .3; return; }
     if (k > 1.05 || b.hp <= 0) { b.vx = vx; b.vz = vz; b.vy = Math.min(6.5, 1.2 + k * 1.5); b.y = Math.max(b.y, .02); b.back = ahead < .15; set(b, 'thrown'); play(b, b.back ? 'fall_back' : 'fall_face', { rate: 1.15, over: .16, again: true }); b.spin = range(-1.4, 1.4); say(b, 'hit'); }
     else { b.vx = vx * .5; b.vz = vz * .5; set(b, 'reel'); play(b, R() < .5 ? 'stagger' : 'topple', { rate: 1.2, over: .15, again: true }); say(b, 'hit'); }
+  }
+  /** Fire: it is thrown by it, catches, runs on burning, lights the grass it passes, and falls to coal. Water puts it out. */
+  function burns(b, dt) {
+    const f = b.fig, x = f.x, z = f.z; for (const h of fire.hits) if (!b.hit.has(h)) { const X = x - h.x, Z = z - h.z, l = len(X, Z), r = h.r * 1.2 + .35; if (l < r) { b.hit.add(h); if (b.hit.size > 8) b.hit.delete(b.hit.values().next().value); const k = h.p * (1.25 - .55 * l / r), q = l || 1; shove(b, (h.dx ?? X / q) * (1.2 + k * 2.4), (h.dz ?? Z / q) * (1.2 + k * 2.4), h.hard ? k * 1.25 : k * .7, .07 + .10 * k); if (b.wet < .6) b.lit = 1; } }
+    const hot = b.y < 1.4 ? blaze.heatAt(x, z) : 0; if (hot > .9 && b.wet < .5) { b.warm = (b.warm ?? 0) + dt * hot; if (b.warm > .5) b.lit = 1; } else b.warm = Math.max(0, (b.warm ?? 0) - dt);
+    if (!b.lit) return; if (b.wet > .55 || deep(x, z) > .3) { b.lit = 0; b.flame?.out(.2); b.flame = null; flames.cloud(0, x, z, .4, 4, 1.2, .9, 2, .9); say(b, 'hiss'); return; }
+    if (!b.flame && b.near < 45) b.flame = flames.lit({ x, y: b.floor, z, r: .26, k: 0, h: 1.7, smoke: .55 }); b.char = Math.min(1, (b.char ?? 0) + dt * .22); b.hp -= dt * .115; b.heat = 1; f.twitch = 1; const down = b.state === 'down' || b.state === 'thrown' || b.state === 'maul', q = b.flame; if (q) { q.x = x; q.z = z; q.y = b.floor + b.y + (down ? 0 : .45); q.r = down ? .5 : .24; q.h = down ? 1.0 : 1.55; q.vx = b.wx ?? 0; q.vz = b.wz ?? 0; q.k = Math.min(1, .4 + b.char * 2); } blaze.warm(x, z, .6, dt * 1.7); if (R() < dt * .5) say(b, 'attack');
+    if (b.hp <= 0 && b.state !== 'thrown' && b.state !== 'broken') { if (S.fate?.holder === b) S.fate.free(true); b.back = R() < .5; b.vx = b.vz = 0; b.vy = 0; b.y = 0; set(b, 'thrown'); play(b, b.back ? 'fall_back' : 'fall_face', { rate: .9, over: .3, again: true }); }
   }
   /** what the wind and the water do to it this moment */
   function forces(b, dt) {
@@ -69,7 +77,7 @@ export function createHorde({ skins, lib, ground, solids, weather, gusts, water,
   // --- what it does, moment by moment ------------------------------------------------------------------------------
   function act(b, dt, s, F) {
     const f = b.fig, p = f.player, dx = s.x - f.x, dz = s.z - f.z, d = b.near = len(dx, dz), to = Math.atan2(dx, dz), off = wrap(to - f.yaw), T = S.t; b.t += dt; b.hush -= dt; b.floor = H(f.x, f.z); f.twitch = Math.max(0, f.twitch - dt * 1.4); if (b.state !== 'snatch') f.roll *= Math.exp(-dt * 4); let look = 0, plant = LIES.has(b.clip) ? 0 : 1; for (const r of f.reach) r.want = 0;
-    p.step(dt); if (b.state !== 'broken') forces(b, dt);
+    p.step(dt); if (b.state !== 'broken') { forces(b, dt); burns(b, dt); }
     // hearing: a loud thing draws them to where it was; he himself is heard close by
     const e = noise.last; if (e && e.t < .25 && b.told !== e && b.state !== 'broken') { b.told = e; const q = len(e.x - f.x, e.z - f.z); if (q < e.reach * (1.1 - .35 * weather.u.strength.value)) { b.goalX = e.x + range(-2, 2); b.goalZ = e.z + range(-2, 2); b.heat = Math.min(1, b.heat + .45 * (1.2 - q / e.reach)); if (b.state === 'still' || b.state === 'roam') set(b, 'notice'); else if (b.state === 'sleep') { if (q < e.reach * (S.day > .1 ? .45 : .8)) wake(b); } else if (b.state === 'buried' && q < 9 && R() < .5) emerge(b); } }
     const sleeps = b.state === 'sleep', knows = sleeps ? d < 1.5 + Math.min(1, noise.level) * (S.day > .1 ? 20 : 34) : d < 2.6 + Math.min(38, noise.level * 74) || sees(b, s); if ((S.day > .02 || b.burn > 0) && !F.safe) sunned(b, dt, d); if (knows && !F.over) { b.goalX = s.x; b.goalZ = s.z; b.lost = 0; b.heat = Math.min(1, b.heat + dt * .22); } else { b.lost = (b.lost ?? 0) + dt; b.heat = Math.max(0, b.heat - dt * .05); }
@@ -111,7 +119,7 @@ export function createHorde({ skins, lib, ground, solids, weather, gusts, water,
   function sunned(b, dt, d) {
     if (b.state === 'broken' || b.state === 'buried' || b.state === 'wet') return; const f = b.fig, v = light.daylight(f.x, f.z);
     if (v < .12) { if (b.state !== 'thrown') b.dark = [f.x, f.z]; b.burn = Math.max(0, b.burn - dt * .4); return; }
-    b.burn = Math.min(1, b.burn + dt * 1.1 * v); b.hp -= dt * .30 * b.burn * Math.min(1, v * 1.6); f.twitch = Math.max(f.twitch, b.burn * .8); if (b.burn > .15) S.smoke?.(f.x, b.floor + b.y, f.z, b.burn, dt);
+    b.burn = Math.min(1, b.burn + dt * 1.1 * v); b.hp -= dt * .30 * b.burn * Math.min(1, v * 1.6); f.twitch = Math.max(f.twitch, b.burn * .8); if (b.burn > .15 && R() < dt * 7 * b.burn) flames.puff(2, f.x + range(-.2, .2), b.floor + b.y + range(.7, 1.6), f.z + range(-.2, .2), 0, .8, 0, .5, 1.6, .6 * b.burn);
     if (b.hp <= 0 && b.state !== 'thrown') { if (S.fate?.holder === b) S.fate.free(true); set(b, 'broken'); return; }
     if (b.burn > .3 && !['flee', 'thrown', 'down', 'rise', 'reel'].includes(b.state)) { if (S.fate?.holder === b) S.fate.free(true); b.blow = null; b.dark = shade(f.x, f.z); set(b, 'flee'); }
   }
@@ -159,7 +167,7 @@ export function createHorde({ skins, lib, ground, solids, weather, gusts, water,
     clear() { while (all.length) drop(all[0]); S.alarm = 0; S.t = 0; S.tally = 0; S.quiet = 30; wait = 12; },
     update(dt, s, F) {
       S.t += dt; S.day = Math.max(0, 1 - hours.t * 2.6); S.pace = len(s.vx, s.vz); S.quiet = Math.max(0, S.quiet - dt); if (S.on && (think -= dt) < 0) { think = .5; if (!F.over) direct(s); } wave++;
-      for (let i = all.length - 1; i >= 0; i--) { const b = all[i], f = b.fig, slow = b.near > 34 && b.state !== 'thrown'; if (slow && (wave + b.row) & 1) { b.owed = (b.owed ?? 0) + dt; continue; } const t = dt + (b.owed ?? 0); b.owed = 0; act(b, t, s, F); if (all[i] !== b) continue; if (b.state === 'buried' && b.near > 1.4) { b.hide = true; continue; } b.hide = b.state === 'wet' && f.sink < -1.75; const sink = f.sink; f.sink += b.y; f.solve(t, S.t, b.near < 24); const o = f.write(skins.data, b.row * skins.wide * 4), k = Math.min(1, t * 5); b.wx = (b.wx ?? 0) + ((f.x - b.lx) / t - (b.wx ?? 0)) * k; b.wz = (b.wz ?? 0) + ((f.z - b.lz) / t - (b.wz ?? 0)) * k; b.lx = f.x; b.lz = f.z; const D = skins.data; D[o] = b.wx; D[o + 1] = b.floor; D[o + 2] = b.wz; D[o + 3] = f.seed; D[o + 4] = b.gone; D[o + 5] = b.state === 'thrown' || b.wet > .3 ? .25 : 1; D[o + 6] = b.gone > .1 ? 0 : 1; D[o + 7] = b.wet; f.sink = sink; }
+      for (let i = all.length - 1; i >= 0; i--) { const b = all[i], f = b.fig, slow = b.near > 34 && b.state !== 'thrown'; if (slow && (wave + b.row) & 1) { b.owed = (b.owed ?? 0) + dt; continue; } const t = dt + (b.owed ?? 0); b.owed = 0; act(b, t, s, F); if (all[i] !== b) continue; if (b.state === 'buried' && b.near > 1.4) { b.hide = true; continue; } b.hide = b.state === 'wet' && f.sink < -1.75; const sink = f.sink; f.sink += b.y; f.solve(t, S.t, b.near < 24); const o = f.write(skins.data, b.row * skins.wide * 4), k = Math.min(1, t * 5); b.wx = (b.wx ?? 0) + ((f.x - b.lx) / t - (b.wx ?? 0)) * k; b.wz = (b.wz ?? 0) + ((f.z - b.lz) / t - (b.wz ?? 0)) * k; b.lx = f.x; b.lz = f.z; const D = skins.data; D[o] = b.wx; D[o + 1] = b.floor; D[o + 2] = b.wz; D[o + 3] = f.seed; D[o + 4] = b.gone; D[o + 5] = b.char > .02 ? -b.char : b.state === 'thrown' || b.wet > .3 ? .25 : 1; D[o + 6] = b.gone > .1 ? 0 : 1; D[o + 7] = b.wet; f.sink = sink; }
       all.sort(order);
     },
     /** the bodies to draw now */

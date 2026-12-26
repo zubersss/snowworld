@@ -57,7 +57,7 @@ export function createLamps(noise, gpu) {
       for (let i = 0; i < BINS; i++) { const a = (i + .5) / BINS * TAU, ca = Math.cos(a), sa = Math.sin(a), dp = ca * b.c + sa * b.s, dq = sa * b.c - ca * b.s; let t0 = 0, t1 = R + 14; for (const [x, d, m] of [[p, dp, w], [q, dq, e]]) { if (Math.abs(d) < 1e-5) { if (Math.abs(x) > m) t1 = -1; continue; } const A = (-m - x) / d, B = (m - x) / d; t0 = Math.max(t0, Math.min(A, B)); t1 = Math.min(t1, Math.max(A, B)); } if (t1 > t0 && t0 < near[i]) { near[i] = t0 + .3; high[i] = b.top; } } }
   }
   function look(o, row, X, Y, Z) {
-    const base = row * BINS * 2; let c = o.wall; if (!c || len(c.x - X, c.y - Y, c.z - Z) > (o.always ? .12 : .4)) { still(o, X, Y, Z); c = o.wall ??= { near: new Float32Array(BINS), high: new Float32Array(BINS) }; c.near.set(near); c.high.set(high); c.x = X; c.y = Y; c.z = Z; } else { near.set(c.near); high.set(c.high); }
+    const base = row * BINS * 2; let c = o.wall; if (!c || len(c.x - X, c.y - Y, c.z - Z) > (o.stride ?? (o.always ? .12 : .4))) { still(o, X, Y, Z); c = o.wall ??= { near: new Float32Array(BINS), high: new Float32Array(BINS) }; c.near.set(near); c.high.set(high); c.x = X; c.y = Y; c.z = Z; } else { near.set(c.near); high.set(c.high); }
     for (const b of S.bodies) if (len(b.x - X, b.z - Z) < o.reach + 1 && b !== o.owner) round(b.x, b.z, b.r, b.top, X, Y, Z);
     for (let i = 0; i < BINS; i++) { const n = near[i]; data[base + i * 2] = n > 400 ? FAR : H(n); data[base + i * 2 + 1] = n > 400 ? FAR : H(high[i]); }
   }
