@@ -23,9 +23,12 @@ import { createPad } from './pad.js';
 import { SIGNS } from './sigil.js';
 import { LEVEL } from '../world/ground.js';
 
+/** One button with two uses while something of it is out there: a tap is the second, holding is the first again. */
+const LATE = .26, either = (key, other) => { let begun = false; return { name: other.name, icon: other.icon, cost: other.cost, send: key.send, drain: key.drain, full: key.full, round: other.round, second: true, wide: (a, c) => begun ? key.wide?.(a, c) ?? a.size / 2 : other.wide?.(a, c) ?? a.size / 2,
+  down() { begun = false; return .2; }, hold(dt, c, a, t) { if (t < LATE) return; if (!begun) { begun = true; key.down?.(a); } key.hold?.(dt, c, a, t - LATE + .01); }, up(c, a, t) { if (!begun) return other.down(a) ?? 1; begun = false; return key.up?.(c, a, t) ?? 0; }, off(a) { if (begun) key.off ? key.off(a) : key.up?.(0, a, 0); begun = false; } }; };
 const FULL = 1.5, SMALL = 4, LARGE = 60, START = 12;       // seconds to gather everything; metres across
 export function createPowers(o) {
-  const { root, camera, ground, gusts, weather, sound, fx, water, marks, buzz, shake, light, sigils, strands, emblems } = o, noise = createNoise(weather, ground), zones = createZones(), flood = water.flood, world = { pace: 1, own: 1, goal: 1 }, kit = createKit({ ...o, LEVEL }), S = { ...o, flood, noise, zones, kit, world, LEVEL, THREE, tire: v => tire(v), wall: (x0, y, z0, x1, z1) => o.solids.clear(x0, y, z0, x1, y, z1) < .5 }, by = S.by = {};
+  const { root, camera, ground, gusts, weather, sound, fx, water, marks, buzz, shake, light, sigils, strands, emblems } = o, noise = createNoise(weather, ground), zones = createZones(), flood = water.flood, world = { pace: 1, own: 1, goal: 1 }, kit = createKit({ ...o, LEVEL }), S = { ...o, flood, noise, zones, kit, world, LEVEL, THREE, tire: v => tire(v), wall: (x0, y, z0, x1, z1) => o.solids.clear(x0, y, z0, x1, y, z1) < .5 }, by = S.by = {}; S.either = either;
   const list = [createWind, createFire, createWaterPower, createIce, createStorm, createMist, createGravity, createBloom, createTime, createSpace, createLight, createCut].map(f => { const p = f(S); return by[p.id] = p; }), meet = createMeetings(S); light.made.day = by.light.day;
   let tired = 0, rest = 0, menu = 1, now = list[0], size = START, charge = 0, held = null, preview = 0, chosen = null; const a = { x: 0, z: 0, ax: 0, az: 0, dx: 0, dz: 1, far: 0, up: 0, size, target: null };
   /** The place on the ground he looks at, near enough to matter. One of the dead close to the middle of the view draws the aim to itself. */

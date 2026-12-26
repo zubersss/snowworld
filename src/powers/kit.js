@@ -5,7 +5,7 @@ import { Fn, vec2, vec3, vec4, float, int, texture, mix, max, min, positionGeome
 import { uniform, uniformArray } from '../shared.js';
 import { len } from '../len.js';
 
-const R = Math.random, range = (a, b) => a + R() * (b - a), tau = Math.PI * 2, LINES = 900, SHARDS = 64, WOODS = 40, MOTES = 320, ICE = ['rockA2', 'rockA4', 'rockB1'], WOOD = ['root0', 'root1', 'shrub0', 'shrub1', 'fern_a', 'fern_b', 'tussock'];
+const R = Math.random, range = (a, b) => a + R() * (b - a), tau = Math.PI * 2, LINES = 1500, SHARDS = 64, WOODS = 40, MOTES = 760, ICE = ['rockA2', 'rockA4', 'rockB1'], WOOD = ['root0', 'root1', 'shrub0', 'shrub1', 'fern_a', 'fern_b', 'tussock'];
 export function createKit({ scene, sky, light, ground, film, gusts, weather, things, camera, skins, magus, solids, blaze, flames, change, LEVEL }) {
   const { fluff, quad } = gusts, tick = uniform(0), mat = o => new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, ...o }), h = k => hash(instanceIndex.mul(19).add(k)), H = (x, z) => Math.max(LEVEL, ground.height(x, z));
   const put = (e, m, order, to = scene) => { const o = new THREE.Mesh(e, m); o.frustumCulled = false; o.matrixAutoUpdate = false; o.renderOrder = order; o.visible = false; to.add(o); return o; }, inst = (e, n, cap) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4); e.setAttribute(n, a); return a; };
@@ -86,7 +86,7 @@ export function createKit({ scene, sky, light, ground, film, gusts, weather, thi
   const K = {
     lines, line, orb, bolts, cuts, shards, woods,
     /** Lightning from a to b. arms: side branches. again: how often it flickers before it is gone. */
-    bolt(a, b, { w = .55, crook = .05, n = 64, arms = 0, life = .30, hue = [5, 6.4, 11] } = {}) { const q = { a, b, w, crook, n, arms, life, hue, t: 0, next: 0 }; strike(q); bolts.push(q); if (bolts.length > 14) bolts.shift(); return q; },
+    bolt(a, b, { w = .55, crook = .05, n = 64, arms = 0, life = .30, hue = [5, 6.4, 11] } = {}) { const q = { a, b, w, crook, n, arms, life, hue, t: 0, next: 0 }; strike(q); bolts.push(q); if (bolts.length > 36) bolts.shift(); return q; },
     /** An arc of light: round x, y, z in the plane of right and up, from one angle to another, drawn in `draw` seconds. */
     cut(o) { const q = { r: 2, from: -1.2, to: 1.2, n: 18, t: 0, draw: .07, life: .32, wide: .35, hue: [7, 8, 9.5], right: [1, 0, 0], up: [0, 0, 1], vx: 0, vz: 0, ...o }; cuts.push(q); return q; },
     /** A point of ice comes out of the ground: height, thickness, how far it leans and where to, seconds it stands, seconds until it comes. */
