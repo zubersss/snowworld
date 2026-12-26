@@ -26,6 +26,9 @@ export async function createGfx(canvas, { webgl = false } = {}) {
   /** Waits until the chip has done what it was given. */
   g0.rest = () => gpu ? renderer.backend.device.queue.onSubmittedWorkDone().catch(() => {}) : Promise.resolve();
 
+  /** What f draws goes to the chip in one hand-over, not one for each picture. Only for passes that share no changing values: those would all see the last ones. */
+  g0.together = f => { if (!gpu) return f(); const q = renderer.backend.device.queue, L = []; q.submit = a => { for (const c of a) L.push(c); }; try { f(); } finally { delete q.submit; if (L.length) q.submit(L); } };
+
   const files = new Map(); let got = 0, want = 0;
   const g = Object.assign(g0, { renderer, gpu, onprogress: null });
   const track = p => { want++; return p.then(v => { got++; g.onprogress?.(got / want); return v; }); };

@@ -8,7 +8,7 @@ import { len } from '../len.js';
 const R = Math.random, range = (a, b) => a + R() * (b - a), tau = Math.PI * 2, LINES = 900, SHARDS = 64, WOODS = 40, MOTES = 320, ICE = ['rockA2', 'rockA4', 'rockB1'], WOOD = ['root0', 'root1', 'shrub0', 'shrub1', 'fern_a', 'fern_b', 'tussock'];
 export function createKit({ scene, sky, light, ground, film, gusts, weather, things, camera, skins, magus, solids, blaze, flames, change, LEVEL }) {
   const { fluff, quad } = gusts, tick = uniform(0), mat = o => new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, ...o }), h = k => hash(instanceIndex.mul(19).add(k)), H = (x, z) => Math.max(LEVEL, ground.height(x, z));
-  const put = (e, m, order, to = scene) => { const o = new THREE.Mesh(e, m); o.frustumCulled = false; o.matrixAutoUpdate = false; o.renderOrder = order; o.visible = false; to.add(o); return o; }, inst = (e, n, cap) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4); a.setUsage(THREE.DynamicDrawUsage); e.setAttribute(n, a); return a; };
+  const put = (e, m, order, to = scene) => { const o = new THREE.Mesh(e, m); o.frustumCulled = false; o.matrixAutoUpdate = false; o.renderOrder = order; o.visible = false; to.add(o); return o; }, inst = (e, n, cap) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4); e.setAttribute(n, a); return a; };
   const floorAt = p => texture(ground.heightTex, ground.mapUV(p)).level(0).r.max(.06), all = [];
 
   // --- bright lines: lightning (0), a cut (2), a round glow (3). Laid down anew every frame by whoever shows one --------------------

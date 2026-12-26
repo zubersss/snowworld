@@ -163,12 +163,14 @@ export function createFilm(g, scene, camera, sky, light, ground, gusts, weather)
       u.proj.value.copy(camera.projectionMatrix); u.view.value.copy(camera.matrixWorldInverse); u.world.value.copy(camera.matrixWorld); u.eye.value.copy(camera.position);
       camera.setViewOffset(w, h, jx, jy, w, h); u.invProj.value.copy(camera.projectionMatrixInverse);
       R.setRenderTarget(shot); R.setMRT(both); R.render(scene, camera); R.setMRT(null); camera.clearViewOffset();
+      g.together(() => {
       draw(nookT, nookPass); draw(nook, nookCalm);
       if (o.fog) { draw(fogsT, fogPass); draw(fogs, fogCalm); } else if (o.fogWas !== o.fog) empty(fogs, 0); o.fogWas = o.fog;
       if (o.shafts) { draw(raysT, shaftPass); draw(rays, shaftCalm); } else if (o.was !== o.shafts) empty(rays, 0); o.was = o.shafts;
       const lit = warm > 0 || (o.shafts && light.lamps.used > 0); if (warm) warm--; u.glows.value = lit ? 1 : 0; if (lit) { draw(lampsT, lampPass); draw(lamps, lampCalm); }
       draw(ready, readyPass); draw(span, spanPass); const from = past[n & 1], to = past[1 - (n & 1)]; old.value = from.textures[0]; done.value = to.textures[0]; shown.value = to.textures[1]; draw(to, gather);
-      shineAll(); R.setRenderTarget(null); develop.render(R); if (overlay.children.length) { R.autoClear = false; R.render(overlay, camera); R.autoClear = true; }
+      shineAll(); R.setRenderTarget(null); develop.render(R); });
+      if (overlay.children.length) { R.autoClear = false; R.render(overlay, camera); R.autoClear = true; }
     },
   };
 }
