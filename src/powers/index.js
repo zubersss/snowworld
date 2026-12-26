@@ -39,7 +39,7 @@ export function createPowers(o) {
     if (a.up < .2) { let best = .21; for (const b of S.crowd?.list ?? []) { if (b.state === 'broken' || b.state === 'buried' || b.state === 'wet') continue; const X = b.fig.x - s.x, Z = b.fig.z - s.z, q = len(X, Z); if (q > Math.min(wall, d + 5) || q < .5) continue; const off = Math.abs(Math.atan2(X * a.dz - Z * a.dx, X * a.dx + Z * a.dz)), v = Math.max(0, off - .45 / q) + q * .0016; if (v < best) { best = v; a.target = b; } } }
     if (a.target) { const f = a.target.fig, X = f.x + (a.target.wx ?? 0) * .15 - s.x, Z = f.z + (a.target.wz ?? 0) * .15 - s.z; d = len(X, Z) || .1; a.dx = X / d; a.dz = Z / d; } a.far = d; a.ax = s.x + a.dx * d; a.az = s.z + a.dz * d; return a;
   };
-  const pad = createPad({ root, list, emblems, small: SMALL, large: LARGE, buzz, on: { pick: id => { pick(id); chosen?.(id); }, size: v => { setSize(v); preview = 1; }, open: v => { S.browsing = v; preview = v ? 1e9 : Math.min(preview, .6); }, down: (n, e) => S.ondown?.(n, e) } });
+  const pad = createPad({ root, list, emblems, small: SMALL, large: LARGE, buzz, on: { pick: id => { pick(id); sound.take(id); chosen?.(id); }, size: v => { setSize(v); preview = 1; }, open: v => { S.browsing = v; preview = v ? 1e9 : Math.min(preview, .6); }, down: (n, e) => S.ondown?.(n, e) } });
   const pick = id => { const p = list.find(x => x.id === id); if (!p) return; if (p !== now) cancel(); now = p; pad.wear(p); }, setSize = v => { size = Math.max(SMALL, Math.min(LARGE, v)); pad.size(size); };
   const tire = v => { tired = Math.min(1, tired + v); rest = 0; }, cancel = () => { if (!held) return; const k = held.key; held = null; charge = 0; k.off ? k.off(a) : k.up?.(0, a); };
   // what a button says now. Something of it may still be out there: then it is that which the button takes hold of
@@ -52,7 +52,7 @@ export function createPowers(o) {
     noise, zones, kit, world, list, by, a, pad, meet, strands, blade: o.blade, aim, set fate(f) { S.fate = f; }, set onpick(f) { chosen = f; }, set ondown(f) { S.ondown = f; }, set crowd(h) { S.crowd = h; }, pick, setSize, get size() { return size; }, get power() { return now; }, get charge() { return charge; }, sigils, get key() { return held?.key; }, get faces() { return faces; }, get held() { return held ? held.n + 1 : 0; }, get open() { return pad.open; }, close() { if (pad.open) pad.setOpen(false); },
     show(v) { pad.show(v); },
     /** the power before or after this one */
-    next(d) { const i = list.indexOf(now); pick(list[(i + d + list.length) % list.length].id); chosen?.(now.id); },
+    next(d) { const i = list.indexOf(now); pick(list[(i + d + list.length) % list.length].id); sound.take(now.id); chosen?.(now.id); },
     /** Button n (0, 1, 2) goes down. Gives back how hard it struck, 0 if it only begins to gather. */
     press(n, s, yaw) { if (held) cancel(); aim(s, yaw); const key = look()[n]; held = { n, key, t: 0, yaw }; charge = 0; const p = key.down?.(a) ?? 0; tire(key.cost ?? .07); return p; },
     /** it is let go: what was gathered is sent */

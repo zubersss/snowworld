@@ -75,6 +75,6 @@ export function createStrands({ scene, sky, light, ground, film, gusts, things }
       const r = S.road; if (r) { const e = r.on.dying ? r.on.life / r.on.end : 1; r.now += (r.k * e - r.now) * Math.min(1, dt * 7); W1.array[0].set(r.on.row, r.now, r.wide, 0); W2.array[0].set(r.speed, 0, 0, 0); } wisp.visible = !!r && r.now > .01;
     },
     clear() { while (list.length) list[0].drop(); flows.fill(null); S.road = null; water.o.visible = bark.o.visible = flow.visible = wisp.visible = false; },
-    show(x, z) { const y = ground.height(x, z), P = [[x, y + 1, z], [x + 1, y + 1.4, z], [x + 2, y + 1, z + 1]]; const a = S.add('water', P, { r0: .1, r1: .1 }); S.add('bark', P, { r0: .1, r1: .1 }); S.flow(a, {}); S.wisps(a, {}); },
+    show(x, z) { const y = ground.height(x, z), P = [[x, y + 1, z], [x + 1, y + 1.4, z], [x + 2, y + 1, z + 1]]; const a = S.add('water', P, { r0: .1, r1: .1 }); S.add('bark', P, { r0: .1, r1: .1 }); S.flow(a, {}); S.wisps(a, {}); for (let i = 0; i < 3; i++) S.update(.03); },
   }; return S;
 }

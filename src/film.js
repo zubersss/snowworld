@@ -146,7 +146,8 @@ export function createFilm(g, scene, camera, sky, light, ground, gusts, weather)
 
   // small moving things are drawn sharp, straight onto the finished picture; they look up what stands in front of them
   const overlay = new THREE.Scene(), here = Fn(() => depth.sample(screenUV).r), film = v => { const x = max(v.mul(u.exposure), 1e-5).pow(u.contrast), t = x.div(x.add(1)), g0 = dot(t, vec3(.3, .59, .11)); return mix(u.shadow, u.light, clamp(mix(vec3(g0), t, u.sat), 0, 1)); };
-  const inFront = p => { const c = u.proj.mul(u.view).mul(vec4(p, 1)); return select(c.z.div(c.w).lessThan(here()), float(1), float(0)); };
+  // is p before what stands there? asked at the four nearest points of the picture's depth and blended between them, so that what covers a sign or a stroke has a smooth edge. near: metres it may lie behind and still show
+  const inFront = (p, near = 0) => { const P = near ? p.add(normalize(u.eye.sub(p)).mul(near)) : p, c = u.proj.mul(u.view).mul(vec4(P, 1)).toVar(), z = c.z.div(c.w).toVar(), q = screenUV.mul(u.size).sub(u.jitter.add(.5)).toVar(), i = q.floor().toVar(), f = q.sub(i).toVar(), s = (x, y) => step(z, depth.load(ivec2(clamp(i.add(vec2(x, y)), vec2(0), u.size.sub(1)))).r); return mix(mix(s(0, 0), s(1, 0), f.x), mix(s(0, 1), s(1, 1), f.x), f.y); };
   // for flakes: asked once at the middle, at five points round about, so a flake fades behind a branch and never blinks
   const whole = p => varying(Fn(() => { const c = u.proj.mul(u.view).mul(vec4(p, 1)).toVar(), n = c.xy.div(c.w).toVar(), z = c.z.div(c.w).toVar(), at = vec2(n.x.mul(.5).add(.5), n.y.mul(-.5).add(.5)).mul(u.size).sub(u.jitter.add(.5)).round().toVar(), sum = float(0).toVar(); for (const [x, y] of [[0, 0], [2, 1], [-1, 2], [-2, -1], [1, -2], [4, -1], [1, 4], [-4, 1], [-1, -4]]) sum.addAssign(step(z, depth.load(ivec2(clamp(at.add(vec2(x, y)), vec2(0), u.size.sub(1)))).r)); return smoothstep(0, 3, sum); })());
 

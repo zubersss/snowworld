@@ -43,7 +43,7 @@ export function createWind(P) {
   const S = {
     id: 'wind', tint: [.80, .96, 1.10], carry,
     keys: [
-      { name: 'Gust', icon: 'gust', cost: .06, drain: .06, wide: a => Math.min(3.4, .8 + a.size * .05) * 1.5, down(a) { const p = (1 + Math.min(1.5, a.size / 14)) * help(a); blow(a.x + a.dx * .5, a.z + a.dz * .5, a.dx, a.dz, p, Math.max(1.3, a.size * .22), 24 + a.size * 1.5); sound.blast(p); noise.add(.5 + p * .4, a.x, a.z); open(a, p); return p; },
+      { name: 'Gust', icon: 'gust', cost: .06, drain: .06, wide: a => Math.min(3.4, .8 + a.size * .05) * 1.5, down(a) { const p = (1 + Math.min(1.5, a.size / 14)) * help(a); blow(a.x + a.dx * .5, a.z + a.dz * .5, a.dx, a.dz, p, Math.max(1.3, a.size * .22), 24 + a.size * 1.5); sound.blast(p); sound.leaves(1); noise.add(.5 + p * .4, a.x, a.z); open(a, p); return p; },
         hold(dt, c, a, t) { if (!road) return; road.left = 2.2 + 2.6 * c; road.p = Math.min(3, (1.2 + c * .9) * help(a)); weather.push(a.dx, a.dz, Math.min(1.2, t * .4)); shake(.05 + c * .05); if (R() < dt * 2) buzz(10); },
         up(c, a, t) { if (!road) return 0; road.held = false; if (t < .3) { road.left = .45; return 0; } const j = 0, S = road.S; blow(S[j], S[j + 2], S[j + 4], S[j + 6], 2, road.wide, 30, true); sound.blast(1.2 + c); buzz([20, 20, 50]); return .5 + c; }, off() { if (road) { road.held = false; road.left = .2; } } },
       { name: 'Whirlwind', icon: 'whirl', send: .14, then: () => w?.walk && w.force > 1 ? scatter : null, down(a) { w = { x: a.ax, z: a.az, r: a.size * .12, goal: a.size * .5, vx: 0, vz: 0, force: 0, high: 2, t: 0, free: false, life: 1e9, scar: 0, beat: 0 }; sound.roar(.01); },
