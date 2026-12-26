@@ -19,9 +19,9 @@ export function createTime(P) {
     update(w, t, a, dt) {
       if ((beat -= w) < 0) { beat = .5; past.push(P.fate?.life ?? 1); if (past.length > 14) past.shift(); }
       if (stop > 0) { stop -= dt; stopped += dt; if ((tock -= dt) < 0) { tock = .75; sound.tick(Math.min(1, .5 + .5 * Math.max(0, 1 - stop / 3))); } if (stop <= 0 || stopped > 9) { stop = 0; world.goal = 1; sound.resume(); buzz([14, 20, 50]); shake(.3); } }
-      world.goal = stop > 0 ? 0 : 1; world.pace += (world.goal - world.pace) * Math.min(1, dt * (world.goal ? 9 : 22)); if (Math.abs(world.pace - world.goal) < .02) world.pace = world.goal; const S = film.u.still, want = 1 - world.pace; S.value = Math.max(want, S.value * Math.exp(-dt * 3)); if (S.value < .004) S.value = 0;
+      world.goal = stop > 0 ? 0 : 1; world.own += (world.goal - world.own) * Math.min(1, dt * (world.goal ? 9 : 22)); if (Math.abs(world.own - world.goal) < .02) world.own = world.goal; const S = film.u.still, want = 1 - world.own; S.value = Math.max(want, S.value * Math.exp(-dt * 3)); if (S.value < .004) S.value = 0;
       if (slow) { slow.x = a.x; slow.z = a.z; if (slow.left < -.2) slow = null; else if (R() < dt * 16) { const q = R() * 6.283, d = Math.sqrt(R()) * slow.r; kit.mote(a.x + Math.sin(q) * d, floor(a.x, a.z) + range(.2, 2.6), a.z + Math.cos(q) * d, 0, .02, 0, .022, 2.6, 2.6, 2.3, 1.6); } }
     },
-    clear() { stop = 0; world.goal = world.pace = 1; film.u.still.value = 0; slow = back = null; past.length = 0; },
+    clear() { stop = 0; world.goal = world.own = 1; film.u.still.value = 0; slow = back = null; past.length = 0; },
   };
 }
