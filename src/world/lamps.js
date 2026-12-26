@@ -6,31 +6,36 @@ import { Fn, vec2, vec3, vec4, float, int, ivec2, texture, mix, max, min, dot, s
 import { uniform, uniformArray } from '../shared.js';
 
 export const LAMPS = 12; const BINS = 512, TAU = Math.PI * 2, H = THREE.DataUtils.toHalfFloat, FAR = H(500);
-export function createLamps(noise, gpu) {
+export function createLamps(gpu) {
   const four = () => uniformArray(Array.from({ length: LAMPS }, () => new THREE.Vector4()), 'vec4'), pos = four(), col = four(), aim = four(), count = uniform(0);      // pos: where, reach. col: colour, size. aim: the way it faces and how narrow (0 = all round)
   const data = new Uint16Array(BINS * LAMPS * 2).fill(FAR), tex = new THREE.DataTexture(data, BINS, LAMPS, THREE.RGFormat, THREE.HalfFloatType); tex.minFilter = tex.magFilter = THREE.NearestFilter; tex.needsUpdate = true; const seen = texture(tex);
   /** 0 where something stands between light i and the point p. j: which way inside the soft edge to look, -.5 to .5 */
-  const open = (i, a, p, j, size, slant = null) => { const d = p.xz.sub(a.xz), l = d.length().max(.01), b = atan(d.y, d.x).div(TAU).add(1).mul(BINS).add(j.mul(size.mul(26).add(1.6))), t = seen.load(ivec2(int(b.floor()).mod(int(BINS)), i)).rg, y = a.y.add(p.y.sub(a.y).mul(t.x.div(l))); const slack = slant ? float(j).abs().mul(size.mul(26).add(1.6)).add(1).mul(TAU / BINS).mul(l).mul(slant).min(1.4).add(.06) : float(.06); return select(l.greaterThan(t.x.add(slack)).and(y.lessThan(t.y)), float(0), float(1)); };      // slant: how aslant the light meets an upright face; looking to the side of p, that same face comes nearer
+  const open = (i, a, p) => { const d = p.xz.sub(a.xz), l = d.length().max(.01), b = atan(d.y, d.x).div(TAU).add(1).mul(BINS), t = seen.load(ivec2(int(b.floor()).mod(int(BINS)), i)).rg, y = a.y.add(p.y.sub(a.y).mul(t.x.div(l))); return select(l.greaterThan(t.x.add(.06)).and(y.lessThan(t.y)), float(0), float(1)); };
+  /** The same for surfaces, with a soft edge as wide as the light is large: four looks at fixed directions, whose shares slide from one to the next as p moves on. No grain, no steps.
+      slant: how aslant the light meets an upright face; looking to the side of p, that same face comes nearer */
+  const eased = (i, a, p, size, slant) => {
+    const d = p.xz.sub(a.xz).toVar(), l = d.length().max(.01).toVar(), wide = size.mul(9).add(.8).toVar(), b = atan(d.y, d.x).div(TAU).add(1).mul(BINS).toVar(), g = b.div(wide).toVar(), g0 = g.floor().toVar(), f = g.sub(g0).toVar(), sum = float(0).toVar();
+    for (const [o, k] of [[-1, f.oneMinus()], [0, float(1)], [1, float(1)], [2, f]]) { const at = g0.add(o).mul(wide).toVar(), t = seen.load(ivec2(int(at.round()).mod(int(BINS)), i)).rg.toVar(), y = a.y.add(p.y.sub(a.y).mul(t.x.div(l))), slack = at.sub(b).abs().add(1).mul(TAU / BINS).mul(l).mul(slant).min(1.4).add(.06); sum.addAssign(max(smoothstep(.12, 0, l.sub(t.x.add(slack))), smoothstep(-.03, .03, y.sub(t.y))).mul(k)); } return sum.div(3); };
   const fall = (a, l2, size) => { const k = l2.div(a.w.mul(a.w)), w = float(1).sub(k.mul(k)).max(0); return w.mul(w).div(l2.add(size.mul(size)).add(.05)); };
   const faces = (i, L) => { const f = aim.element(i); return select(f.w.greaterThan(0), smoothstep(f.w.mul(-.35), f.w, dot(L.negate(), f.xyz)), float(1)); };
   /** What the lamps add to a surface. thin: light that comes through it (leaves, cloth). */
   const on = ({ p, n, v, albedo, rough = float(.8), spec = float(.04), thin = null, ao = float(1) }) => {
-    const sum = vec3(0).toVar(); If(count.greaterThan(.5), () => { const q = noise().toVar(); Loop({ start: int(0), end: int(LAMPS), type: 'int', condition: '<' }, ({ i }) => {
+    const sum = vec3(0).toVar(); If(count.greaterThan(.5), () => { Loop({ start: int(0), end: int(LAMPS), type: 'int', condition: '<' }, ({ i }) => {
       If(float(i).greaterThanEqual(count), () => { Break(); }); const a = pos.element(i), d = a.xyz.sub(p).toVar(), l2 = dot(d, d).toVar();
       If(l2.lessThan(a.w.mul(a.w)), () => {
-        const c = col.element(i), L = d.div(sqrt(l2)).toVar(), nl = dot(n, L).toVar(), f = fall(a, l2, c.w).mul(faces(i, L)).toVar(), g = n.x.mul(d.z).sub(n.z.mul(d.x)).abs().div(n.x.mul(d.x).add(n.z.mul(d.z)).max(sqrt(l2).mul(.10))).toVar(), s = open(i, a, p, q.sub(.5), c.w, g).add(open(i, a, p, q.add(.5).fract().sub(.5), c.w, g)).mul(.5).toVar();
+        const c = col.element(i), L = d.div(sqrt(l2)).toVar(), nl = dot(n, L).toVar(), f = fall(a, l2, c.w).mul(faces(i, L)).toVar(), g = n.x.mul(d.z).sub(n.z.mul(d.x)).abs().div(n.x.mul(d.x).add(n.z.mul(d.z)).max(sqrt(l2).mul(.10))).toVar(), s = eased(i, a, p, c.w, g).toVar();
         const h = normalize(L.add(v)), nh = max(dot(n, h), 0), a2 = rough.mul(rough).max(.03), k = nh.mul(nh).mul(a2.mul(a2).sub(1)).add(1), D = a2.mul(a2).div(k.mul(k)); let hit = albedo.mul(max(nl.mul(.86).add(.14), 0)).add(D.mul(spec).mul(max(nl, 0)).mul(.35).min(2.5)); if (thin) hit = hit.add(albedo.mul(thin).mul(max(nl.negate(), 0).mul(.7).add(.12)));
         sum.addAssign(c.rgb.mul(f).mul(hit.mul(s).add(albedo.mul(s.mul(.6).add(.4)).mul(.16)).mul(ao)));       // the last part is what the lit snow all round throws back
       }); }); }); return sum;
   };
   /** The lamps on something that hangs in the air (flakes, mist, smoke): no direction. */
-  const around = p => { const sum = vec3(0).toVar(); If(count.greaterThan(.5), () => { Loop({ start: int(0), end: int(LAMPS), type: 'int', condition: '<' }, ({ i }) => { If(float(i).greaterThanEqual(count), () => { Break(); }); const a = pos.element(i), d = a.xyz.sub(p).toVar(), l2 = dot(d, d).toVar(); If(l2.lessThan(a.w.mul(a.w)), () => { const c = col.element(i); sum.addAssign(c.rgb.mul(fall(a, l2, c.w.add(.25))).mul(faces(i, d.div(sqrt(l2)))).mul(open(i, a, p, float(0), c.w))); }); }); }); return sum; };
+  const around = p => { const sum = vec3(0).toVar(); If(count.greaterThan(.5), () => { Loop({ start: int(0), end: int(LAMPS), type: 'int', condition: '<' }, ({ i }) => { If(float(i).greaterThanEqual(count), () => { Break(); }); const a = pos.element(i), d = a.xyz.sub(p).toVar(), l2 = dot(d, d).toVar(); If(l2.lessThan(a.w.mul(a.w)), () => { const c = col.element(i); sum.addAssign(c.rgb.mul(fall(a, l2, c.w.add(.25))).mul(faces(i, d.div(sqrt(l2)))).mul(open(i, a, p))); }); }); }); return sum; };
   /** Their glow in the mist along a line of sight: from eye along dir for l metres; thick(p) is how much mist lies at a point. */
   const glow = (eye, dir, l, q, thick) => { const sum = vec3(0).toVar(); If(count.greaterThan(.5), () => { Loop({ start: int(0), end: int(LAMPS), type: 'int', condition: '<' }, ({ i }) => {
     If(float(i).greaterThanEqual(count), () => { Break(); }); const a = pos.element(i), c = col.element(i), e = a.xyz.sub(eye).toVar(), t0 = dot(e, dir).toVar(), h2 = dot(e, e).sub(t0.mul(t0)).max(0).toVar(), R = a.w.mul(1.25);
     If(h2.lessThan(R.mul(R)).and(t0.greaterThan(R.negate())), () => {
       const h = sqrt(h2.add(c.w.mul(c.w).mul(.5)).add(.02)).toVar(), A = atan(t0.negate().div(h)).toVar(), B = atan(l.sub(t0).div(h)).toVar(), lit = float(0).toVar();      // looks are spread evenly over the angle the light sees the line under
-      for (const o of [0, .5]) { const x = t0.add(h.mul(tan(mix(A, B, q.mul(.5).add(o))))).clamp(0, l), at = eye.add(dir.mul(x)).toVar(), d = a.xyz.sub(at), r2 = dot(d, d), k = float(1).sub(r2.div(R.mul(R))).max(0); lit.addAssign(open(i, a, at, float(0), c.w).mul(thick(at)).mul(k).mul(faces(i, d.div(sqrt(r2).max(.01))))); }
+      for (const o of [0, .5]) { const x = t0.add(h.mul(tan(mix(A, B, q.mul(.5).add(o))))).clamp(0, l), at = eye.add(dir.mul(x)).toVar(), d = a.xyz.sub(at), r2 = dot(d, d), k = float(1).sub(r2.div(R.mul(R))).max(0); lit.addAssign(open(i, a, at).mul(thick(at)).mul(k).mul(faces(i, d.div(sqrt(r2).max(.01))))); }
       sum.addAssign(c.rgb.mul(lit.mul(.5)).mul(B.sub(A).max(0)).div(h)); }); }); }); return sum; };
 
   // --- which ones burn now ---------------------------------------------------------------------------------------

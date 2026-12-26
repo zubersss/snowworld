@@ -79,7 +79,7 @@ function draw() {
   change.draw();
   { const now = performance.now(), L = light.lamps, w = play.magusAt, B = L.bodies; B.length = 0; him.x = w.x; him.z = w.z; him.top = ground.height(w.x, w.z) + 1.75; B.push(him); for (const b of play.horde.shown) B.push(b); L.update(Math.min(.05, (now - burned) / 1000) * play.powers.world.pace, camera.position, hours.t); things.u.lamps.value = .45 + .55 * L.level; burned = now; }
   camera.getWorldDirection(D); D.y = 0; D.normalize(); const { x, z } = camera.position, fresh = light.shadow.follow(P.set(x, ground.height(x, z), z), D);
-  things.choose(camera); air.follow(camera); if (fresh) { things.chooseCasters(camera.position); light.shadow.draw(); } play.horde.draw(); magus.draw(camera); mirror.draw(camera, film.size); film.render();
+  things.choose(camera); ground.choose(camera); air.follow(camera); if (fresh) things.chooseCasters(camera.position); light.shadow.step(); play.horde.draw(); magus.draw(camera); mirror.draw(camera, film.size); film.render();
 }
 
 // everything the game can show is drawn once behind the loading screen, or its first showing would make the phone stutter

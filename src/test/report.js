@@ -34,7 +34,7 @@ export function show(root, r, { saved, onWalk, onAgain }) {
 
   if (r.steady?.bins.length > 1) {
     const mins = r.steady.bins.map(b => b.t / 60);
-    line(root, 'Frames a second over time', mins, r.steady.bins.map(b => b.fps), { min: 0, max: 36, goal: 30, unit: ' fps' });
+    line(root, 'Frames a second over time', mins, r.steady.bins.map(b => b.fps), { min: 0, max: Math.max(36, ...r.steady.bins.map(b => b.fps * 1.12)), goal: 30, unit: ' fps' });
     line(root, 'Picture height it could afford', mins, r.steady.bins.map(b => b.scale * 1080), { min: 300, max: 700, unit: 'p' });
     line(root, 'Time the chip needs for a frame', mins, r.steady.bins.map(b => b.lag), { min: 0, max: 40, goal: 33, unit: ' ms' });
   }

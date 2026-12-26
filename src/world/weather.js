@@ -18,12 +18,12 @@ export function createWeather() {
   // dir: where it blows to. run: how far the fronts have travelled. blow: how far the air itself has. strength: 0 still, 1 a windy day, 2 a storm
   const u = { dir: uniform(new THREE.Vector2(.93, .36)), run: uniform(0), blow: uniform(new THREE.Vector3()), strength: uniform(.6), mist: uniform(.25), top: uniform(9), smoke: uniform(new THREE.Vector2()) };
   const along = p => vec2(dot(p, u.dir), p.x.mul(u.dir.y).sub(p.y.mul(u.dir.x)));
-  const gust = Fn(([p]) => { const a = along(p); return smoothstep(.52, .86, texture(tex, vec2(a.x.sub(u.run).div(LONG), a.y.div(BROAD))).level(0).r); });       // 0 between gusts, 1 in the middle of one
-  const air = Fn(([p]) => { const g = gust(p); return vec3(u.dir.mul(u.strength).mul(g.mul(1.25).add(.32)), g); });
+  const gustAfter = Fn(([p, run]) => { const a = along(p); return smoothstep(.52, .86, texture(tex, vec2(a.x.sub(run).div(LONG), a.y.div(BROAD))).level(0).r); }), gust = p => gustAfter(p, u.run);       // 0 between gusts, 1 in the middle of one
+  const airAfter = Fn(([p, run]) => { const g = gustAfter(p, run); return vec3(u.dir.mul(u.strength).mul(g.mul(1.25).add(.32)), g); }), air = p => airAfter(p, u.run);      // run: how far the fronts have come
   // the same on the processor
   const at = (x, y) => { x = (x % 1 + 1) % 1 * N - .5; y = (y % 1 + 1) % 1 * N - .5; const i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j, q = (p, o) => F[((o + N) % N) * N + (p + N) % N]; return (q(i, j) * (1 - a) + q(i + 1, j) * a) * (1 - b) + (q(i, j + 1) * (1 - a) + q(i + 1, j + 1) * a) * b; };
   const gustAt = (x, z) => { const D = u.dir.value, a = x * D.x + z * D.y, b = x * D.y - z * D.x, v = at((a - u.run.value) / LONG, b / BROAD), t = Math.max(0, Math.min(1, (v - .52) / .34)); return t * t * (3 - 2 * t); };
-  const w = { u, tex, gust, air, along, gustAt, t: 0, hold: null, extra: 0, gloom: 0, here: 0, ex: 0, ez: 0, goal: { strength: .6, mist: .25 }, speed: 0,
+  const w = { u, tex, gust, air, airAfter, along, gustAt, t: 0, hold: null, extra: 0, gloom: 0, here: 0, ex: 0, ez: 0, goal: { strength: .6, mist: .25 }, speed: 0,
     airAt(x, z, out) { const g = gustAt(x, z), k = u.strength.value * (.32 + 1.25 * g); out[0] = u.dir.value.x * k; out[1] = u.dir.value.y * k; return g; },
     /** A caster leans on the wind: for a while it blows his way, and harder. */
     push(dx, dz, k) { w.ex = dx; w.ez = dz; w.extra = Math.max(w.extra, k); w.pushed = .25; },

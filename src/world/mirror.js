@@ -9,7 +9,7 @@ export function createMirror(g, ground, things, LEVEL, u) {      // u: the water
   u.map.value = rt.texture; for (const m of ground.mirrored()) scene.add(m);
   const many = g.gpu ? createEcho(g, scene, things.many) : null, twin = o => { const m = new THREE.Mesh(o.geometry, o.material); m.frustumCulled = false; m.matrixAutoUpdate = false; m.userData.fit = o.userData.fit; m.renderOrder = o.renderOrder; if (many && o.parent?.isBundleGroup) { many.group.add(m); return; } scene.add(m); echo.push([m, o]); };
   for (const L of things.lists) if (/^(rock|root|stump|idol|bush)/.test(L.kind)) for (const v of L.level) v.meshes.forEach(twin);
-  for (const h of things.houses) h.group.forEach(twin);
+  for (const h of things.houses) h.group.forEach((o, i) => { twin(o); echo[echo.length - 1][1] = { get visible() { return h.group[Math.max(0, i - 1)].visible && i > 0 || (i === h.group.length - 1 && o.visible); } }; });      // one level simpler than seen directly
   const cards = things.mirrorCards(); scene.add(cards.mesh);
   return {
     rt, scene, twin, get on() { return on > .01; }, enabled: true, cut() { fresh = true; },

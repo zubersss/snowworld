@@ -206,7 +206,7 @@ export function createHorde({ skins, lib, ground, solids, weather, gusts, water,
       all.sort(order);
     },
     /** the bodies to draw now */
-    shown: seen, draw() { const c = camera.position; seen.length = 0; for (const b of all) if (!b.hide) { b.x = b.fig.x; b.z = b.fig.z; b.r = .24; b.top = b.floor + (/down|sleep|buried|broken/.test(b.state) ? .35 : 1.7); b.eye = len(b.fig.x - c.x, b.fig.z - c.z); seen.push(b); } skins.draw(seen, c.x + D.x * 13, c.z + D.z * 13); film.others(seen); },
+    shown: seen, draw() { const c = camera.position; seen.length = 0; for (const b of all) if (!b.hide) { b.x = b.fig.x; b.z = b.fig.z; b.r = .24; b.top = b.floor + (/down|sleep|buried|broken/.test(b.state) ? .35 : 1.7); b.eye = len(b.fig.x - c.x, b.fig.z - c.z); seen.push(b); } skins.draw(seen, c.x + D.x * 13, c.z + D.z * 13); },
   });
   return S;
 }

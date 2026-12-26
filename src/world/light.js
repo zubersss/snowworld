@@ -1,6 +1,6 @@
 // The valley's light: one live sun with soft shadows close by, and Blender's baked light everywhere else.
 import * as THREE from 'three/webgpu';
-import { Fn, vec2, vec3, vec4, uv, float, int, texture, texture3D, mix, max, min, abs, dot, clamp, sqrt, smoothstep, step, normalize, sin, cos, select, exp, screenCoordinate, If } from 'three/tsl';
+import { Fn, vec2, vec3, vec4, uv, float, int, texture, texture3D, mix, max, min, abs, dot, clamp, sqrt, smoothstep, normalize, sin, cos, select, exp, If } from 'three/tsl';
 import { uniform, uniformArray, time } from '../shared.js';
 import { createLamps } from './lamps.js';
 
@@ -16,29 +16,32 @@ export async function createLight(g, sky, names = ['sunset', 'night']) {
   const upTex = vol(air, 16, [...d.slice(0, 3)], THREE.RGBAFormat, THREE.HalfFloatType, Uint16Array), downTex = vol(air, 16 + n * 2, [...d.slice(0, 3)], THREE.RGBAFormat, THREE.HalfFloatType, Uint16Array), sunTex = vol(sun3, 16, [...d2.slice(0, 3)], THREE.RedFormat, THREE.UnsignedByteType, Uint8Array);
   const dirs = sets.map(([i]) => { const a = THREE.MathUtils.degToRad(i.az), e = THREE.MathUtils.degToRad(i.el); return new THREE.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)); }), dir = dirs[0].clone();
   const near = place.near;                                 // x0, z0, x1, z1 of the finely baked ground
-  const u = { sunDir: uniform(dir), sun: uniform(new THREE.Vector3(...info.sun).divideScalar(Math.PI)), flat: uniform(new THREE.Vector3(...info.sky).divideScalar(Math.PI)), ambient: uniform(new THREE.Vector3(.79, .905, 1.09)), soft: uniform(2.2), frame: uniform(0), shadowMat: uniform(new THREE.Matrix4()), sway: uniform(1), frost: uniform(.8), fine: uniform(1), pixel: uniform(.0014), lift: uniform(0), fill: uniform(0), level: uniform(1) };
+  const u = { sunDir: uniform(dir), sun: uniform(new THREE.Vector3(...info.sun).divideScalar(Math.PI)), flat: uniform(new THREE.Vector3(...info.sky).divideScalar(Math.PI)), ambient: uniform(new THREE.Vector3(.79, .905, 1.09)), shadowMat: uniform(new THREE.Matrix4()), sway: uniform(1), frost: uniform(.8), fine: uniform(1), pixel: uniform(.0014), lift: uniform(0), fill: uniform(0), level: uniform(1) };
 
   // --- the sun's shadow picture: only drawn again when the view has moved --------------------------
   const target = new THREE.RenderTarget(SIZE, SIZE, { depthBuffer: true, type: THREE.UnsignedByteType, format: THREE.RedFormat, generateMipmaps: false }); const depth = new THREE.DepthTexture(SIZE, SIZE, THREE.FloatType); depth.compareFunction = THREE.LessEqualCompare; depth.minFilter = depth.magFilter = THREE.LinearFilter; target.depthTexture = depth;
+  // It is drawn beside the one in use, a part in each frame, and takes its place when it is whole: so no single frame has to carry all of it, and turning round never makes the picture stumble
+  const PARTS = g.gpu ? 4 : 1, target2 = g.gpu ? target.clone() : target; if (g.gpu) { const d = new THREE.DepthTexture(SIZE, SIZE, THREE.FloatType); target2.depthTexture = d; }
   const casters = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 420); let half = 36; const centre = new THREE.Vector3(1e9, 0, 0), T = new THREE.Vector3();
   const place3 = () => { cam.left = cam.bottom = -half; cam.right = cam.top = half; cam.position.copy(centre).addScaledVector(dir, 220); cam.up.set(0, 1, 0); cam.lookAt(centre); cam.updateMatrixWorld(true); cam.updateProjectionMatrix(); };
   const shadow = {
-    casters, cam, target, centre, get half() { return half; }, set half(v) { half = v; centre.x = 1e9; }, version: 0,
+    casters, cam, target, centre, get half() { return half; }, set half(v) { half = v; centre.x = 1e9; }, version: 0, part: 0, get busy() { return shadow.part > 0; },
     /** Moves the shadow area with the view, in steps of whole shadow pixels. True when it must be drawn again. */
     follow(p, forward) {
-      T.copy(p).addScaledVector(forward, half * .72); if (T.distanceTo(centre) < half * .12) return false;
+      T.copy(p).addScaledVector(forward, half * .72); if (shadow.part || T.distanceTo(centre) < half * .22) return false; shadow.jump = T.distanceTo(centre) > half * .9; shadow.part = 1;
       centre.copy(T); place3(); const px = half * 2 / SIZE, v = centre.clone().applyMatrix4(cam.matrixWorldInverse), r = new THREE.Vector3(1, 0, 0).applyQuaternion(cam.quaternion), t = new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion); const w = centre.clone(), x = w.dot(r), y = w.dot(t); centre.addScaledVector(r, Math.round(x / px) * px - x).addScaledVector(t, Math.round(y / px) * px - y); place3(); return true;
     },
-    draw() { const r = g.renderer, was = r.getRenderTarget(); r.setRenderTarget(target); r.render(casters, cam); r.setRenderTarget(was); const z = g.gpu ? [1, 0] : [.5, .5]; u.shadowMat.value.set(.5, 0, 0, .5, 0, -.5, 0, .5, 0, 0, z[0], z[1], 0, 0, 0, 1).multiply(cam.projectionMatrix).multiply(cam.matrixWorldInverse); shadow.version++; },
+    step(all = shadow.jump) { if (!shadow.part) return; do { shadow.draw(shadow.part - 1); shadow.part = shadow.part === PARTS ? 0 : shadow.part + 1; } while (all && shadow.part); if (!shadow.part) shadow.show(); },
+    draw(k) { const r = g.renderer, was = r.getRenderTarget(), auto = r.autoClear; for (const o of casters.children) { if (o.isBundleGroup) o.visible = o.userData.part === k; } r.autoClear = !k; r.setRenderTarget(target2); if (k) for (const o of casters.children) if (!o.isBundleGroup) { o.userData.was = o.visible; o.visible = false; } r.render(casters, cam); if (k) for (const o of casters.children) if (!o.isBundleGroup) o.visible = o.userData.was; r.autoClear = auto; r.setRenderTarget(was); },
+    show() { if (g.gpu) g.renderer.copyTextureToTexture(target2.depthTexture, depth); const z = g.gpu ? [1, 0] : [.5, .5]; u.shadowMat.value.set(.5, 0, 0, .5, 0, -.5, 0, .5, 0, 0, z[0], z[1], 0, 0, 0, 1).multiply(cam.projectionMatrix).multiply(cam.matrixWorldInverse); shadow.version++; },
   };
-  const noise = Fn(() => { return screenCoordinate.xy.add(u.frame.mul(5.588238)).dot(vec2(.06711056, .00583715)).fract().mul(52.9829189).fract(); });      // the pattern also slides from frame to frame, so it never weaves a cloth over the snow
-  const look = c => texture(depth, c.xy).compare(c.z).r, lamps = createLamps(noise, g.gpu);
-  // sun reaching a point near the viewer: eight looks around it, turned every frame and averaged over time
-  const live = Fn(([p, nl, wide]) => {
+  const look = c => texture(depth, c.xy).compare(c.z).r, lamps = createLamps(g.gpu);
+  // sun reaching a point near the viewer: five by five points of the shadow picture, read as nine and weighed like a tent. The edge is soft, always the same, and has no grain
+  const live = Fn(([p, nl]) => {
     const c = u.shadowMat.mul(vec4(p.add(u.sunDir.mul(.02)), 1)).xyz.toVar(); c.z.subAssign(float(.00022).add(float(.0009).mul(float(1).sub(nl))));
     c.xy.addAssign(vec2(sin(time.mul(1.3).add(p.x.mul(.9)).add(p.z.mul(.4))), cos(time.mul(1.1).add(p.z.mul(.8)))).mul(.00016).mul(u.sway));          // sun flecks tremble with the leaves
-    const q = noise().mul(6.2832), s = sin(q), k = cos(q), r = u.soft.mul(wide).div(SIZE); const o = (x, y) => c.add(vec3(vec2(k.mul(x).sub(s.mul(y)), s.mul(x).add(k.mul(y))).mul(r), 0));
-    let sum = float(0); for (let i = 0; i < 8; i++) { const a = i * 2.39996, d = Math.sqrt((i + .5) / 8); sum = sum.add(look(o(Math.cos(a) * d, Math.sin(a) * d))); } return sum.mul(.125);
+    const q = c.xy.mul(SIZE).toVar(), b = q.add(.5).floor().toVar(), f = q.add(.5).sub(b).toVar(), k = [f.mul(-3).add(4), vec2(7), f.mul(3).add(1)].map(x => x.toVar()), o = [f.mul(-2).add(3).div(k[0]).sub(2), f.add(3).div(7), f.div(k[2]).add(2)].map(x => x.toVar());
+    let sum = float(0); for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) sum = sum.add(look(vec3(b.sub(.5).add(vec2(o[i].x, o[j].y)).div(SIZE), c.z)).mul(k[i].x.mul(k[j].y))); return sum.div(144);
   });
   const inside = p => { const c = u.shadowMat.mul(vec4(p, 1)).xy.sub(.5).abs(); return float(1).sub(smoothstep(.43, .49, max(c.x, c.y))); };
   // --- a second, small and fine shadow picture that travels with the magus and is drawn every frame --------
@@ -52,16 +55,16 @@ export async function createLight(g, sky, names = ['sunset', 'night']) {
     const s = float(1).toVar(); If(ownU.on.greaterThan(.5), () => {
       const c = ownU.mat.mul(vec4(p, 1)).xyz.toVar(), e = max(abs(c.x.sub(.5)), abs(c.y.sub(.5)));
       If(e.lessThan(.485).and(c.z.greaterThan(.0)).and(c.z.lessThan(1)), () => {
-        c.z.subAssign(float(.00022).add(float(.0005).mul(float(1).sub(nl)))); const q = noise().mul(6.2832), a = sin(q), b = cos(q), r = float(1.3).add(c.z.sub(.09).max(0).mul(22)).div(OWN); let sum = float(0);      // the shadow softens as it runs out across the snow
-        for (let i = 0; i < 6; i++) { const t = i * 2.39996, d = Math.sqrt((i + .5) / 6), x = Math.cos(t) * d, y = Math.sin(t) * d; sum = sum.add(texture(ownDepth, c.xy.add(vec2(b.mul(x).sub(a.mul(y)), a.mul(x).add(b.mul(y))).mul(r))).compare(c.z).r); } s.assign(mix(sum.div(6), float(1), smoothstep(.40, .485, e)));
+        c.z.subAssign(float(.00022).add(float(.0005).mul(float(1).sub(nl)))); const r = float(1.1).add(c.z.sub(.09).max(0).mul(16)).div(OWN).toVar(); let sum = float(0);      // the shadow softens as it runs out across the snow
+        for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) sum = sum.add(texture(ownDepth, c.xy.add(vec2(x, y).mul(r))).compare(c.z).r.mul((x ? 1 : 2) * (y ? 1 : 2))); s.assign(mix(sum.div(16), float(1), smoothstep(.40, .485, e)));
       }); }); return s; });
   // soft shade where he stands: each ball hides part of the sky from the ground beside it
   const contact = Fn(([p, n]) => { const k = float(1).toVar(); for (let i = 0; i < 3; i++) { const b = ownU.balls.element(i), d = b.xyz.sub(p), l2 = max(dot(d, d), b.w.mul(b.w)); k.mulAssign(float(1).sub(max(dot(n, d.div(sqrt(l2))), 0).mul(b.w.mul(b.w).div(l2)).mul(.92))); } return k; });
   // --- what the dead keep from the snow: a small picture seen from above, x = sun, y = the soft dark at their feet (drawn in dead/skins.js) ---
   const WALL = 512, AROUND = 46, wall = new THREE.RenderTarget(WALL, WALL, { type: THREE.UnsignedByteType, format: THREE.RGFormat, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false }), wallU = { centre: uniform(new THREE.Vector2(1e6, 0)), on: uniform(0) };
-  const others = { wall, around: AROUND, u: wallU, at: Fn(([p]) => { const o = vec2(0).toVar(); If(wallU.on.greaterThan(.5), () => { const c = p.xz.sub(wallU.centre).div(AROUND).add(.5).toVar(); If(c.x.greaterThan(0).and(c.y.greaterThan(0)).and(c.x.lessThan(1)).and(c.y.lessThan(1)), () => { const q = noise().mul(6.2832), r = vec2(cos(q), sin(q)).mul(1.4 / WALL), t = d => texture(wall.texture, g.gpu ? c.add(d) : vec2(c.x, c.y.oneMinus()).add(d)).level(0).rg; o.assign(t(r).add(t(r.negate())).mul(.5)); }); }); return o; }) };
+  const others = { wall, around: AROUND, u: wallU, at: Fn(([p]) => { const o = vec2(0).toVar(); If(wallU.on.greaterThan(.5), () => { const c = p.xz.sub(wallU.centre).div(AROUND).add(.5).toVar(); If(c.x.greaterThan(0).and(c.y.greaterThan(0)).and(c.x.lessThan(1)).and(c.y.lessThan(1)), () => { const r = .75 / WALL, t = (x, y) => texture(wall.texture, (g.gpu ? c : vec2(c.x, c.y.oneMinus())).add(vec2(x * r, y * r))).level(0).rg; o.assign(t(-1, -1).add(t(1, -1)).add(t(-1, 1)).add(t(1, 1)).mul(.25)); }); }); return o; }) };
   // `far` is the baked answer, used outside the live area
-  const sunFrom = Fn(([p, nl, wide, far]) => { const k = inside(p), s = far.toVar(); If(k.greaterThan(.001).and(nl.greaterThan(.001)), () => { s.assign(mix(far, live(p, nl, wide), k)); }); return s; }), sunAt = (p, nl, wide, far) => sunFrom(p, nl, wide, far).mul(owned(p, nl));
+  const sunFrom = Fn(([p, nl, far]) => { const k = inside(p), s = far.toVar(); If(k.greaterThan(.001).and(nl.greaterThan(.001)), () => { s.assign(mix(far, live(p, nl), k)); }); return s; }), sunAt = (p, nl, far) => sunFrom(p, nl, far).mul(owned(p, nl));
 
   // --- baked light in the air: call in the vertex stage ---------------------------------------------
   const cell = (p, h, f0, f1, f2, layers) => vec3(p.xz.add(HALF).div(HALF * 2), clamp(sqrt(max(h.sub(f0), 0).mul(4 * f2).add(f1 * f1)).sub(f1).div(2 * f2), 0, layers - 1).add(.5).div(layers));
@@ -93,5 +96,5 @@ export async function createLight(g, sky, names = ['sunset', 'night']) {
     const rim = float(1).sub(max(dot(n, v), 0)).pow(4).mul(float(1).sub(rough)).mul(.5).add(spec); // sky seen in the surface at a low angle
     const day = direct.mul(u.sun).mul(sun).add(soft.mul(albedo.add(rim)).mul(ao)); return p ? day.add(lamps.on({ p, n, v, albedo, rough, spec, thin, ao })) : day;
   };
-  return { made, u, lamps, dir, info, near, clock, blend, step: step3, shadow, own, others, contact, look, sunAt, sunFrom, sunBaked, bright, daylight, airAt, ambient, ground, shade, noise };
+  return { made, u, lamps, dir, info, near, clock, blend, step: step3, shadow, own, others, contact, look, sunAt, sunFrom, sunBaked, bright, daylight, airAt, ambient, ground, shade };
 }
