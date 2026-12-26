@@ -20,29 +20,39 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npm run build:ios
-      - name: Which Xcode and which phones
+      - name: The release build compiles for a real iPhone
         run: |
-          ls -d /Applications/Xcode*.app; xcodebuild -version
-          xcrun simctl list runtimes; xcrun simctl list devices available | grep iPhone | head -40
-          system_profiler SPDisplaysDataType | head -20
-      - name: Build and play
+          set -o pipefail; xcodebuild -version > facts.txt; ls -d /Applications/Xcode*.app >> facts.txt
+          xcrun simctl list runtimes >> facts.txt; xcrun simctl list devices available | grep iPhone >> facts.txt; system_profiler SPDisplaysDataType >> facts.txt
+          python3 tools/ios/say.py notice machine facts.txt 5000
+          xcodebuild build -project ios/MagusValley.xcodeproj -scheme MagusValley -configuration Release -destination 'generic/platform=iOS' \
+            -derivedDataPath ios/build/device CODE_SIGNING_ALLOWED=NO > release-log.txt 2>&1 || { grep -E 'error:|warning:' release-log.txt | sort -u > e.txt; tail -20 release-log.txt >> e.txt; python3 tools/ios/say.py error release e.txt; exit 1; }
+          { grep -E 'warning:' release-log.txt | sort -u; du -sh ios/build/device/Build/Products/Release-iphoneos/MagusValley.app; } > e.txt; python3 tools/ios/say.py notice release e.txt
+      - name: Play it in the simulator
         run: |
-          DEVICE=$(xcrun simctl list devices available | grep -oE 'iPhone (15|16|17)( Pro| Pro Max|e)? \(' | sort -u | head -1 | sed 's/ ($//')
-          echo "Phone: $DEVICE"
-          set -o pipefail
-          xcodebuild test -project ios/MagusValley.xcodeproj -scheme MagusValley -destination "platform=iOS Simulator,name=$DEVICE" \
-            -resultBundlePath ios/build/result.xcresult -derivedDataPath ios/build/derived CODE_SIGNING_ALLOWED=NO | tee ios/build-log.txt | grep -E 'error|warning: |Test |BUILD|\*\*' 
-      - name: Pictures and report
+          UDID=$(xcrun simctl list devices available -j | python3 -c "
+          import json, sys
+          d = [(rt, x) for rt, l in json.load(sys.stdin)['devices'].items() if 'iOS' in rt for x in l]
+          order = ['iPhone 15', 'iPhone 16', 'iPhone 17', 'iPhone 16e', 'iPhone 17 Pro']
+          d.sort(key=lambda p: (order.index(p[1]['name']) if p[1]['name'] in order else 99, p[0])); print(d[0][1]['udid']); print(d[0], file=sys.stderr)")
+          xcodebuild test -project ios/MagusValley.xcodeproj -scheme MagusValley -destination "id=$UDID" \
+            -resultBundlePath ios/build/result.xcresult -derivedDataPath ios/build/derived CODE_SIGNING_ALLOWED=NO > test-log.txt 2>&1 || FAILED=1
+          grep -E 'error|Test (Case|Suite)|\*\*|Executed' test-log.txt | cut -c1-300 > e.txt; tail -5 test-log.txt | cut -c1-500 >> e.txt; python3 tools/ios/say.py notice test e.txt
+          mkdir -p out; for d in ~/Library/Developer/CoreSimulator/Devices/$UDID/data/Containers/Data/Application/*/Documents/report.json; do [ -f "$d" ] && cp "$d" out/report.json && python3 tools/ios/say.py notice report "$d" 9000; done
+          ls ~/Library/Logs/DiagnosticReports/ > e.txt 2>&1; python3 tools/ios/say.py notice crashes e.txt
+          exit ${FAILED:-0}
+      - name: Pictures
         if: always()
         run: |
-          mkdir -p out && xcrun xcresulttool export attachments --path ios/build/result.xcresult --output-path out/pictures || true
-          for d in ~/Library/Developer/CoreSimulator/Devices/*/data/Containers/Data/Application/*/Documents/report.json; do [ -f "$d" ] && cp "$d" "out/report-$(basename $(dirname $(dirname $d))).json"; done; true
-          cp ios/build-log.txt out/ || true
-          find ~/Library/Logs/DiagnosticReports -name '*.ips' -newer package.json -exec cp {} out/ \; || true
+          mkdir -p out/pictures && xcrun xcresulttool export attachments --path ios/build/result.xcresult --output-path out/pictures || true
+          cp *-log.txt ~/Library/Logs/DiagnosticReports/*.ips out/ 2>/dev/null || true
+          python3 - <<'P' > list.txt
+          import json, os
+          m = 'out/pictures/manifest.json'
+          for t in json.load(open(m)) if os.path.exists(m) else []:
+              for a in t['attachments']: print(a['exportedFileName'], a['suggestedHumanReadableName'].rsplit('_', 2)[0].replace(' ', '-'))
+          P
+          n=0; while read f name; do sips -s format jpeg -s formatOptions 45 --resampleWidth 700 "out/pictures/$f" --out "$name.jpg" >/dev/null && [ $n -lt 9 ] && python3 tools/ios/say.py picture "$name" "$name.jpg"; n=$((n+1)); done < <(sort -k2 list.txt); true
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: simulator, path: out }
-      - name: The release build compiles for a real iPhone
-        run: |
-          xcodebuild build -project ios/MagusValley.xcodeproj -scheme MagusValley -configuration Release -destination 'generic/platform=iOS' -derivedDataPath ios/build/device CODE_SIGNING_ALLOWED=NO | grep -E 'error|warning: |BUILD|\*\*'
-          du -sh ios/build/device/Build/Products/Release-iphoneos/MagusValley.app

@@ -9,12 +9,88 @@ export function createCloth(info, read, body, height, LEVEL = -99) {
   // threads: along, across, on the slant (soft), and over two points (against sharp bends)
   const ea = [], eb = [], el = [], ek = [], link = (a, b, k) => { const x = hang[a * 3] - hang[b * 3], y = hang[a * 3 + 1] - hang[b * 3 + 1], z = hang[a * 3 + 2] - hang[b * 3 + 2]; if (hold[a] && hold[b]) return; ea.push(a); eb.push(b); el.push(len(x, y, z)); ek.push(k); et.push(tall); }; let tall = 0; const et = [];
   for (const s of sheets) { const at = (i, j) => s.from + j * s.nu + (s.closed ? (i + s.nu) % s.nu : i), last = s.closed ? s.nu : s.nu - 1; for (let j = 0; j < s.nv; j++) for (let i = 0; i < s.nu; i++) { tall = s.k === 'gown' && j > 2 ? .20 : s.k === 'coat' && j > 5 ? .07 : 0; if (j < s.nv - 1) link(at(i, j), at(i, j + 1), 1); if (i < last) link(at(i, j), at(i + 1, j), .9); if (i < last && j < s.nv - 1) { link(at(i, j), at(i + 1, j + 1), .35); link(at(i + 1, j), at(i, j + 1), .35); } if (j < s.nv - 2) link(at(i, j), at(i, j + 2), s.k === 'beard' ? .5 : .16); if (s.closed || i < s.nu - 2) link(at(i, j), at(i + 2, j), .12); } }
-  const EA = Uint16Array.from(ea), EB = Uint16Array.from(eb), EL = Float32Array.from(el), EK = Float32Array.from(ek), E = EA.length, ET = Float32Array.from(et), E0 = EL.slice(); let hitched = 0;
+  const EA = Uint32Array.from(ea), EB = Uint32Array.from(eb), EL = Float32Array.from(el), EK = Float32Array.from(ek), E = EA.length, ET = Float32Array.from(et), E0 = EL.slice(); let hitched = 0;
   // the body as a few round limbs, thick enough for what is worn under each layer
   const I = body.I, limb = (a, b, r0, r1, ea = 0) => ({ a: I(a), b: I(b), r0, r1, ext: ea }), LEGS = ['_l', '_r'].flatMap(s => [limb('thigh' + s, 'calf' + s, .098, .070), limb('calf' + s, 'foot' + s, .075, .058), limb('foot' + s, 'ball' + s, .060, .055, .08)]), ARMS = ['_l', '_r'].flatMap(s => [limb('upperarm' + s, 'lowerarm' + s, .066, .050), limb('lowerarm' + s, 'hand' + s, .050, .036)]), CORE = [limb('pelvis', 'spine_02', .150, .140), limb('spine_02', 'neck_01', .150, .080), limb('neck_01', 'head', .065, .085, .09)];
   const USE = { coat: [...LEGS, ...CORE.slice(0, 2)], gown: [...LEGS, ...CORE.slice(0, 1)], sleeve_l: [...ARMS.slice(0, 2), ...CORE.slice(0, 2), LEGS[0]], sleeve_r: [...ARMS.slice(2), ...CORE.slice(0, 2), LEGS[3]], mantle: [...ARMS, CORE[1]], hood: [CORE[2]], beard: [CORE[1], CORE[2]] }, extra = { coat: .022, gown: .018, sleeve_l: .004, sleeve_r: .004, mantle: .018, hood: 0, beard: .035 };
   // nobody is pushed further out than he hung when dressed
   const at = body.at, hits = []; { const HP = hangPose(body, info); for (const s of sheets) for (const L of USE[s.k]) { const f = new Float32Array(s.n); for (let i = 0; i < s.n; i++) { const j = (s.from + i) * 3, d = near(HP, L, hang[j], hang[j + 1], hang[j + 2]); f[i] = Math.min(d[0] * .96, d[1] + extra[s.k]) - d[1]; } const own = s.k === 'gown' && LEGS.includes(L) ? 1 : s.k.startsWith('sleeve') && ARMS.includes(L) ? 2 : 0, home = new Float32Array(s.n * 3); if (own === 1) for (let i = 0; i < s.n; i++) { const j = (s.from + i) * 3, q = axisOf(HP, L, hang[j], hang[j + 1], hang[j + 2]), x = hang[j] - q[0], z = hang[j + 2] - q[2], l = len(x, z) || 1; home[i * 3] = x / l; home[i * 3 + 2] = z / l; } hits.push({ s, L, f, own, home }); } }
+  // Endpoints and anchors never change. Keep the original link order and
+  // Float32 writes, since each correction depends on all preceding ones.
+  const pinned = new Uint8Array(E);
+  for (let e = 0; e < E; e++) {
+    pinned[e] = hold[EA[e]] ? 1 : hold[EB[e]] ? 2 : 0;
+    EA[e] *= 3; EB[e] *= 3;
+  }
+  function threads() {
+    for (let e = 0; e < E; e++) {
+      const a = EA[e], b = EB[e], fixed = pinned[e];
+      const dx = X[b] - X[a], dy = X[b + 1] - X[a + 1], dz = X[b + 2] - X[a + 2];
+      const l = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-6;
+      const k = (l - EL[e]) / l * EK[e] * (fixed ? 1 : .5);
+      if (fixed !== 1) { X[a] += dx * k; X[a + 1] += dy * k; X[a + 2] += dz * k; }
+      if (fixed !== 2) { X[b] -= dx * k; X[b + 1] -= dy * k; X[b + 2] -= dz * k; }
+    }
+  }
+
+  // Body pose, target positions and yaw stay fixed for all eight constraint
+  // passes. Cache only those inputs. Cloth positions are read again every pass.
+  for (const hit of hits) {
+    const { s, own } = hit;
+    if (own) hit.normal = new Float64Array(s.n * 3);
+    hit.free = [];
+    for (let i = 0; i < s.n; i++) if (!hold[i + s.from]) hit.free.push(i);
+  }
+  const sleeves = hits.filter(h => h.own === 2);
+  function prepare(P, cy, sy) {
+    for (const hit of hits) {
+      const { s, L, own, home, normal, free } = hit;
+      const a = L.a * 3, b = L.b * 3, ax = P[a], ay = P[a + 1], az = P[a + 2];
+      const bx = P[b] - ax, by = P[b + 1] - ay, bz = P[b + 2] - az;
+      const bb = bx * bx + by * by + bz * bz;
+      hit.ax = ax; hit.ay = ay; hit.az = az; hit.bx = bx; hit.by = by; hit.bz = bz;
+      hit.bb = bb; hit.top = 1 + L.ext / Math.sqrt(bb);
+      if (!own) continue;
+      for (let j = 0; j < free.length; j++) {
+        const i = free[j] * 3, o = s.from * 3 + i;
+        if (own === 1) {
+          normal[i] = home[i] * cy + home[i + 2] * sy;
+          normal[i + 2] = home[i + 2] * cy - home[i] * sy;
+        } else {
+          const qx = T[o] - ax, qy = T[o + 1] - ay, qz = T[o + 2] - az;
+          const k = Math.max(0, Math.min(1.1, (qx * bx + qy * by + qz * bz) / bb));
+          const hx = qx - bx * k, hy = qy - by * k, hz = qz - bz * k;
+          const l = len(hx, hy, hz) || 1;
+          normal[i] = hx / l; normal[i + 1] = hy / l; normal[i + 2] = hz / l;
+        }
+      }
+    }
+  }
+  function collide({ s, L, own, normal, f, free, ax, ay, az, bx, by, bz, bb, top }) {
+    for (let j = 0; j < free.length; j++) {
+      const i = free[j], o = (s.from + i) * 3, x = X[o] - ax, y = X[o + 1] - ay, z = X[o + 2] - az;
+      let t = (x * bx + y * by + z * bz) / bb;
+      t = t < 0 ? 0 : t > top ? top : t;
+      const dx = x - bx * t, dy = y - by * t, dz = z - bz * t;
+      const r = L.r0 + (L.r1 - L.r0) * Math.min(t, 1) + f[i];
+      if (own && t > .02 && t < 1.15) {
+        const hx = normal[i * 3], hy = normal[i * 3 + 1], hz = normal[i * 3 + 2];
+        const side = dx * hx + dy * hy + dz * hz, need = own === 1 ? r * .55 : r;
+        if (side < need && side > -.45) {
+          const k = (need - side) * (own === 1 ? .7 : 1);
+          X[o] += hx * k; X[o + 1] += hy * k; X[o + 2] += hz * k;
+          O[o] += hx * k * .8; O[o + 1] += hy * k * .8; O[o + 2] += hz * k * .8;
+          continue;
+        }
+      }
+      const d2 = dx * dx + dy * dy + dz * dz;
+      if (d2 < r * r && d2 > 1e-10) {
+        const d = Math.sqrt(d2), k = (r - d) / d;
+        X[o] += dx * k; X[o + 1] += dy * k; X[o + 2] += dz * k;
+        O[o] += (X[o] - O[o]) * .25 * .5; O[o + 2] += (X[o + 2] - O[o + 2]) * .25 * .5;
+      }
+    }
+  }
   // coat over gown: which coat points cover each gown point
   const S = Object.fromEntries(sheets.map(s => [s.k, s])), cover = []; for (const [inner, outer, gap] of [['gown', 'coat', .012], ['coat', 'mantle', .012], ['sleeve_l', 'mantle', .010], ['sleeve_r', 'mantle', .010]]) { const a = S[inner], b = S[outer]; for (let i = 0; i < a.n; i++) { const j = a.from + i; if (hold[j]) continue; let best = .055 ** 2, hit = -1; for (let k = 0; k < b.n; k++) { const c = b.from + k, d = (hang[j * 3] - hang[c * 3]) ** 2 + (hang[j * 3 + 1] - hang[c * 3 + 1]) ** 2 + (hang[j * 3 + 2] - hang[c * 3 + 2]) ** 2; if (d < best) { best = d; hit = c; } } if (hit >= 0) { const col = (hit - b.from) % b.nu, row = (hit - b.from) / b.nu | 0, c0 = b.from + row * b.nu + Math.max(0, col - 1), c1 = b.from + row * b.nu + Math.min(b.nu - 1, col + 1), r0 = b.from + Math.max(0, row - 1) * b.nu + col, r1 = b.from + Math.min(b.nv - 1, row + 1) * b.nu + col; let q = facing(hang, c0, c1, r0, r1), out = q[0] * hang[hit * 3] + q[2] * (hang[hit * 3 + 2] - .0) > 0 ? 1 : -1; if (inner[0] === 's') { const cx = inner === 'sleeve_l' ? 1 : -1; out = q[0] * cx + q[1] > 0 ? 1 : -1; } const dd = (hang[j * 3] - hang[hit * 3]) * q[0] * out + (hang[j * 3 + 1] - hang[hit * 3 + 1]) * q[1] * out + (hang[j * 3 + 2] - hang[hit * 3 + 2]) * q[2] * out; cover.push([j, hit, c0, c1, r0, r1, out, Math.max(-gap, dd)]); } } }
   function facing(A, c0, c1, r0, r1) { const ax = A[c1 * 3] - A[c0 * 3], ay = A[c1 * 3 + 1] - A[c0 * 3 + 1], az = A[c1 * 3 + 2] - A[c0 * 3 + 2], bx = A[r1 * 3] - A[r0 * 3], by = A[r1 * 3 + 1] - A[r0 * 3 + 1], bz = A[r1 * 3 + 2] - A[r0 * 3 + 2], x = ay * bz - az * by, y = az * bx - ax * bz, z = ax * by - ay * bx, l = len(x, y, z) || 1; N3[0] = x / l; N3[1] = y / l; N3[2] = z / l; return N3; }
@@ -33,6 +109,7 @@ export function createCloth(info, read, body, height, LEVEL = -99) {
     update(dt, air, push, yaw = 0, speed = 0) {
       { const k = Math.max(0, Math.min(1, (speed - 1.8) / 1.6)), n = hitched + (k - hitched) * Math.min(1, dt * 4); if (Math.abs(n - hitched) > 1e-4) { hitched = n; for (let e = 0; e < E; e++) if (ET[e]) EL[e] = E0[e] * (1 - ET[e] * n); } }      // to run in a gown he hitches it up, and his boots show
       const cy = Math.cos(yaw), sy = Math.sin(yaw); aim(); if (fresh) { X.set(T); O.set(T); fresh = false; } const steps = 2, h = Math.min(dt, 1 / 24) / steps, P = body.P, gy = -9.81 * h * h; clock += dt;
+      prepare(P, cy, sy);
       for (let s = 0; s < steps; s++) {
         const damp = Math.exp(-h * 1.6);
         for (const c of sheets) { const { nu, nv, closed, from } = c, light = { coat: .52, gown: .16, sleeve_l: .45, sleeve_r: .45, mantle: .55, hood: .3, beard: 1.1 }[c.k], pull = light * .3;
@@ -42,13 +119,9 @@ export function createCloth(info, read, body, height, LEVEL = -99) {
             const l = closed ? from + j * nu + (i + nu - 1) % nu : i ? p - 1 : p, r = closed ? from + j * nu + (i + 1) % nu : i < nu - 1 ? p + 1 : p, u = j ? p - nu : p, d = j < nv - 1 ? p + nu : p, q = facing(X, l, r, u, d), t = clock * 3.1 + x * 2.3 + z * 1.7 + y * 1.9, g = 1 + .55 * Math.sin(t) + .35 * Math.sin(t * 2.7 + 1), wx = air[0] * g + push[0] - vx / h, wy = air[1] + push[1] - vy / h, wz = air[2] * g + push[2] - vz / h, face = wx * q[0] + wy * q[1] + wz * q[2], sp = Math.min(6, Math.abs(face)), F = face * (1.4 + sp * .45) * light * h * h;
             if (y < LEVEL) { const w = Math.min(1, (LEVEL - y) * 9), d = 1 - w * Math.min(.5, h * 9); vx = vx * d + stream[0] * h * (1 - d); vz = vz * d + stream[1] * h * (1 - d); vy = vy * d - gy * w * (y < LEVEL - .10 ? 1.04 : .9) + gy; } else { vx += q[0] * F + wx * pull * h * h; vy += q[1] * F + gy + wy * pull * h * h; vz += q[2] * F + wz * pull * h * h; } O[o] = x; O[o + 1] = y; O[o + 2] = z; X[o] = x + vx; X[o + 1] = y + vy; X[o + 2] = z + vz; } }
         for (let it = 0; it < 4; it++) {
-          for (let e = 0; e < E; e++) { const a = EA[e] * 3, b = EB[e] * 3, ha = hold[EA[e]], hb = hold[EB[e]], dx = X[b] - X[a], dy = X[b + 1] - X[a + 1], dz = X[b + 2] - X[a + 2], l = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-6, w = ha || hb ? 1 : .5, k = (l - EL[e]) / l * EK[e] * w; if (!ha) { X[a] += dx * k; X[a + 1] += dy * k; X[a + 2] += dz * k; } if (!hb) { X[b] -= dx * k; X[b + 1] -= dy * k; X[b + 2] -= dz * k; } }
-          for (const { s: c, L, f, own, home } of hits) { if (!(it & 1) && own !== 2) continue; const a = L.a * 3, b = L.b * 3, ax = P[a], ay = P[a + 1], az = P[a + 2], bx = P[b] - ax, by = P[b + 1] - ay, bz = P[b + 2] - az, bb = bx * bx + by * by + bz * bz, top = 1 + L.ext / Math.sqrt(bb); for (let i = 0; i < c.n; i++) { const p = c.from + i; if (hold[p]) continue; const o = p * 3, x = X[o] - ax, y = X[o + 1] - ay, z = X[o + 2] - az; let t = (x * bx + y * by + z * bz) / bb; t = t < 0 ? 0 : t > top ? top : t; let dx = x - bx * t, dy = y - by * t, dz = z - bz * t; const r = L.r0 + (L.r1 - L.r0) * Math.min(t, 1) + f[i], d2 = dx * dx + dy * dy + dz * dz;
-              if (own && t > .02 && t < 1.15) { // the limb stays inside its tube of cloth: nothing may slip round to the other side
-                let hx, hy = 0, hz; if (own === 1) { hx = home[i * 3] * cy + home[i * 3 + 2] * sy; hz = home[i * 3 + 2] * cy - home[i * 3] * sy; } else { const qx = T[o] - ax, qy = T[o + 1] - ay, qz = T[o + 2] - az, k = Math.max(0, Math.min(1.1, (qx * bx + qy * by + qz * bz) / bb)); hx = qx - bx * k; hy = qy - by * k; hz = qz - bz * k; const l = len(hx, hy, hz) || 1; hx /= l; hy /= l; hz /= l; }
-                const side = dx * hx + dy * hy + dz * hz, need = own === 1 ? r * .55 : r; if (side < need && side > -.45) { const k = (need - side) * (own === 1 ? .7 : 1); X[o] += hx * k; X[o + 1] += hy * k; X[o + 2] += hz * k; O[o] += hx * k * .8; O[o + 1] += hy * k * .8; O[o + 2] += hz * k * .8; continue; }
-              }
-              if (d2 < r * r && d2 > 1e-10) { const d = Math.sqrt(d2), k = (r - d) / d; X[o] += dx * k; X[o + 1] += dy * k; X[o + 2] += dz * k; const m = .25; O[o] += (X[o] - O[o]) * m * .5; O[o + 2] += (X[o + 2] - O[o + 2]) * m * .5; } } }
+          threads();
+          const bodyHits = it & 1 ? hits : sleeves;
+          for (let j = 0; j < bodyHits.length; j++) collide(bodyHits[j]);
         }
         for (const [j, c, c0, c1, r0, r1, out, gap] of cover) { const q = facing(X, c0, c1, r0, r1), o = j * 3, k = c * 3, d = ((X[o] - X[k]) * q[0] + (X[o + 1] - X[k + 1]) * q[1] + (X[o + 2] - X[k + 2]) * q[2]) * out - gap; if (d > 0 && d < .25) { const a = d * out * .6, b = hold[c] ? 0 : d * out * .4; X[o] -= q[0] * a; X[o + 1] -= q[1] * a; X[o + 2] -= q[2] * a; X[k] += q[0] * b; X[k + 1] += q[1] * b; X[k + 2] += q[2] * b; } }
         for (let p = 0; p < total; p++) { if (hold[p]) continue; const o = p * 3, dx = X[o] - T[o], dy = X[o + 1] - T[o + 1], dz = X[o + 2] - T[o + 2], d = dx * dx + dy * dy + dz * dz, r = far[p]; if (d > r * r) { const k = r / Math.sqrt(d); X[o] = T[o] + dx * k; X[o + 1] = T[o + 1] + dy * k; X[o + 2] = T[o + 2] + dz * k; } }

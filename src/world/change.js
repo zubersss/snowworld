@@ -63,7 +63,7 @@ export function createChange(g) {
       slow += dt; if (slow > 4.5 && u.any.value) { slow = 0; put(less, 0, 0, HALF * 1.5, .99, 1 / 255, 1 / 255, 0, 0); for (let n = 0; n < char.length; n++) { if (char[n] > 0) char[n] = Math.max(0, char[n] - 1 / 255); if (thaw[n] > 0) thaw[n] = Math.max(0, thaw[n] - 1 / 255); } }
     },
     draw() {
-      if (!wipe && !more.n && !less.n) return; const R = g.renderer, was = R.getRenderTarget(), auto = R.autoClear, al = R.getClearAlpha(), c = R.getClearColor(new THREE.Color()); R.setClearColor(0, 0); R.autoClear = wipe; wipe = false; for (const s of [more, less]) { s.e.instanceCount = s.n; s.o.visible = s.n > 0; if (s.n) s.A.needsUpdate = s.B.needsUpdate = true; s.n = 0; } R.setRenderTarget(rt); R.render(scene, cam); R.setRenderTarget(was); R.autoClear = auto; R.setClearColor(c, al);
+      if (!wipe && !more.n && !less.n) return; const R = g.renderer, was = R.getRenderTarget(), auto = R.autoClear, al = R.getClearAlpha(), c = R.getClearColor(new THREE.Color()); R.setClearColor(0, 0); R.autoClear = wipe; wipe = false; for (const s of [more, less]) { s.e.instanceCount = s.n; s.o.visible = s.n > 0; if (s.n) for (const a of [s.A, s.B]) { a.clearUpdateRanges(); a.addUpdateRange(0, s.n * 4); a.needsUpdate = true; } s.n = 0; } R.setRenderTarget(rt); R.render(scene, cam); R.setRenderTarget(was); R.autoClear = auto; R.setClearColor(c, al);
     },
   }; return S;
 }

@@ -68,10 +68,10 @@ export function createLoose({ things, ground, solids, scene, light, flames, skin
     /** hands them to the picture */
     lay(eye) {
       for (const o of racks.values()) o.n = 0; for (const p of pool) { const o = rack(p.kind, (len(p.x - eye.x, p.y - eye.y, p.z - eye.z) < (p.clod ? 7 : 13) ? 1 : 2) + (p.clod ? 1 : 0)); if (o.n >= 64) continue; const c = put(p.q, p.m.c.map(v => v * p.s)), n = o.n++ * 4, fade = p.life < .5 && p.clod ? p.life * 2 : 1; o.A[0].array.set([p.x - c[0], p.y - c[1], p.z - c[2], H(p.x, p.z)], n); o.A[1].array.set([p.s * fade, p.tone, p.burnt, p.bared], n); o.A[2].array.set(p.q, n); }
-      for (const o of racks.values()) { o.e.instanceCount = o.n; o.show.visible = o.cast.visible = o.n > 0; if (o.n) for (const a of o.A) a.needsUpdate = true; } skins.extra = pool.length;
+      for (const o of racks.values()) { o.e.instanceCount = o.n; o.show.visible = o.cast.visible = o.n > 0; if (o.n) for (const a of o.A) { a.clearUpdateRanges(); a.addUpdateRange(0, o.n * 4); a.needsUpdate = true; } } skins.extra = pool.length;
     },
     /** shows one of every shape, so that their first showing in the game does not cost a moment */
-    show(x, z) { let i = 0; for (const k in models) for (const l of [1, 2]) { const o = rack(k, l); } for (const k of CLOD) { rack(k, 2); rack(k, 3); } for (const o of racks.values()) { o.n = 1; o.A[0].array.set([x + Math.sin(i) * 2, H(x, z) + .5, z + Math.cos(i++) * 2, H(x, z)]); o.A[1].array.set([.4, .5, 0, 0]); o.A[2].array.set([0, 0, 0, 1]); o.e.instanceCount = 1; o.show.visible = o.cast.visible = true; for (const a of o.A) a.needsUpdate = true; } skins.extra = 1; },
+    show(x, z) { let i = 0; for (const k in models) for (const l of [1, 2]) { const o = rack(k, l); } for (const k of CLOD) { rack(k, 2); rack(k, 3); } for (const o of racks.values()) { o.n = 1; o.A[0].array.set([x + Math.sin(i) * 2, H(x, z) + .5, z + Math.cos(i++) * 2, H(x, z)]); o.A[1].array.set([.4, .5, 0, 0]); o.A[2].array.set([0, 0, 0, 1]); o.e.instanceCount = 1; o.show.visible = o.cast.visible = true; for (const a of o.A) { a.clearUpdateRanges(); a.addUpdateRange(0, 4); a.needsUpdate = true; } } skins.extra = 1; },
     clear() { pool.length = 0; away.clear(); cells.clear(); solids.mend(); for (const [i, k] of kindOf) { const h = things.homeOf(i), q = key(h[0], h[2]); (cells.get(q) ?? cells.set(q, new Set()).get(q)).add(i); } S.lay({ x: 0, y: 0, z: 0 }); },
   };
   const hitSound = (p, v) => { if (clack > 0 || v < 1.6) return; clack = .06; S.onclack?.(p, Math.min(1, v * .09 * Math.sqrt(p.r * 3))); };
