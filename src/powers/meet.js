@@ -32,7 +32,7 @@ export function createMeetings({ by, gusts, blaze, flames, loose, change, things
       const h = gravity.hole; if (h) {
         for (let i = fire.balls.length - 1; i >= 0; i--) if (drawn(fire.balls[i], h, dt, 1.4)) { fire.drown(fire.balls[i]); gravity.eat(.6); h.k = Math.min(1.3, h.k + .15); }
         for (const s of [...sun.suns]) { if (drawn(s, h, dt, .7)) { sun.swallow(s); gravity.eat(1); h.k = Math.min(1.3, h.k + .2); } } for (const v of water.waves) { const X = h.x - v.x, Z = h.z - v.z, d = len(X, Z) || 1; if (d < 14) { v.dx += X / d * dt * 5; v.dz += Z / d * dt * 5; const m = len(v.dx, v.dz) || 1; v.dx /= m; v.dz /= m; if (d < 2) v.end = Math.min(v.end, v.t + .1); } }
-        if (w) { const X = h.x - w.x, Z = h.z - w.z, d = len(X, Z) || 1; if (d < 24) { w.x += X / d * dt * 6 * (1 - d / 26); w.z += Z / d * dt * 6 * (1 - d / 26); if (d < 1.5) { w.free = true; w.life = Math.min(w.life, .1); w.force *= Math.exp(-dt * 5); } } } else { E.set(h.x, h.z, 3 + 5 * h.k, .7 + 1.5 * h.k); K.set(0, 0, 3 + 2 * h.k, 0); }
+        if (w) { const X = h.x - w.x, Z = h.z - w.z, d = len(X, Z) || 1; if (d < 24) { w.x += X / d * dt * 6 * (1 - d / 26); w.z += Z / d * dt * 6 * (1 - d / 26); if (d < 1.5) { w.free = true; w.life = Math.min(w.life, .1); w.force *= Math.exp(-dt * 5); } } } else { E.set(h.x, h.z, 2.4 + 3 * h.k, .5 + .7 * h.k); K.set(0, 0, .6, 0); }
       }
       // a fireball that meets the hanging water: both are gone in one white cloud
       const g = gravity.globe; if (g) for (const b of [...fire.balls]) if (len(b.x - g.x, b.y - g.y, b.z - g.z) < g.r + .8) { fire.drown(b); flames.cloud(0, g.x, g.z, g.r * 1.4, 16, 4, 2.2, 3.4, .95, g.y); sound.sizzle(1.4, 6, 0); g.size *= .6; g.r *= .75; }

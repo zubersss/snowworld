@@ -3,6 +3,7 @@ import * as THREE from 'three/webgpu';
 import { Fn, vec2, vec3, vec4, float, int, texture, mix, max, min, positionGeometry, normalGeometry, cameraPosition, normalize, smoothstep, abs, clamp, sin, cos, dot, reflect, exp, time, Loop, If, Break, select, varying, step, dFdx, dFdy } from 'three/tsl';
 import { uniform, uniformArray } from '../shared.js';
 
+import { len } from '../len.js';
 import { SPAN } from '../magus/marks.js';
 
 export const HALF = 176, LAYERS = ['snow', 'patchy', 'trodden', 'leaves', 'pebbles', 'rock'], LEVEL = .06;
@@ -28,7 +29,7 @@ export async function createGround(g, scene, sky, light, marks, change) {
   const surface = (fit, fine) => {
     const m = new THREE.MeshBasicNodeMaterial({ fog: false }); const pos = P(fit, true); m.positionNode = pos; const p = varying(pos), gn = varying(normalGeometry), hole = varying(change.pit(positionGeometry.xz.mul(fit.w).add(fit.xz)));
     m.colorNode = Fn(() => {
-      const uvM = mapUV(p.xz), eye = cameraPosition.sub(p), dist = eye.length().toVar(), v = eye.div(dist), base = (fine ? normalize(gn) : (() => { const t = texture(slopes, uvM); return normalize(vec3(t.x.mul(2).sub(1), t.z, t.y.mul(2).sub(1))); })()).toVar(); const dug = smoothstep(.10, .5, hole).toVar(); If(dug.greaterThan(0), () => { const e = .7, s = d => change.pit(p.xz.add(d)); base.assign(normalize(base.add(vec3(s(vec2(e, 0)).sub(s(vec2(-e, 0))), 0, s(vec2(0, e)).sub(s(vec2(0, -e)))).div(2 * e)))); });
+      const uvM = mapUV(p.xz), eye = cameraPosition.sub(p), dist = eye.length().toVar(), v = eye.div(dist), base = (fine ? normalize(gn) : (() => { const t = texture(slopes, uvM); return normalize(vec3(t.x.mul(2).sub(1), t.z, t.y.mul(2).sub(1))); })()).toVar(); const dug = float(0).toVar(); If(hole.greaterThan(.01), () => { const j = vec2(drifts(p.xz.mul(1.9)).add(drifts(p.zx.mul(5.3)).mul(.5)), drifts(p.zx.mul(2.1).add(4)).add(drifts(p.xz.mul(5.9)).mul(.5))).sub(.75); dug.assign(smoothstep(.16, .36, change.pit(p.xz.add(j.mul(.62))))); const e = .7, s = d => change.pit(p.xz.add(d)); base.assign(normalize(base.add(vec3(s(vec2(e, 0)).sub(s(vec2(-e, 0))), 0, s(vec2(0, e)).sub(s(vec2(0, -e)))).div(2 * e)))); });
       const big = texture(macro, uvM).rgb.toVar(), col = big.toVar(), nn = base.toVar(), ao = float(1).toVar(), rough = float(.92).toVar(), high = float(.5).toVar(), n1 = drifts(p.xz.div(3.1)).toVar(), wet = fine ? float(0) : texture(slopes, uvM).a, worn0 = texture(kinds, uvM).b, worn = smoothstep(.04, .52, worn0).toVar(), n2 = drifts(p.zx.div(1.13).add(3.7));
       const near = float(1).sub(smoothstep(u.reach.mul(.45), u.reach, dist)).toVar(), gx = dFdx(p).toVar(), gy = dFdy(p).toVar();
       const lamp = light.ground(p.xz, fine).toVar();
@@ -73,15 +74,29 @@ export async function createGround(g, scene, sky, light, marks, change) {
     })();
     m.colorNode = hazed(pos, m.colorNode); return m;
   };
-  const order = { near: 60, core: 61, far: 70, wide: 71 }, out = {};
-  for (const [k, o] of Object.entries(meshes)) { const e = o.userData.world.elements, fit = uniform(new THREE.Vector4(e[12], e[13], e[14], e[0])); const mesh = new THREE.Mesh(o.geometry, k === 'near' || k === 'core' ? surface(fit, k === 'near') : distant(fit, k === 'wide')); mesh.name = 'land_' + k; mesh.frustumCulled = false; mesh.renderOrder = order[k]; mesh.matrixAutoUpdate = false; scene.add(mesh); out[k] = mesh;
-    if (k === 'near' || k === 'core') { const s = new THREE.MeshBasicNodeMaterial({ colorWrite: false, side: THREE.DoubleSide }); s.positionNode = P(fit, true); const c = new THREE.Mesh(o.geometry, s); c.frustumCulled = false; c.matrixAutoUpdate = false; light.shadow.casters.add(c); } }
+  // Where the ground is dug it needs a finer net: the wide triangles there are taken out of the valley's own mesh and laid again in small ones, in a mesh of their own.
+  const out = {}, refine = (() => {
+    const SRC = meshes.core.geometry, I = SRC.index.array, P0 = SRC.attributes.position, N0 = SRC.attributes.normal, E = meshes.core.userData.world.elements, whole = I.slice(), MOSTV = 42000, MOSTI = 210000, geo = new THREE.BufferGeometry(), pos = new THREE.BufferAttribute(new Float32Array(MOSTV * 3), 3), nor = new THREE.BufferAttribute(new Float32Array(MOSTV * 3), 3), idx = new THREE.BufferAttribute(new Uint32Array(MOSTI), 1), cells = new Map(), done = new Set(); let v = 0, c = 0; geo.setAttribute('position', pos); geo.setAttribute('normal', nor); geo.setIndex(idx); geo.setDrawRange(0, 3); for (const a of [pos, nor, idx, SRC.index]) a.setUsage(THREE.DynamicDrawUsage);
+    const X = i => P0.getX(i) * E[0] + E[12], Z = i => P0.getZ(i) * E[0] + E[14], key = (i, j) => i * 1000 + j; for (let t = 0; t < whole.length; t += 3) { const x = [0, 1, 2].map(k => X(whole[t + k])), z = [0, 1, 2].map(k => Z(whole[t + k])); for (let i = Math.floor((Math.min(...x) + HALF) / 8); i <= (Math.max(...x) + HALF) / 8; i++) for (let j = Math.floor((Math.min(...z) + HALF) / 8); j <= (Math.max(...z) + HALF) / 8; j++) { const k = key(i, j); (cells.get(k) ?? cells.set(k, []).get(k)).push(t); } }
+    const mesh = new THREE.Mesh(geo); mesh.userData.world = meshes.core.userData.world; meshes.patch = mesh; const shown = () => { for (const k of ['patch', 'patchCast']) if (out[k]) out[k].visible = c > 0; };
+    return Object.assign((x, z, r) => {
+      let any = false; const v0 = v, c0 = c; for (let i = Math.floor((x - r + HALF) / 8); i <= (x + r + HALF) / 8; i++) for (let j = Math.floor((z - r + HALF) / 8); j <= (z + r + HALF) / 8; j++) for (const t of cells.get(key(i, j)) ?? []) {
+        if (done.has(t)) continue; const q = [whole[t], whole[t + 1], whole[t + 2]], px = q.map(X), pz = q.map(Z), x0 = Math.min(...px), x1 = Math.max(...px), z0 = Math.min(...pz), z1 = Math.max(...pz); if (len(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1)) > r) continue;
+        const long = Math.max(...[0, 1, 2].map(k => len(px[k] - px[(k + 1) % 3], pz[k] - pz[(k + 1) % 3]))), n = Math.max(1, Math.min(9, Math.ceil(long / .55))), nv = (n + 1) * (n + 2) / 2; if (v + nv > MOSTV || c + n * n * 3 > MOSTI) continue; done.add(t); any = true; const at = (a, b) => v + a * (n + 1) - a * (a - 1) / 2 + b;
+        for (let a = 0; a <= n; a++) for (let b = 0; b <= n - a; b++) { const w = [1 - (a + b) / n, b / n, a / n], o = at(a, b) * 3; for (const [A, B] of [[P0, pos], [N0, nor]]) { B.array[o] = w[0] * A.getX(q[0]) + w[1] * A.getX(q[1]) + w[2] * A.getX(q[2]); B.array[o + 1] = w[0] * A.getY(q[0]) + w[1] * A.getY(q[1]) + w[2] * A.getY(q[2]); B.array[o + 2] = w[0] * A.getZ(q[0]) + w[1] * A.getZ(q[1]) + w[2] * A.getZ(q[2]); } }
+        for (let a = 0; a < n; a++) for (let b = 0; b < n - a; b++) { idx.array.set([at(a, b), at(a, b + 1), at(a + 1, b)], c); c += 3; if (b < n - a - 1) { idx.array.set([at(a, b + 1), at(a + 1, b + 1), at(a + 1, b)], c); c += 3; } } v += nv; I[t + 1] = I[t + 2] = I[t];
+      } if (!any) return; for (const [a, s, e] of [[pos, v0 * 3, v * 3], [nor, v0 * 3, v * 3], [idx, c0, c]]) { a.addUpdateRange(s, e - s); a.needsUpdate = true; } SRC.index.needsUpdate = true; geo.setDrawRange(0, c); shown();
+    }, { clear() { if (!done.size) return; done.clear(); v = c = 0; I.set(whole); SRC.index.needsUpdate = true; geo.setDrawRange(0, 3); shown(); }, used: () => [v, c / 3] });
+  })();
+  const order = { patch: 61, near: 60, core: 61, far: 70, wide: 71 };
+  for (const [k, o] of Object.entries(meshes)) { const e = o.userData.world.elements, fit = uniform(new THREE.Vector4(e[12], e[13], e[14], e[0])); const mesh = new THREE.Mesh(o.geometry, k === 'near' || k === 'core' || k === 'patch' ? surface(fit, k === 'near') : distant(fit, k === 'wide')); mesh.name = 'land_' + k; mesh.frustumCulled = false; mesh.renderOrder = order[k]; mesh.matrixAutoUpdate = false; scene.add(mesh); out[k] = mesh;
+    if (k === 'patch') mesh.visible = false; if (k === 'near' || k === 'core' || k === 'patch') { const s = new THREE.MeshBasicNodeMaterial({ colorWrite: false, side: THREE.DoubleSide }); s.positionNode = P(fit, true); const c = new THREE.Mesh(o.geometry, s); c.frustumCulled = false; c.matrixAutoUpdate = false; light.shadow.casters.add(c); if (k === 'patch') { c.visible = false; out.patchCast = c; } } }
 
   /** The banks as the river's mirror sees them: plain colour and baked light, nothing below the water line. */
-  const mirrored = () => ['near', 'core', 'far'].map(k => {
+  const mirrored = () => ['near', 'core', 'far', 'patch'].map(k => {
     const o = out[k], e = meshes[k].userData.world.elements, fit = uniform(new THREE.Vector4(e[12], e[13], e[14], e[0])), m = new THREE.MeshBasicNodeMaterial({ fog: false }), pos = P(fit), p = varying(pos), gn = varying(normalGeometry); m.positionNode = pos; m.alphaTestNode = float(.5);
     m.colorNode = Fn(() => { const c = k === 'far' ? texture(hills, p.xz.div(3200).add(.5)).rgb : texture(macro, mapUV(p.xz)).rgb, l = k === 'far' ? vec4(flatAir.mul(light.u.ambient), 1) : light.ground(p.xz, k === 'near'), b = normalize(gn); return vec4(mix(c.mul(l.rgb.add(light.u.sun.mul(l.a).mul(max(dot(b, light.u.sunDir), 0)))), varying(sky.colour(pos)), varying(sky.amount(pos))), step(LEVEL, p.y)); })();
     const q = new THREE.Mesh(o.geometry, m); q.frustumCulled = false; q.matrixAutoUpdate = false; return q;
   });
-  return { u, n, H, clouds: hills, heightTex, mapUV, meshes: out, mirrored, grains: N, rime, RIME, hazed, height: (x, z) => lerp2(H, x, z), riverDist: (x, z) => lerp2(R, x, z) };
+  return { u, n, H, refine, clouds: hills, heightTex, mapUV, meshes: out, mirrored, grains: N, rime, RIME, hazed, height: (x, z) => lerp2(H, x, z), riverDist: (x, z) => lerp2(R, x, z) };
 }
