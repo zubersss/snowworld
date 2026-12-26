@@ -29,7 +29,7 @@ export function createBench({ g, film, things, governor, camera, draw, play, mag
     await Promise.all(fly); const n = stamps.slice(1).reduce((s, x) => s + x[1], 0), i = renderer.info.render; return { ms: r2((stamps.at(-1)[0] - stamps[0][0]) / Math.max(1, n)), chip: r2(avg(chip)), cpu: r2(avg(cpu)), parts: partsOf(), tris: i.triangles + (things.many?.tris ?? 0), draws: i.drawCalls + (things.many?.draws ?? 0) };
   }
   return {
-    apply, halt() { stop = true; }, reset() { stop = hidden = false; }, get stopped() { return stop; },
+    apply, timers, parts: () => partsOf(), halt() { stop = true; }, reset() { stop = hidden = false; }, get stopped() { return stop; },
     async warm(seconds, tell) { apply({}); const t0 = performance.now(); let el = 0; while (!stop && (el = (performance.now() - t0) / 1000) < seconds) { tell(el / seconds); for (let i = 0; i < 3; i++) frame(true); await finished(); await new Promise(r => requestAnimationFrame(r)); } },
     async quick(plan, report, tell, save) {
       for (let i = 0; i < plan.length && !stop; i++) { const t = plan[i]; if (report.skip?.includes(t.group + t.label)) continue; tell(t.group === 'Without' ? `Without ${t.label}` : t.group, i, plan.length); report.now = t.group + t.label; save(report, true); const row = { group: t.group, label: t.label }; try { apply(t.o); Object.assign(row, await flatOut(g.quickMs ?? 1500)); } catch (e) { row.error = String(e?.message ?? e).slice(0, 200); } report.tests.push(row); }

@@ -127,10 +127,15 @@ Everything here was judged beside the paintings, from the overlook and from ten 
 - **Snow** (`tools/drifts.py`): relief laid by the wind at three sizes, from the long backs seen across a field to the crust at his feet. Cart roads and footpaths lead between the houses, the wood and the water.
 - **Firs** (`tools/blender/firs.py`): seven boughs of the scanned tree, each photographed from above and from the side with snow let fall on it, hung in a spruce's order and bent to the shape they were scanned in. Hoar lies on the needles round the snow.
 - **Bare trees** (`tools/blender/trees.py`): a twig is only shown together with all that hold it up.
-- **The horizon** (`tools/horizon.py`): woods on every hillside, not only on those the first painting shows.
+- **The horizon** (`tools/horizon.py`): woods on every hillside, not only on those the first painting shows, and on the slope below the overlook, clear of the footpath.
+- **Mist** (`src/world/air.js`): the drifting sheets lie low over snow and water and keep clear of the houses, which stand out of them crisp and dark.
 - **Houses**: up close the grain of planks and straw is laid over the scan, and snow is blown against the foot of the walls.
 - **The magus**: heavy dark green wool with folds, worn at the edges.
 - **River**: a green depth and more of the sky.
+
+## Play record
+
+While the game is played, one line is kept for every half minute: frames a second, late frames, the size of the picture, and (once in three seconds) the time the chip itself needed, pass by pass (`chip`, `parts`). It shows what holds the picture back on a real phone.
 
 ## Speed test
 
