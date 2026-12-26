@@ -34,15 +34,33 @@ const trim = (B, group) => { const b = kept.get(group), d = b && B.get(b); if (d
 /** The same things drawn a second time by another camera (the river's mirror), as many of each. */
 export function createEcho(g, parent, first) { const R = g.renderer, group = new THREE.BundleGroup(); group.userData.table = first.table; parent.add(group); listen(R); return { group, trim: () => trim(R.backend, group) }; }
 export function createBundle(g, parent, cap) {
-  const R = g.renderer, B = R.backend, group = new THREE.BundleGroup(), table = group.userData.table = { n: new Uint32Array(cap), version: 0 }, each = new Uint32Array(cap), meshes = [], stale = new Set(); parent.add(group); group.matrixAutoUpdate = false; let dirty = false;
+  const R = g.renderer, B = R.backend, group = new THREE.BundleGroup(), table = group.userData.table = { n: new Uint32Array(cap), version: 0 }, each = new Uint32Array(cap), meshes = [], stale = new Map(); parent.add(group); group.matrixAutoUpdate = false; let dirty = false;
   listen(R);
-  const send = (attr, n) => { const b = B.get(attr).buffer; if (b) B.device.queue.writeBuffer(b, 0, attr.array.buffer, attr.array.byteOffset, n * attr.array.BYTES_PER_ELEMENT); };      // before the first picture there is no buffer yet: it is made from the same numbers
+  // A turn changes only some lists. Compare the actual float bits against
+  // what this GPU buffer received, including when a list shrinks and regrows.
+  const sent = new WeakMap();
+  const send = (attr, n) => {
+    const buffer = B.get(attr).buffer;
+    if (!buffer) return; // Three creates the first buffer from the array.
+    let copy = sent.get(attr);
+    if (!copy || copy.buffer !== buffer || copy.source !== attr.array) {
+      const source = attr.array, bits = new Uint32Array(source.buffer, source.byteOffset, source.length);
+      sent.set(attr, copy = { buffer, source, bits, last: new Uint32Array(source.length), used: 0 });
+    }
+    const { bits, last, used } = copy;
+    let start = 0;
+    while (start < n && start < used && bits[start] === last[start]) start++;
+    if (start === n) return;
+    B.device.queue.writeBuffer(buffer, start * 4, bits.buffer, bits.byteOffset + start * 4, (n - start) * 4);
+    last.set(bits.subarray(start, n), start);
+    copy.used = Math.max(used, n);
+  };
   return {
     group, meshes, table, tris: 0, draws: 0,
     /** mesh: its geometry holds the shape and the buffers with one entry per copy */
     add(mesh) { const i = meshes.length; if (i >= cap) throw new Error('bundle is full'); const e = mesh.geometry; each[i] = e.index.count / 3; e.instanceCount = i + 1; mesh.visible = true; group.add(mesh); meshes.push(mesh); return i; },
     set(i, n) { if (table.n[i] !== n) { table.n[i] = n; dirty = true; } },
-    fill(attr, n) { if (n) stale.add([attr, n]); },
+    fill(attr, n) { if (n) stale.set(attr, n); },
     /** Sends the new numbers to the chip; call before the picture is drawn. */
     sync() {
       for (const [a, n] of stale) send(a, n); stale.clear(); if (dirty) { dirty = false; table.version++; this.tris = 0; this.draws = 0; for (let i = 0; i < meshes.length; i++) { const n = table.n[i]; if (n) { this.draws++; this.tris += n * each[i]; } } }

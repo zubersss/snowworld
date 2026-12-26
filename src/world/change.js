@@ -11,7 +11,7 @@ export function createChange(g) {
   const scene = new THREE.Scene(), cam = new THREE.OrthographicCamera(0, 1, 1, 0, -1, 1), u = { any: uniform(0) };
   // r burnt, g melted, b frozen, a still glowing. More of each is added, less of each is taken away: two blends, one shape.
   const sheet = away => {
-    const e = new THREE.InstancedBufferGeometry(), A = new THREE.InstancedBufferAttribute(new Float32Array(CAP * 4), 4), B = new THREE.InstancedBufferAttribute(new Float32Array(CAP * 4), 4); A.setUsage(THREE.DynamicDrawUsage); B.setUsage(THREE.DynamicDrawUsage); e.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); e.setIndex([0, 1, 2, 0, 2, 3]); e.setAttribute('spot', A); e.setAttribute('much', B); e.instanceCount = 0;
+    const e = new THREE.InstancedBufferGeometry(), A = new THREE.InstancedBufferAttribute(new Float32Array(CAP * 4), 4), B = new THREE.InstancedBufferAttribute(new Float32Array(CAP * 4), 4); e.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); e.setIndex([0, 1, 2, 0, 2, 3]); e.setAttribute('spot', A); e.setAttribute('much', B); e.instanceCount = 0;
     const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthTest: false, depthWrite: false, fog: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendEquation: away ? THREE.ReverseSubtractEquation : THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor }), a = attribute('spot', 'vec4'), b = varying(attribute('much', 'vec4')), q = varying(positionGeometry.xy), s = varying(a);
     m.positionNode = vec3(a.xy.add(positionGeometry.xy.mul(a.z)), 0);
     m.colorNode = Fn(() => { const w = q.mul(s.z.mul(SIDE)).add(s.xy.mul(SIDE)), n = sin(w.x.mul(1.9).add(sin(w.y.mul(1.3)).mul(1.7))).mul(sin(w.y.mul(2.3).add(sin(w.x.mul(.9)).mul(2.1)))).mul(.10).add(sin(w.x.mul(6.1).add(w.y.mul(3.7))).mul(sin(w.y.mul(5.3).sub(w.x.mul(2.9)))).mul(.06)); return b.mul(smoothstep(1, s.w, length(q).add(n.mul(smoothstep(0, .3, s.w.oneMinus()))))); })();
@@ -63,7 +63,7 @@ export function createChange(g) {
       slow += dt; if (slow > 4.5 && u.any.value) { slow = 0; put(less, 0, 0, HALF * 1.5, .99, 1 / 255, 1 / 255, 0, 0); for (let n = 0; n < char.length; n++) { if (char[n] > 0) char[n] = Math.max(0, char[n] - 1 / 255); if (thaw[n] > 0) thaw[n] = Math.max(0, thaw[n] - 1 / 255); } }
     },
     draw() {
-      if (!wipe && !more.n && !less.n) return; const R = g.renderer, was = R.getRenderTarget(), auto = R.autoClear, al = R.getClearAlpha(), c = R.getClearColor(new THREE.Color()); R.setClearColor(0, 0); R.autoClear = wipe; wipe = false; for (const s of [more, less]) { s.e.instanceCount = s.n; s.o.visible = s.n > 0; if (s.n) s.A.needsUpdate = s.B.needsUpdate = true; s.n = 0; } R.setRenderTarget(rt); R.render(scene, cam); R.setRenderTarget(was); R.autoClear = auto; R.setClearColor(c, al);
+      if (!wipe && !more.n && !less.n) return; const R = g.renderer, was = R.getRenderTarget(), auto = R.autoClear, al = R.getClearAlpha(), c = R.getClearColor(new THREE.Color()); R.setClearColor(0, 0); R.autoClear = wipe; wipe = false; for (const s of [more, less]) { s.e.instanceCount = s.n; s.o.visible = s.n > 0; if (s.n) for (const a of [s.A, s.B]) { a.clearUpdateRanges(); a.addUpdateRange(0, s.n * 4); a.needsUpdate = true; } s.n = 0; } R.setRenderTarget(rt); R.render(scene, cam); R.setRenderTarget(was); R.autoClear = auto; R.setClearColor(c, al);
     },
   }; return S;
 }

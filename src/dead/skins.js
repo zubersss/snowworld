@@ -1,4 +1,5 @@
 // How the dead look: grey frozen skin, torn cloth stiff with ice, dull pale eyes. All of them solid. Every body is drawn from one small picture of bones.
+import { sendInstances } from '../instances.js';
 import * as THREE from 'three/webgpu';
 import { Fn, If, vec2, vec3, vec4, float, int, ivec2, attribute, texture, textureLoad, mix, max, min, uv, cameraPosition, normalize, smoothstep, abs, sin, dot, cross, select, varyingProperty, fract, dFdx, dFdy, step, length, positionGeometry, Discard } from 'three/tsl';
 import { uniform, time, before, moved, trail, speck } from '../shared.js';
@@ -40,13 +41,13 @@ export async function createSkins(g, scene, sky, light, ground, gusts, weather, 
 
   // --- drawing: a list of bodies for each level of detail ----------------------------------------------------------------
   const spots = []; { // soft dark where they touch the ground
-    const e = new THREE.InstancedBufferGeometry(); e.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); e.setIndex([0, 1, 2, 0, 2, 3]); const a = new THREE.InstancedBufferAttribute(new Float32Array(ROWS * 3 * 4), 4); a.setUsage(THREE.DynamicDrawUsage); e.setAttribute('spot', a); e.instanceCount = 0; spots.push(e, a); }
+    const e = new THREE.InstancedBufferGeometry(); e.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); e.setIndex([0, 1, 2, 0, 2, 3]); const a = new THREE.InstancedBufferAttribute(new Float32Array(ROWS * 3 * 4), 4); a.setUsage(THREE.StreamDrawUsage); e.setAttribute('spot', a); e.instanceCount = 0; spots.push(e, a); }
   const wall = light.others.wall, dark = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), was = new THREE.Color();
   { const m = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide, depthTest: false, depthWrite: false, transparent: true, fog: false, blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor }), s = attribute('spot', 'vec4'), c = positionGeometry.xy.toVarying('dd_spot'), k = s.w.toVarying('dd_much'); m.vertexNode = vec4(s.x.sub(u.centre.x).add(positionGeometry.x.mul(s.z)).div(AROUND).mul(2), s.y.sub(u.centre.y).add(positionGeometry.y.mul(s.z)).div(AROUND).mul(-2), .5, 1); m.colorNode = vec4(0, smoothstep(1, 0, length(c)).mul(k), 0, 1); const o = new THREE.Mesh(spots[0], m); o.frustumCulled = false; dark.add(o); }
   const one = { near: skin(true), far: skin(false), flat: flat() }, mats = kinds.map(() => one);
   const levels = files.map(([info, buf], i) => [0, 1, 2, 3].map(l => {
     const read = k => { const [a, n, t] = info.parts[`${l}_${k}`]; return new KIND[t](buf, a, n); }, base = { position: new THREE.BufferAttribute(read('pos'), 3), nor: new THREE.BufferAttribute(read('nor'), 4, true), uvkl: new THREE.BufferAttribute(read('uvkl'), 4), col: new THREE.BufferAttribute(read('col'), 4, true), bones: new THREE.BufferAttribute(Float32Array.from(read('bones')), 4), weights: new THREE.BufferAttribute(read('weights'), 4, true) }, index = new THREE.BufferAttribute(read('tri'), 1);
-    const make = (mat, to, order) => { const e = new THREE.InstancedBufferGeometry(), r = new THREE.InstancedBufferAttribute(new Float32Array(ROWS), 1); r.setUsage(THREE.DynamicDrawUsage); for (const k in base) e.setAttribute(k, base[k]); e.setIndex(index); e.setAttribute('row', r); e.instanceCount = 0; const o = new THREE.Mesh(e, mat); o.frustumCulled = false; o.matrixAutoUpdate = false; o.renderOrder = order; o.visible = false; to.add(o); return { o, e, r, n: 0 }; };
+    const make = (mat, to, order) => { const e = new THREE.InstancedBufferGeometry(), r = new THREE.InstancedBufferAttribute(new Float32Array(ROWS), 1); r.setUsage(THREE.StreamDrawUsage); for (const k in base) e.setAttribute(k, base[k]); e.setIndex(index); e.setAttribute('row', r); e.instanceCount = 0; const o = new THREE.Mesh(e, mat); o.frustumCulled = false; o.matrixAutoUpdate = false; o.renderOrder = order; o.visible = false; to.add(o); return { o, e, r, n: 0 }; };
     return { show: make(l < 2 ? mats[i].near : mats[i].far, scene, -1), cast: l === 2 ? make(mats[i].flat, dark, 0) : null, tris: index.count / 3 };
   }));
   const all = levels.flat().flatMap(l => [l.show, l.cast]).filter(Boolean); let on = false;
@@ -58,9 +59,13 @@ export async function createSkins(g, scene, sky, light, ground, gusts, weather, 
     /** list: bodies to draw, each with row, kind, near (distance), P and touch */
     draw(list, x, z) {
       data.set(shown, HALF); shown.set(data.subarray(0, HALF));
-      for (const a of all) a.n = 0; let s = 0; const spot = spots[1].array, put = (a, r) => { a.r.array[a.n++] = r; };
+      for (const a of all) a.n = 0; let s = 0; const spot = spots[1].array, put = (a, r) => {
+        // Body slots persist across frames even while the pose changes.
+        const i = a.n++;
+        if (a.r.array[i] !== r) { a.r.array[i] = r; sendInstances(a.r, 1, i); }
+      };
       for (const b of list) { const L = levels[b.kind], d = b.eye ?? b.near, l = b.level = d < 6.5 ? 0 : d < 15 ? 1 : d < 36 ? 2 : 3; put(L[l].show, b.row); if (d < 30 && b.gone < .5) { put(L[2].cast, b.row); for (const [i, r, k] of b.touch) { const P = b.fig.P, y = P[i * 3 + 1] - b.floor; spot.set([P[i * 3], P[i * 3 + 2], r, k * Math.max(0, 1 - y / .9)], s++ * 4); } } }
-      for (const a of all) { a.o.visible = a.n > 0; a.e.instanceCount = a.n; if (a.n) a.r.needsUpdate = true; } spots[0].instanceCount = s; spots[1].needsUpdate = true; if (list.length) tex.needsUpdate = true;
+      for (const a of all) { a.o.visible = a.n > 0; a.e.instanceCount = a.n; } spots[0].instanceCount = s; sendInstances(spots[1], s); if (list.length) tex.needsUpdate = true;
       const any = s > 0 || S.extra > 0 || S.more > 0 || levels.some(L => L[2].cast.n); if (any || on) { const R = g.renderer, rt = R.getRenderTarget(), al = R.getClearAlpha(); R.getClearColor(was); u.centre.value.set(x, z); R.setClearColor(0, 1); R.setRenderTarget(wall); R.render(dark, cam); R.setRenderTarget(rt); R.setClearColor(was, al); } on = any; light.others.u.on.value = any ? 1 : 0;
     },
   };

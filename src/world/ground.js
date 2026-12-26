@@ -80,8 +80,18 @@ export async function createGround(g, scene, sky, light, marks, change) {
   };
   // Where the ground is dug it needs a finer net: the wide triangles there are taken out of the valley's own mesh and laid again in small ones, in a mesh of their own.
   const out = {}, refine = (() => {
-    const SRC = meshes.core.geometry, I = SRC.index.array, P0 = SRC.attributes.position, N0 = SRC.attributes.normal, E = meshes.core.userData.world.elements, whole = I.slice(), MOSTV = 42000, MOSTI = 210000, geo = new THREE.BufferGeometry(), pos = new THREE.BufferAttribute(new Float32Array(MOSTV * 3), 3), nor = new THREE.BufferAttribute(new Float32Array(MOSTV * 3), 3), idx = new THREE.BufferAttribute(new Uint32Array(MOSTI), 1), cells = new Map(), done = new Set(); let v = 0, c = 0; geo.setAttribute('position', pos); geo.setAttribute('normal', nor); geo.setIndex(idx); geo.setDrawRange(0, 3); for (const a of [pos, nor, idx, SRC.index]) a.setUsage(THREE.DynamicDrawUsage);
-    const X = i => P0.getX(i) * E[0] + E[12], Z = i => P0.getZ(i) * E[0] + E[14], key = (i, j) => i * 1000 + j; for (let t = 0; t < whole.length; t += 3) { const x = [0, 1, 2].map(k => X(whole[t + k])), z = [0, 1, 2].map(k => Z(whole[t + k])); for (let i = Math.floor((Math.min(...x) + HALF) / 8); i <= (Math.max(...x) + HALF) / 8; i++) for (let j = Math.floor((Math.min(...z) + HALF) / 8); j <= (Math.max(...z) + HALF) / 8; j++) { const k = key(i, j); (cells.get(k) ?? cells.set(k, []).get(k)).push(t); } }
+    const SRC = meshes.core.geometry, I = SRC.index.array, P0 = SRC.attributes.position, N0 = SRC.attributes.normal, E = meshes.core.userData.world.elements, whole = I.slice(), MOSTV = 42000, MOSTI = 210000, geo = new THREE.BufferGeometry(), pos = new THREE.BufferAttribute(new Float32Array(MOSTV * 3), 3), nor = new THREE.BufferAttribute(new Float32Array(MOSTV * 3), 3), idx = new THREE.BufferAttribute(new Uint32Array(MOSTI), 1), cells = new Map(), done = new Set(); let v = 0, c = 0; geo.setAttribute('position', pos); geo.setAttribute('normal', nor); geo.setIndex(idx); geo.setDrawRange(0, 3);
+    const X = i => P0.getX(i) * E[0] + E[12], Z = i => P0.getZ(i) * E[0] + E[14], key = (i, j) => i * 1000 + j;
+    // Index each triangle by its footprint without allocating a pair of
+    // temporary arrays per triangle. Keep insertion order for later digging.
+    for (let t = 0; t < whole.length; t += 3) {
+      const a = whole[t], b = whole[t + 1], c = whole[t + 2], ax = X(a), bx = X(b), cx = X(c), az = Z(a), bz = Z(b), cz = Z(c);
+      const x0 = Math.floor((Math.min(ax, bx, cx) + HALF) / 8), x1 = (Math.max(ax, bx, cx) + HALF) / 8;
+      const z0 = Math.floor((Math.min(az, bz, cz) + HALF) / 8), z1 = (Math.max(az, bz, cz) + HALF) / 8;
+      for (let i = x0; i <= x1; i++) for (let j = z0; j <= z1; j++) {
+        const k = key(i, j); (cells.get(k) ?? cells.set(k, []).get(k)).push(t);
+      }
+    }
     const mesh = new THREE.Mesh(geo); mesh.userData.world = meshes.core.userData.world; meshes.patch = mesh; const shown = () => { for (const k of ['patch', 'patchCast']) if (out[k]) out[k].visible = c > 0; };
     return Object.assign((x, z, r) => {
       let any = false; const v0 = v, c0 = c; for (let i = Math.floor((x - r + HALF) / 8); i <= (x + r + HALF) / 8; i++) for (let j = Math.floor((z - r + HALF) / 8); j <= (z + r + HALF) / 8; j++) for (const t of cells.get(key(i, j)) ?? []) {
@@ -97,7 +107,26 @@ export async function createGround(g, scene, sky, light, marks, change) {
   await MeshoptSimplifier.ready; const lower = (k, off) => { const o = meshes[k].geometry, s = meshes[k].userData.world.elements[0], P = o.attributes.position, V = new Float32Array(P.count * 3); for (let i = 0; i < P.count; i++) { V[i * 3] = P.getX(i); V[i * 3 + 1] = P.getY(i); V[i * 3 + 2] = P.getZ(i); } const [index] = MeshoptSimplifier.simplify(Uint32Array.from(o.index.array), V, 3, 0, off / s, ['LockBorder', 'ErrorAbsolute']), e = new THREE.BufferGeometry(); for (const [n, a] of Object.entries(o.attributes)) e.setAttribute(n, a); e.setIndex(new THREE.BufferAttribute(P.count > 65535 ? index : Uint16Array.from(index), 1)); return e; };
   const low = { near: lower('near', .05), nearShade: lower('near', .02), core: lower('core', .1), far: lower('far', .6), farShown: lower('far', .25) };
   // the furthest hills lie in a ring round the valley: their triangles are sorted by direction, twice round, and only those ahead are drawn
-  const TURN = 64, ringAt = new Uint32Array(TURN * 2 + 1); { const e = meshes.wide.geometry, w = meshes.wide.userData.world.elements, P = e.attributes.position, I = e.index.array, T = []; for (let t = 0; t < I.length; t += 3) { const x = (P.getX(I[t]) + P.getX(I[t + 1]) + P.getX(I[t + 2])) / 3 * w[0] + w[12], z = (P.getZ(I[t]) + P.getZ(I[t + 1]) + P.getZ(I[t + 2])) / 3 * w[0] + w[14]; T.push([Math.min(TURN - 1, (Math.atan2(x, z) / Math.PI / 2 + .5) * TURN | 0), t]); } T.sort((a, b) => a[0] - b[0] || a[1] - b[1]); const out = new Uint32Array(I.length * 2); T.forEach(([, t], i) => { for (let c = 0; c < 3; c++) out[i * 3 + c] = out[I.length + i * 3 + c] = I[t + c]; }); for (const [k] of T) { ringAt[k + 1] += 3; ringAt[k + TURN + 1] += 3; } for (let k = 0; k < TURN * 2; k++) ringAt[k + 1] += ringAt[k]; e.setIndex(new THREE.BufferAttribute(P.count > 65535 ? out : Uint16Array.from(out), 1)); }
+  const TURN = 64, ringAt = new Uint32Array(TURN * 2 + 1);
+  {
+    const e = meshes.wide.geometry, w = meshes.wide.userData.world.elements, P = e.attributes.position, I = e.index.array;
+    // A stable counting sort leaves triangles in their original order
+    // within each sector and needs only one byte of scratch per triangle.
+    const sectors = new Uint8Array(I.length / 3);
+    for (let t = 0; t < I.length; t += 3) {
+      const x = (P.getX(I[t]) + P.getX(I[t + 1]) + P.getX(I[t + 2])) / 3 * w[0] + w[12], z = (P.getZ(I[t]) + P.getZ(I[t + 1]) + P.getZ(I[t + 2])) / 3 * w[0] + w[14];
+      const k = Math.min(TURN - 1, (Math.atan2(x, z) / Math.PI / 2 + .5) * TURN | 0);
+      sectors[t / 3] = k; ringAt[k + 1] += 3; ringAt[k + TURN + 1] += 3;
+    }
+    for (let k = 0; k < TURN * 2; k++) ringAt[k + 1] += ringAt[k];
+    const next = ringAt.slice(0, TURN), out = P.count > 65535 ? new Uint32Array(I.length * 2) : new Uint16Array(I.length * 2);
+    for (let i = 0; i < sectors.length; i++) {
+      const k = sectors[i], j = next[k]; next[k] += 3;
+      for (let c = 0; c < 3; c++) out[j + c] = I[i * 3 + c];
+    }
+    out.copyWithin(I.length, 0, I.length);
+    e.setIndex(new THREE.BufferAttribute(out, 1));
+  }
   const AIM = new THREE.Vector3(), choose = camera => {
     const p = camera.position, n = meshes.near.userData.world.elements, away = Math.max(Math.abs(p.x - n[12]), Math.abs(p.z - n[14])) - n[0]; out.near.geometry = away > 34 ? low.near : meshes.near.geometry;
     camera.getWorldDirection(AIM); const half = Math.atan(Math.tan(camera.fov * Math.PI / 360) * Math.max(1, camera.aspect)) + .30 + Math.abs(AIM.y), e = out.wide.geometry; if (half > 2.4) { e.setDrawRange(0, ringAt[TURN]); return; } const a = Math.atan2(AIM.x, AIM.z) / Math.PI / 2 + .5, w = half / Math.PI / 2; let from = Math.floor((a - w) * TURN), to = Math.ceil((a + w) * TURN); if (from < 0) { from += TURN; to += TURN; } to = Math.min(to, TURN * 2); e.setDrawRange(ringAt[from], ringAt[to] - ringAt[from]);

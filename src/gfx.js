@@ -20,7 +20,7 @@ export async function createGfx(canvas, { webgl = false } = {}) {
   // once a picture is with the chip, the page's own copy of it is of no more use: on a phone both come out of the same memory
   const none = new Uint8Array(0), spent = t => { for (const m of t.mipmaps) m.data = none; };
   /** Everything is loaded: the helpers that unpacked the pictures go home. */
-  g0.loaded = () => { ktx2.dispose(); files.clear(); };
+  g0.loaded = () => { ktx2.dispose(); files.clear(); radiance = null; };
   /** Gives the chip and all its memory back at once. Nothing is drawn after this. */
   g0.end = () => { if (g0.over) return; g0.over = true; try { gpu ? renderer.backend.device.destroy() : renderer.backend.gl.getExtension('WEBGL_lose_context')?.loseContext(); } catch { /* it is gone already */ } };
   /** Waits until the chip has done what it was given. */
@@ -48,9 +48,19 @@ export async function createGfx(canvas, { webgl = false } = {}) {
     s.traverse(o => { if (o.isMesh) { const k = o.name || o.parent.name; o.userData.world = o.matrixWorld.clone(); out[k] = o; } }); return out;
   };
   g.bin = name => track(read(name));
+  // An RGBE channel and its exponent are both bytes. Convert the possible
+  // pairs once, with exactly the same rounding as the texture upload.
+  let radiance;
   g.hdr = async name => { // two 32-bit sizes, then one shared-exponent pixel (RGBE) per 4 bytes
     const buf = await g.bin(`assets/sky/${name}.bin`), [w, h] = new Uint32Array(buf, 0, 2), s = new Uint8Array(buf, 8), d = new Uint16Array(w * h * 4), one = THREE.DataUtils.toHalfFloat(1);
-    for (let i = 0; i < d.length; i += 4) { const k = 2 ** (s[i + 3] - 128) / 255; for (let c = 0; c < 3; c++) d[i + c] = THREE.DataUtils.toHalfFloat(Math.min(s[i + c] * k, 65504)); d[i + 3] = one; }
+    if (!radiance) {
+      radiance = new Uint16Array(256 * 256);
+      for (let e = 0; e < 256; e++) {
+        const k = 2 ** (e - 128) / 255;
+        for (let c = 0; c < 256; c++) radiance[e * 256 + c] = THREE.DataUtils.toHalfFloat(Math.min(c * k, 65504));
+      }
+    }
+    for (let i = 0; i < d.length; i += 4) { const e = s[i + 3] * 256; for (let c = 0; c < 3; c++) d[i + c] = radiance[e + s[i + c]]; d[i + 3] = one; }
     const t = new THREE.DataTexture(d, w, h, THREE.RGBAFormat, THREE.HalfFloatType); t.colorSpace = THREE.LinearSRGBColorSpace; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; t.onUpdate = () => { t.image.data = null; }; return t;
   };
   g.stack = async (names, opt) => { // several same-sized textures as the layers of one
