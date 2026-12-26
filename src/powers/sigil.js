@@ -26,7 +26,7 @@ export async function createSigils({ g, light, ground, film }) {
     // what is gathered so far shines, stroke by stroke; the rest is a thin dark drawing in the snow
     const lit = t => smoothstep(0, .05, vb.y.mul(1.06).sub(t)), a0 = ink(o.r), a1 = ink(n.g), g0 = lit(o.b), g1 = lit(n.b), front = max(a0.mul(float(1).sub(abs(vb.y.mul(1.06).sub(o.b)).mul(14)).max(0)), a1.mul(float(1).sub(abs(vb.y.mul(1.06).sub(n.b)).mul(14)).max(0))).mul(step(.02, vb.y)).mul(step(vb.y, .985));
     const line = max(a0, a1.mul(.85)), shine = max(a0.mul(g0), a1.mul(g1)), halo = max(near(o.r), near(n.g)), glow = max(near(o.r).mul(g0), near(n.g).mul(g1)), full = smoothstep(.985, 1, vb.y), level = light.u.level.mul(.75).add(.25), seen = mix(float(.22), float(1), film.inFront(p.add(vec3(0, .10, 0))));
-    const deep = vd.rgb.mul(vec3(.10, .10, .13)).mul(level), bright = vd.rgb.mul(level).mul(mix(float(1.7), float(5.5), shine).add(front.mul(9)).add(full.mul(2.5))), alpha = max(line.mul(mix(float(.62), float(.97), shine)), halo.mul(mix(float(.30), float(.42), glow))).mul(vb.x).mul(seen);
+    const deep = vd.rgb.mul(vec3(.10, .10, .13)).mul(level), bright = vd.rgb.mul(level).mul(mix(float(1.7), float(5.5), shine).add(front.mul(9)).add(full.mul(2.5))), alpha = max(line.mul(mix(float(.62), float(.97), shine)), halo.mul(mix(float(.46), float(.52), glow))).mul(vb.x).mul(seen);
     return vec4(film.film(mix(deep, bright, max(line.mul(mix(float(.70), float(1), shine)), glow.mul(.35)))), alpha);
   })();
   const mesh = new THREE.Mesh(e, m); mesh.frustumCulled = false; mesh.renderOrder = 6; mesh.visible = false; film.overlay.add(mesh);
