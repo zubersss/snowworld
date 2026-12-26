@@ -25,7 +25,7 @@ import { LEVEL } from '../world/ground.js';
 
 const FULL = 1.5, SMALL = 4, LARGE = 60, START = 12;       // seconds to gather everything; metres across
 export function createPowers(o) {
-  const { root, camera, ground, gusts, weather, sound, fx, water, marks, buzz, shake, light, sigils, emblems } = o, noise = createNoise(weather, ground), zones = createZones(), flood = water.flood, world = { pace: 1, own: 1, goal: 1 }, kit = createKit({ ...o, LEVEL }), S = { ...o, flood, noise, zones, kit, world, LEVEL, THREE, tire: v => tire(v), wall: (x0, y, z0, x1, z1) => o.solids.clear(x0, y, z0, x1, y, z1) < .5 }, by = S.by = {};
+  const { root, camera, ground, gusts, weather, sound, fx, water, marks, buzz, shake, light, sigils, strands, emblems } = o, noise = createNoise(weather, ground), zones = createZones(), flood = water.flood, world = { pace: 1, own: 1, goal: 1 }, kit = createKit({ ...o, LEVEL }), S = { ...o, flood, noise, zones, kit, world, LEVEL, THREE, tire: v => tire(v), wall: (x0, y, z0, x1, z1) => o.solids.clear(x0, y, z0, x1, y, z1) < .5 }, by = S.by = {};
   const list = [createWind, createFire, createWaterPower, createIce, createStorm, createMist, createGravity, createBloom, createTime, createSpace, createLight, createCut].map(f => { const p = f(S); return by[p.id] = p; }), meet = createMeetings(S); light.made.day = by.light.day;
   let tired = 0, rest = 0, menu = 1, now = list[0], size = START, charge = 0, held = null, preview = 0, chosen = null; const a = { x: 0, z: 0, ax: 0, az: 0, dx: 0, dz: 1, far: 0, up: 0, size, target: null };
   /** The place on the ground he looks at, near enough to matter. One of the dead close to the middle of the view draws the aim to itself. */
@@ -46,7 +46,7 @@ export function createPowers(o) {
   pick('wind'); setSize(START);
 
   return {
-    noise, zones, kit, world, list, by, a, pad, meet, aim, set fate(f) { S.fate = f; }, set onpick(f) { chosen = f; }, set ondown(f) { S.ondown = f; }, set crowd(h) { S.crowd = h; }, pick, setSize, get size() { return size; }, get power() { return now; }, get charge() { return charge; }, sigils, get key() { return held?.key; }, get faces() { return faces; }, get held() { return held ? held.n + 1 : 0; }, get open() { return pad.open; }, close() { if (pad.open) pad.setOpen(false); },
+    noise, zones, kit, world, list, by, a, pad, meet, strands, aim, set fate(f) { S.fate = f; }, set onpick(f) { chosen = f; }, set ondown(f) { S.ondown = f; }, set crowd(h) { S.crowd = h; }, pick, setSize, get size() { return size; }, get power() { return now; }, get charge() { return charge; }, sigils, get key() { return held?.key; }, get faces() { return faces; }, get held() { return held ? held.n + 1 : 0; }, get open() { return pad.open; }, close() { if (pad.open) pad.setOpen(false); },
     show(v) { pad.show(v); },
     /** the power before or after this one */
     next(d) { const i = list.indexOf(now); pick(list[(i + d + list.length) % list.length].id); chosen?.(now.id); },
@@ -56,16 +56,16 @@ export function createPowers(o) {
     let() { if (!held) return 0; const { key, t, yaw } = held, c = charge; held = null; charge = 0; if (!key.bare && (key.up || t < .3)) { const g = put(key, c, yaw); sigils.put(now.id, { ...g, tint: now.tint, c: 1, k: .9 }).out(key.stay ?? 3.2); sigils.aim.k = sigils.aim.want = 0; } if (key.up) tire((key.send ?? .06) * c); const p = key.up?.(c, a, t) ?? 0; return p; },
     /** casting without a pause wears him out: each cast is smaller, until he has caught his breath */
     get tired() { return tired; }, tire,
-    cancel, clear() { cancel(); tired = 0; for (const p of list) p.clear(); kit.clear(); meet.clear(); zones.clear(); world.pace = world.own = world.goal = menu = 1; flood.clear(); noise.level = 0; sigils.clear(); },
+    cancel, clear() { cancel(); tired = 0; for (const p of list) p.clear(); kit.clear(); meet.clear(); zones.clear(); world.pace = world.own = world.goal = menu = 1; flood.clear(); noise.level = 0; sigils.clear(); strands.clear(); },
     /** dt: his own time. What is loose in the world runs on the world's, which he can hold still. */
     update(dt, t, s, yaw) {
       // while he chooses, the world goes on at a crawl
       menu += ((S.browsing ? .12 : 1) - menu) * Math.min(1, dt * 12); world.pace = world.own * menu; const w = dt * world.pace;
       rest += dt; if (rest > .8) tired = Math.max(0, tired - dt * .22); aim(s, yaw); zones.update(w);
       if (held) { const k = held.key; held.t += dt; const was = charge; charge = Math.min(1, held.t / (k.full ?? FULL)); tire(dt * (k.drain ?? .045)); k.hold?.(dt, charge, a, held.t); if (held && was < 1 && charge >= 1) buzz(20); if (held && tired >= 1 && k.tires) cancel(); }
-      if (preview > 0) preview -= dt; for (const p of list) p.update(w, t, a, dt); if (w > 0) meet.update(w); noise.update(w, s.x, s.z, s.speed); kit.update(dt, w);
+      if (preview > 0) preview -= dt; for (const p of list) { p.update(w, t, a, dt); p.wear?.(p === now, w, a); } if (w > 0) meet.update(w); noise.update(w, s.x, s.z, s.speed); kit.update(dt, w);
       { const G = sigils.aim, key = held?.key ?? (preview > 0 ? now.keys[1] : null), on = key && !key.bare; G.want = on ? 1 : 0; G.quick = on ? 16 : 9; if (on) { const fresh = G.k < .05, q = fresh ? 1 : Math.min(1, dt * 14), g = put(key, charge, yaw); G.name = now.id; G.kind = SIGNS.indexOf(now.id); G.tint = now.tint; G.x += (g.x - G.x) * q; G.z += (g.z - G.z) * q; G.r += (g.r - G.r) * q; G.yaw = g.yaw; if (held) held.yaw = yaw; G.c = held ? charge : .35; } sigils.update(dt); }
-      fx.update(w); pad.state(held ? held.n : -1, charge, 1 - tired, held ? faces : look(), now.gauge?.(a, yaw));
+      fx.update(w); strands.update(w); pad.state(held ? held.n : -1, charge, 1 - tired, held ? faces : look(), now.gauge?.(a, yaw));
     },
   };
 }

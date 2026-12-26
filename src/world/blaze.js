@@ -13,7 +13,7 @@ export function createBlaze({ ground, things, change, flames, light, weather, wa
   const steam = (x, z, k) => { flames.puff(0, x, Math.max(LEVEL, ground.height(x, z)) + .2, z, (R() - .5) * .8, .8 + R() * k, (R() - .5) * .8, .7 + R() * k, 1.4 + R() * 1.6, .8); S.onsteam?.(x, z, k); };
   const out = i => { if (lit[i]) { lit[i] = 0; fires--; } heat[i] *= .15; };
   const S = {
-    get burning() { return fires; }, get total() { return total; }, lit, heat, fuel, dry, awake, plants, big: trees,
+    get burning() { return fires; }, spot: c => [...mid(c), lit[c]], get total() { return total; }, lit, heat, fuel, dry, awake, plants, big: trees,
     heatAt: (x, z) => { const i = change.index(x, z); return i < 0 ? 0 : lit[i] ? Math.max(1, heat[i]) : heat[i]; }, litAt: (x, z) => { const i = change.index(x, z); return i >= 0 && lit[i] > 0; },
     /** Heat poured on a round place. k = 1 is a second in a big fire. */
     warm(x, z, r, k, from = null) {
