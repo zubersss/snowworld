@@ -96,6 +96,17 @@ The night against the owner's night picture:
 
 **When the chip stops.** It happened once on the phone (docs/phone-tests/stage6-stop.txt). No indirect draws: many of them in one picture are known to stop this chip's driver. One copy of the game at a time holds the chip. The run and the reason are kept, and the game starts again by itself where he stood.
 
+## A steady, crisp picture (stage 8)
+
+- **What the phone said** (docs/phone-tests/stage7.txt): to hold 30 a second in the heat the picture went down to 390 lines. Nearly half of each frame's 27 ms went into the full-size finishing steps, and each look into a picture there costs .135 ms.
+- **Gathering** (`src/film.js`): frames are joined with the way every point really moved (wind, limbs, camera). What can be asked of the small frame is asked there, so the full-size steps make 12 looks per point, not 33. The sharpening happens in the same step. The glow is taken from the finished picture, which stands still.
+- **Nothing random in a frame**: shadows, shafts, mist, dark corners and leaf edges use fixed patterns that are averaged away. The worst flicker is about a third of what it was.
+- **Lamps**: a small map of the valley says which lights reach which cell, so dark snow asks none.
+- **Shadows**: the wide shadow picture is drawn in four parts over four frames, and more seldom.
+- **Fewer triangles**: ground far off, casters and the river's mirror use simpler shapes; the number follows the picture's size.
+- **Beat** (`src/governor.js`): 30 a second is the floor. With power to spare the picture grows first, then the beat goes to 40 or 60.
+- **Data**: what does not change is no longer sent to the chip in every frame (733 KB a frame before, 72 now), and the finishing passes go over in one piece.
+
 ## Speed test
 
 About eight minutes: the chip is warmed up first, then each row is measured flat out (frames sent back to back, so the chip never rests): the view as shown, the magus running and casting, four picture sizes, three detail distances, and the view without one part at a time, night, thick mist, strong wind, the river bank with and without its mirror, the powers (whirlwind, falling water, a great fire, a fire whirl, a gathered mass, a black hole, a small sun), the lit yard at night, and four and ten of the dead around him. Five steady minutes of him running and casting at night with the dead after him, at 30 frames a second, follow (they cannot kill him there), with the governor free to trade picture size and detail. The opening view is about 1,450,000 triangles in 159 draw calls (his nearest level has 87,000 for the clothes).
