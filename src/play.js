@@ -91,7 +91,7 @@ export function createPlay({ root, camera, light, ground, things, magus, solids,
   const pilot = dt => { const s = walker.s, p = ROUTE[leg % ROUTE.length], x = p[0] - s.x, z = p[1] - s.z, l = len(x, z); if (l < 1.6) leg++; beat += dt; if (beat > 2.6) { beat = 0; cast(leg % 3 ? 1 : 2); } return [x / l * RUN, z / l * RUN]; };
   settle();
   return {
-    cam, solids, powers, acts, horde, fate, raise, let_go, send, get act() { return act; }, cast, lower, ROUTE,
+    cam, solids, powers, acts, horde, fate, magusAt: walker.s, raise, let_go, send, get act() { return act; }, cast, lower, ROUTE,
     set on(v) { on = v; powers.show(v); if (!v) { move = look = null; stick.classList.remove('on'); lower(); } }, get on() { return on; }, set auto(v) { auto = v; if (v) { used++; cam.mix = 1; } }, get auto() { return auto; },
     /** puts him somewhere, seen from behind (tests, new runs) */
     place(x, z, yaw) { used++; acts.clear(); cam.mix = 1; cam.a = yaw; cam.p = -.12; magus.set(x, z, yaw); settle(); trail[0] = 1e9; follow(1 / 30); eyes(1, true); film.cut(); },

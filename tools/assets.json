@@ -47,7 +47,9 @@
   "grass_medium_01": "2k",
   "grass_bermuda_01": "2k",
   "root_cluster_02": "2k",
-  "bark_debris_01": "2k"
+  "bark_debris_01": "2k",
+  "wooden_lantern_01": "2k",
+  "stone_fire_pit": "2k"
  },
  "extraMaps": {
   "jacaranda_tree": [

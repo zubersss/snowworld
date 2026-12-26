@@ -1,7 +1,7 @@
 // The camera's film: small sharp frames, each nudged by part of a pixel and gathered over time into a full-size picture,
 // then sun shafts through the haze, a soft glow, a filmic curve and the paintings' palette.
 import * as THREE from 'three/webgpu';
-import { Fn, vec2, vec3, vec4, float, ivec2, uv, texture, mix, min, max, exp, clamp, dot, smoothstep, normalize, getViewPosition, getScreenPosition, interleavedGradientNoise, screenCoordinate, screenUV, Loop, If, sqrt, select, abs, sin, length, luminance } from 'three/tsl';
+import { Fn, vec2, vec3, vec4, float, ivec2, uv, texture, mix, min, max, exp, clamp, dot, smoothstep, normalize, getViewPosition, getScreenPosition, interleavedGradientNoise, screenCoordinate, screenUV, Loop, If, sqrt, select, abs, sin, cos, cross, length, luminance } from 'three/tsl';
 import { uniform, uniformArray } from './shared.js';
 import { SLOTS } from './world/gusts.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
@@ -11,14 +11,23 @@ export function createFilm(g, scene, camera, sky, light, ground, gusts, weather)
   const R = g.renderer; R.outputColorSpace = THREE.LinearSRGBColorSpace; R.toneMapping = THREE.NoToneMapping;
   const small = g.gpu && R.backend.device.features.has('rg11b10ufloat-renderable');
   const rt = (depth, type = THREE.HalfFloatType, format = THREE.RGBAFormat) => { const t = new THREE.RenderTarget(4, 4, { type, format, depthBuffer: depth, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false }); if (depth) { t.depthTexture = new THREE.DepthTexture(4, 4, THREE.FloatType); } return t; };
-  const shot = rt(true); if (small) shot.texture.internalFormat = 'rg11b10ufloat'; const rays = rt(false), fogs = rt(false), past = [rt(false), rt(false)];
+  const shot = rt(true); if (small) shot.texture.internalFormat = 'rg11b10ufloat'; const rays = rt(false), fogs = rt(false), nook = rt(false, THREE.HalfFloatType, THREE.RGFormat), past = [rt(false), rt(false)];
   const u = {
-    exposure: uniform(1 / .19), shafts: uniform(.0005), bloom: uniform(.07), dazzle: uniform(1), contrast: uniform(1.2), sat: uniform(1.18), vignette: uniform(.20), sharpen: uniform(.45), hold: uniform(1),
+    exposure: uniform(1 / .19), nook: uniform(.30), halo: uniform(new THREE.Vector2(.40, .0016)), shafts: uniform(.0005), bloom: uniform(.07), dazzle: uniform(1), contrast: uniform(1.2), sat: uniform(1.18), vignette: uniform(.20), sharpen: uniform(.45), hold: uniform(1),
     shadow: uniform(new THREE.Vector3(.190, .172, .236)), light: uniform(new THREE.Vector3(1.0, .99, .97)),
     size: uniform(new THREE.Vector2(4, 4)), out: uniform(new THREE.Vector2(4, 4)), jitter: uniform(new THREE.Vector2()), invProj: uniform(new THREE.Matrix4()), proj: uniform(new THREE.Matrix4()), world: uniform(new THREE.Matrix4()), prevView: uniform(new THREE.Matrix4()), prevProj: uniform(new THREE.Matrix4()), view: uniform(new THREE.Matrix4()), eye: uniform(new THREE.Vector3()), fresh: uniform(1), mistLight: uniform(1), ring: uniform(new THREE.Vector2(.10, 9)), beam: uniform(new THREE.Vector3(1, .82, .64)), mistTint: uniform(new THREE.Vector3(.92, .95, 1.03)), young: uniform(1), man: uniform(new THREE.Vector4(0, -1e4, 0, .1)), manWas: uniform(new THREE.Matrix4()), folk: uniformArray([0, 1, 2].map(() => new THREE.Vector4(0, -1e4, 0, .1)), 'vec4'), folkWent: uniformArray([0, 1, 2].map(() => new THREE.Vector4()), 'vec4'), crowd: uniform(0), hurt: uniform(0), flash: uniform(0),
   };
-  const colour = texture(shot.texture), depth = texture(shot.depthTexture), beam = texture(rays.texture), fog = texture(fogs.texture), old = texture(past[0].texture), done = texture(past[1].texture);
+  const colour = texture(shot.texture), depth = texture(shot.depthTexture), beam = texture(rays.texture), fog = texture(fogs.texture), dim = texture(nook.texture), old = texture(past[0].texture), done = texture(past[1].texture);
   const pass = node => { const m = new THREE.NodeMaterial(); m.depthTest = m.depthWrite = false; m.fragmentNode = node; return new THREE.QuadMesh(m); };
+
+  // --- mist: how much of it lies between the eye and four distances, whatever stands in the way. Read back with the true distance of
+  // each pixel, so its edges stay sharp although the march itself is small --------------------------------
+  const REACH = [7, 22, 60, 170], thick = Fn(([q]) => {
+    const land = texture(ground.heightTex, ground.mapUV(q.xz)).level(0), h = q.y.sub(max(land.r, .06)).toVar(), W = weather.u, b = q.xz.sub(W.blow.xz.mul(1.6)), n = texture(weather.tex, b.div(74).add(q.y.mul(.013))).level(0).g.mul(.62).add(texture(weather.tex, b.div(23).add(vec2(W.blow.x.mul(.02), q.y.mul(.045)))).level(0).g.mul(.38));
+    const m = W.mist, lie = exp(max(h, 0).div(m.mul(3.4).add(.9)).negate()), deep = exp(max(q.y, 0).div(W.top).negate()), patchy = smoothstep(mix(float(.52), float(.18), m), mix(float(.80), float(.62), m), n), steam = exp(max(h, 0).mul(-.9)).mul(smoothstep(7, -2, land.g)).mul(.045);
+    const torn = select(gusts.on.greaterThan(.5), exp(gusts.felt(q).length().mul(-.9)), float(1));
+    return m.mul(m).mul(m).mul(m.mul(m).mul(m).mul(m).mul(.17).add(.115)).mul(lie.mul(.55).add(deep.mul(.45)).add(m.mul(.18))).mul(patchy).add(steam.mul(patchy.mul(.8).add(.2)).mul(m.mul(.8).add(.45))).mul(torn).mul(smoothstep(-.6, .1, h));
+  });
 
   // --- sun shafts: a march through the haze, asking at each step whether the sun gets there ------------
   const STEPS = 12;
@@ -29,17 +38,9 @@ export function createFilm(g, scene, camera, sky, light, ground, gusts, weather)
       If(e.lessThan(.49), () => { s.assign(light.look(c)); }).Else(() => { s.assign(light.sunBaked(at, max(at.y.sub(texture(ground.heightTex, ground.mapUV(at.xz)).level(0).r), 0))); });
       sum.addAssign(s.mul(dt).mul(exp(max(at.y, 0).mul(-.018))));
     });
-    const k = max(dot(dir, light.u.sunDir), 0), phase = k.pow(6).mul(1.6).add(k.pow(2).mul(.35)).add(.05); return vec4(sum.mul(phase).mul(u.shafts).mul(select(far.greaterThan(9000), float(.08), float(1))), 0, 0, 1);
+    const k = max(dot(dir, light.u.sunDir), 0), phase = k.pow(6).mul(1.6).add(k.pow(2).mul(.35)).add(.05); return vec4(u.beam.mul(sum.mul(phase).mul(u.shafts).mul(select(far.greaterThan(9000), float(.08), float(1)))).add(light.lamps.glow(u.eye, dir, len, light.noise(), at => thick(at).mul(u.halo.x).add(u.halo.y))), 1);
   })());
 
-  // --- mist: how much of it lies between the eye and four distances, whatever stands in the way. Read back with the true distance of
-  // each pixel, so its edges stay sharp although the march itself is small --------------------------------
-  const REACH = [7, 22, 60, 170], thick = Fn(([q]) => {
-    const land = texture(ground.heightTex, ground.mapUV(q.xz)).level(0), h = q.y.sub(max(land.r, .06)).toVar(), W = weather.u, b = q.xz.sub(W.blow.xz.mul(1.6)), n = texture(weather.tex, b.div(74).add(q.y.mul(.013))).level(0).g.mul(.62).add(texture(weather.tex, b.div(23).add(vec2(W.blow.x.mul(.02), q.y.mul(.045)))).level(0).g.mul(.38));
-    const m = W.mist, lie = exp(max(h, 0).div(m.mul(3.4).add(.9)).negate()), deep = exp(max(q.y, 0).div(W.top).negate()), patchy = smoothstep(mix(float(.52), float(.18), m), mix(float(.80), float(.62), m), n), steam = exp(max(h, 0).mul(-.9)).mul(smoothstep(7, -2, land.g)).mul(.045);
-    const torn = select(gusts.on.greaterThan(.5), exp(gusts.felt(q).length().mul(-.9)), float(1));
-    return m.mul(m).mul(m).mul(m.mul(m).mul(m).mul(m).mul(.17).add(.115)).mul(lie.mul(.55).add(deep.mul(.45)).add(m.mul(.18))).mul(patchy).add(steam.mul(patchy.mul(.8).add(.2)).mul(m.mul(.8).add(.45))).mul(torn).mul(smoothstep(-.6, .1, h));
-  });
   const fogPass = pass(Fn(() => {
     const p = uv(), far = u.world.mul(vec4(getViewPosition(p, float(.5), u.invProj), 1)).xyz.sub(u.eye), dir = normalize(far), q = light.noise(), sum = float(0).toVar(), at = [];
     for (let k = 0; k < 4; k++) { const a = k ? REACH[k - 1] : .6, l = (REACH[k] - a) / 4; for (let i = 0; i < 4; i++) sum.addAssign(thick(u.eye.add(dir.mul(q.add(i).mul(l).add(a)))).mul(l)); at.push(sum.toVar()); } return vec4(at[0], at[1], at[2], at[3]);
@@ -47,8 +48,19 @@ export function createFilm(g, scene, camera, sky, light, ground, gusts, weather)
   /** Mist in front of something at distance d on the screen point p: x = how much still comes through. */
   const through = Fn(([p, d]) => { const f = fog.sample(p).level(0), t = float(0).toVar(), a = [0, f.x, f.y, f.z, f.w], D = [.6, ...REACH]; t.assign(f.w.add(min(max(d.sub(170), 0), 260).mul(max(f.w.sub(f.z), 0).div(110)))); for (let k = 3; k >= 0; k--) t.assign(select(d.lessThan(D[k + 1]), mix(a[k] || float(0), a[k + 1], d.sub(D[k]).div(D[k + 1] - D[k]).clamp(0, 1)), t)); return exp(t.negate()); });
 
+  // --- the soft dark in corners, under eaves and where things touch the snow: eight looks at the depth round each point, turned every frame -----
+  const nookPass = pass(Fn(() => {
+    const at = uv().mul(u.size).floor().toVar(), top = u.size.sub(1), V = o => { const q = clamp(at.add(o), vec2(0), top).toVar(); return getViewPosition(q.add(.5).div(u.size), depth.load(ivec2(q)).r, u.invProj); }, c = V(vec2(0)).toVar(), far = c.z.negate().toVar(), out = float(1).toVar();
+    If(far.lessThan(90), () => {
+      const l = V(vec2(-1, 0)).toVar(), r = V(vec2(1, 0)).toVar(), a = V(vec2(0, -1)).toVar(), b = V(vec2(0, 1)).toVar(), dx = select(abs(l.z.sub(c.z)).lessThan(abs(r.z.sub(c.z))), c.sub(l), r.sub(c)), dy = select(abs(a.z.sub(c.z)).lessThan(abs(b.z.sub(c.z))), c.sub(a), b.sub(c)), n = normalize(cross(dy, dx)).toVar(); n.mulAssign(select(dot(n, c).greaterThan(0), float(-1), float(1)));
+      const R = float(.9).add(far.mul(.03)).toVar(), wide = min(R.mul(u.proj.element(1).y).mul(u.size.y).mul(.5).div(far), u.size.y.mul(.16)), q = light.noise().toVar(), sum = float(0).toVar();
+      for (let i = 0; i < 8; i++) { const t = float(i * 2.39996).add(q.mul(6.2832)), e = float(i).add(q).add(.35).div(8.4), v = V(vec2(cos(t), sin(t)).mul(e.mul(wide).add(1)).round()).sub(c).toVar(), d2 = dot(v, v); sum.addAssign(max(dot(n, v).sub(far.mul(.0025)), 0).div(sqrt(d2).add(.02)).mul(max(float(1).sub(d2.div(R.mul(R))), 0))); }
+      out.assign(mix(float(1).sub(sum.mul(u.nook)).clamp(.12, 1), float(1), smoothstep(45, 90, far)));
+    }); return vec4(out, far, 0, 1);
+  })());
+
   // --- gathering over time ----------------------------------------------------------------------------
-  const sun = u.beam, weigh = c => c.div(max(c.r, max(c.g, c.b)).add(1)), unweigh = c => c.div(max(float(1).sub(max(c.r, max(c.g, c.b))), .002));
+  const weigh = c => c.div(max(c.r, max(c.g, c.b)).add(1)), unweigh = c => c.div(max(float(1).sub(max(c.r, max(c.g, c.b))), .002));
   const gather = pass(Fn(() => {
     const p = uv(), at = p.mul(u.size), tapF = at.sub(vec2(.5).add(u.jitter)).round().toVar(), top = u.size.sub(1), veil = vec4(0, 0, 0, 1).toVar(), load = o => colour.load(ivec2(clamp(tapF.add(o), vec2(0), top))).rgb.mul(veil.w).add(veil.xyz);
     let near = float(2).toVar(); const nearAt = tapF.toVar(); for (const o of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) { const q = clamp(tapF.add(vec2(...o)), vec2(0), top).toVar(), z = depth.load(ivec2(q)).r.toVar(); If(z.lessThan(near), () => { near.assign(z); nearAt.assign(q); }); }
@@ -58,8 +70,11 @@ export function createFilm(g, scene, camera, sky, light, ground, gusts, weather)
     const move = getScreenPosition(vp, u.proj).sub(getScreenPosition(u.prevView.mul(w).xyz, u.prevProj)).toVar(), hist = p.sub(move).toVar();
     const sum = vec3(0).toVar(), W = float(0).toVar(), m1 = vec3(0).toVar(), m2 = vec3(0).toVar(), best = float(0).toVar();
     for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) { const o = vec2(x, y), c = weigh(load(o)).toVar(), e = at.sub(tapF.add(o).add(.5).add(u.jitter)), k = exp(dot(e, e).mul(-2.6)).toVar(); sum.addAssign(c.mul(k)); W.addAssign(k); m1.addAssign(c); m2.addAssign(c.mul(c)); if (!x && !y) best.assign(k); }
-    const ray = weigh(sun.mul(beam.sample(clamp(tapF.add(.5).div(u.size), vec2(0), vec2(1))).r)), now = sum.div(W).toVar(), mean = m1.div(9), dev = sqrt(max(m2.div(9).sub(mean.mul(mean)), 0)), speed = move.mul(u.size).length();
-    const still = float(1).sub(smoothstep(.02, .6, speed)).mul(u.hold).mul(kept), spread = dev.mul(mix(float(1.1), float(2.4), still)).add(.004), add = v => v.add(ray), h0 = old.sample(hist).rgb, h = clamp(h0, add(min(mean.sub(spread), now)), add(max(mean.add(spread), now)));
+    const ray = beam.sample(clamp(tapF.add(.5).div(u.size), vec2(0), vec2(1))).rgb.toVar(), now = sum.div(W).toVar(), mean = m1.div(9), dev = sqrt(max(m2.div(9).sub(mean.mul(mean)), 0)), speed = move.mul(u.size).length();
+    // half as fine as the picture, so each pixel takes the dark of those neighbours that lie as far away as itself
+    const lz = vp.z.negate(), g2 = tapF.sub(1).div(2), g0 = g2.floor().toVar(), gf = g2.sub(g0).toVar(), half = u.size.div(2).floor().sub(1), dark = vec2(0).toVar(); for (const [x, y] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const s = dim.load(ivec2(clamp(g0.add(vec2(x, y)), vec2(0), half))).rg.toVar(), k = (x ? gf.x : float(1).sub(gf.x)).mul(y ? gf.y : float(1).sub(gf.y)).add(.02).div(abs(s.y.sub(lz)).div(lz).mul(60).add(.05)); dark.addAssign(vec2(s.x.mul(k), k)); }
+    const shade = mix(float(1), dark.x.div(dark.y), veil.w).toVar();
+    const still = float(1).sub(smoothstep(.02, .6, speed)).mul(u.hold).mul(kept), spread = dev.mul(mix(float(1.1), float(2.4), still)).add(.004), add = v => weigh(unweigh(v.max(0)).mul(shade).add(ray)), h0 = old.sample(hist).rgb, h = clamp(h0, add(min(mean.sub(spread), now)), add(max(mean.add(spread), now)));
     const seen = hist.x.greaterThan(0).and(hist.y.greaterThan(0)).and(hist.x.lessThan(1)).and(hist.y.lessThan(1)).and(u.fresh.lessThan(.5)), a = select(seen, max(mix(float(.10), float(.035), still).add(best.mul(mix(float(.12), float(.05), still))), u.young), float(1));      // the first frames after a cut count equally, so no single noisy one lingers
     return vec4(mix(h, add(now), a), 1);
   })());
@@ -87,7 +102,7 @@ export function createFilm(g, scene, camera, sky, light, ground, gusts, weather)
   const whole = p => { const c = u.proj.mul(u.view).mul(vec4(p, 1)).toVar(), n = c.xy.div(c.w); return select(c.z.div(c.w).lessThan(depth.sample(vec2(n.x.mul(.5).add(.5), n.y.mul(-.5).add(.5))).level(0).r), float(1), float(0)); };
 
   const was = new THREE.Matrix4(), inv = new THREE.Matrix4(); let n = 0, scale = .5, outScale = 1, fresh = true, w = 0, h = 0, W = 0, H = 0, age = 0; const size = new THREE.Vector2(), o = { shafts: true, fog: true };
-  const resize = () => { R.getDrawingBufferSize(size); const a = Math.max(2, Math.round(size.x * scale)), b = Math.max(2, Math.round(size.y * scale)), c = Math.max(2, Math.round(size.x * outScale)), d = Math.max(2, Math.round(size.y * outScale)); if (a !== w || b !== h) { w = a; h = b; shot.setSize(w, h); rays.setSize(w >> 1, h >> 1); fogs.setSize(Math.max(2, w >> 2), Math.max(2, h >> 2)); u.size.value.set(w, h); } if (c !== W || d !== H) { W = c; H = d; past.forEach(t => t.setSize(W, H)); u.out.value.set(W, H); fresh = true; } };
+  const resize = () => { R.getDrawingBufferSize(size); const a = Math.max(2, Math.round(size.x * scale)), b = Math.max(2, Math.round(size.y * scale)), c = Math.max(2, Math.round(size.x * outScale)), d = Math.max(2, Math.round(size.y * outScale)); if (a !== w || b !== h) { w = a; h = b; shot.setSize(w, h); rays.setSize(w >> 1, h >> 1); fogs.setSize(Math.max(2, w >> 2), Math.max(2, h >> 2)); nook.setSize(Math.max(2, w >> 1), Math.max(2, h >> 1)); u.size.value.set(w, h); } if (c !== W || d !== H) { W = c; H = d; past.forEach(t => t.setSize(W, H)); u.out.value.set(W, H); fresh = true; } };
   return {
     u, o, overlay, film, inFront, whole, get scale() { return scale; }, set scale(v) { scale = v; }, get outScale() { return outScale; }, set outScale(v) { outScale = v; }, get size() { return [w, h, W, H]; }, cut() { fresh = true; }, now: () => past[1 - (n & 1)], shot, past,
     /** Where he stands now; the picture's memory follows him. */
@@ -99,6 +114,7 @@ export function createFilm(g, scene, camera, sky, light, ground, gusts, weather)
       camera.updateMatrixWorld(true); camera.clearViewOffset(); u.prevView.value.copy(camera.userData.view ?? camera.matrixWorldInverse); u.prevProj.value.copy(camera.userData.proj ?? camera.projectionMatrix); (camera.userData.view ??= new THREE.Matrix4()).copy(camera.matrixWorldInverse); (camera.userData.proj ??= new THREE.Matrix4()).copy(camera.projectionMatrix); u.proj.value.copy(camera.projectionMatrix); u.view.value.copy(camera.matrixWorldInverse); u.world.value.copy(camera.matrixWorld); u.eye.value.copy(camera.position);
       camera.setViewOffset(w, h, jx, jy, w, h); u.invProj.value.copy(camera.projectionMatrixInverse);
       R.setRenderTarget(shot); R.render(scene, camera); camera.clearViewOffset();
+      R.setRenderTarget(nook); nookPass.render(R);
       if (o.fog) { R.setRenderTarget(fogs); fogPass.render(R); } else if (o.fogWas !== o.fog) { R.setRenderTarget(fogs); R.setClearColor(0, 0); R.clear(); } o.fogWas = o.fog;
       if (o.shafts) { R.setRenderTarget(rays); shaftPass.render(R); } else if (o.was !== o.shafts) { R.setRenderTarget(rays); R.setClearColor(0, 1); R.clear(); } o.was = o.shafts;
       old.value = past[n & 1].texture; done.value = past[1 - (n & 1)].texture; R.setRenderTarget(past[1 - (n & 1)]); gather.render(R);

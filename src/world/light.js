@@ -2,6 +2,7 @@
 import * as THREE from 'three/webgpu';
 import { Fn, vec2, vec3, vec4, uv, float, int, texture, texture3D, mix, max, min, abs, dot, clamp, sqrt, smoothstep, step, normalize, sin, cos, select, exp, time, screenCoordinate, If } from 'three/tsl';
 import { uniform, uniformArray } from '../shared.js';
+import { createLamps } from './lamps.js';
 
 const TOP = 1.2, HALF = 176, SIZE = 2048;
 export async function createLight(g, sky, names = ['sunset', 'night']) {
@@ -31,7 +32,7 @@ export async function createLight(g, sky, names = ['sunset', 'night']) {
     draw() { const r = g.renderer, was = r.getRenderTarget(); r.setRenderTarget(target); r.render(casters, cam); r.setRenderTarget(was); const z = g.gpu ? [1, 0] : [.5, .5]; u.shadowMat.value.set(.5, 0, 0, .5, 0, -.5, 0, .5, 0, 0, z[0], z[1], 0, 0, 0, 1).multiply(cam.projectionMatrix).multiply(cam.matrixWorldInverse); shadow.version++; },
   };
   const noise = Fn(() => { return screenCoordinate.xy.add(u.frame.mul(5.588238)).dot(vec2(.06711056, .00583715)).fract().mul(52.9829189).fract(); });      // the pattern also slides from frame to frame, so it never weaves a cloth over the snow
-  const look = c => texture(depth, c.xy).compare(c.z).r;
+  const look = c => texture(depth, c.xy).compare(c.z).r, lamps = createLamps(noise, g.gpu);
   // sun reaching a point near the viewer: eight looks around it, turned every frame and averaged over time
   const live = Fn(([p, nl, wide]) => {
     const c = u.shadowMat.mul(vec4(p.add(u.sunDir.mul(.02)), 1)).xyz.toVar(); c.z.subAssign(float(.00022).add(float(.0009).mul(float(1).sub(nl))));
@@ -84,13 +85,13 @@ export async function createLight(g, sky, names = ['sunset', 'night']) {
   const ground = (xz, fine) => { const c = fine ? xz.sub(vec2(near[0], near[1])).div(vec2(near[2] - near[0], near[3] - near[1])) : xz.add(HALF + .5).div(353), t = texture(fine ? nearMap : groundMap, c); return vec4(t.rgb.mul(t.rgb).mul(TOP).mul(u.ambient).add(vec3(.86, 1, 1.12).mul(u.fill)), t.a); };
 
   // --- one material response for everything: soft light + sun + a sheen for rough or wet things ------
-  /** albedo, normal, view (towards the eye), sun 0..1, soft light; thin = light that comes through (leaves). */
-  const shade = ({ albedo, n, v, sun, soft, rough = float(.8), spec = float(.04), thin = null, ao = float(1), gloss = null }) => {
+  /** p: where it is (then lamps and fires reach it too); albedo, normal, view (towards the eye), sun 0..1, soft light; thin = light that comes through (leaves). */
+  const shade = ({ p = null, albedo, n, v, sun, soft, rough = float(.8), spec = float(.04), thin = null, ao = float(1), gloss = null }) => {
     const L = u.sunDir, nl = dot(n, L), h = normalize(L.add(v)), nh = max(dot(n, h), 0), a2 = rough.mul(rough).max(.03), k = nh.mul(nh).mul(a2.mul(a2).sub(1)).add(1), D = a2.mul(a2).div(k.mul(k)), f = spec.add(float(1).sub(spec).mul(float(1).sub(max(dot(v, h), 0)).pow(5)));
     let direct = albedo.mul(max(nl, 0)).add(D.mul(f).mul(gloss ?? float(1)).mul(.25).mul(max(nl, 0)).div(max(dot(n, v), .25)));
     if (thin) { const through = max(dot(v.negate(), L), 0).pow(4).mul(1.6).add(.55); direct = direct.add(albedo.mul(thin).mul(max(nl.negate(), 0).mul(.75).add(.18)).mul(through)); }
     const rim = float(1).sub(max(dot(n, v), 0)).pow(4).mul(float(1).sub(rough)).mul(.5).add(spec); // sky seen in the surface at a low angle
-    return direct.mul(u.sun).mul(sun).add(soft.mul(albedo.add(rim)).mul(ao));
+    const day = direct.mul(u.sun).mul(sun).add(soft.mul(albedo.add(rim)).mul(ao)); return p ? day.add(lamps.on({ p, n, v, albedo, rough, spec, thin, ao })) : day;
   };
-  return { u, dir, info, near, clock, blend, step: step3, shadow, own, others, contact, look, sunAt, sunFrom, sunBaked, bright, daylight, airAt, ambient, ground, shade, noise };
+  return { u, lamps, dir, info, near, clock, blend, step: step3, shadow, own, others, contact, look, sunAt, sunFrom, sunBaked, bright, daylight, airAt, ambient, ground, shade, noise };
 }

@@ -1,0 +1,27 @@
+{
+ "note": "Set by hand: lantern posts [x, z, turn in degrees], fires [x, z], and which windows of each farmhouse are lit (groups along its front: 0 middle left, 1 middle right, 2 left end, 3 right end)",
+ "posts": [
+  [ 71, 46.5, 200],
+  [ 58.5, 43.5, 20],
+  [ 88.6, 40.6, 120],
+  [ 96.5, 44.2, 250],
+  [ 103, 39.2, 30],
+  [ 92.5, 27.5, 80],
+  [ 111, 44.5, 300],
+  [ 90.5, 68, 160],
+  [ 43, 41, 340],
+  [ 24, 32.5, 60],
+  [ 5, 28.6, 10],
+  [ -95.5, 40.5, 60],
+  [ 120.5, 57, 210]
+ ],
+ "fires": [
+  [ 91.6, 46.8]
+ ],
+ "windows": [
+  [ 0, 1, 2, 3],
+  [ 0, 3],
+  [ 1, 2],
+  [ 0, 1, 3]
+ ]
+}

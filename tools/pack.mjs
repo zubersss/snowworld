@@ -63,7 +63,8 @@ const mesh = async list => {
     await io.write(`${out}/mesh/${n}.glb`, doc); console.log('mesh', n, (fs.statSync(`${out}/mesh/${n}.glb`).size / 1024).toFixed(0) + ' KB');
   }
 };
-jobs.meshes_a = () => mesh(['hero', 'oak', 'land']); jobs.meshes_b = () => mesh(['ash', 'maple', 'fir', 'fir2', 'bush', 'shrub', 'fern', 'grass', 'litter', 'stones', 'deadwood', 'relics', 'houses']);
-for (const n of ['hero', 'oak', 'ash', 'maple', 'deadwood', 'relics', 'fern', 'bush', 'shrub', 'grass', 'litter', 'fir', 'fir2', 'houses', 'stones', 'land']) jobs['mesh_' + n] = () => mesh([n]);
+for (const [n, id] of [['lantern', 'wooden_lantern_01'], ['pit', 'stone_fire_pit']]) jobs[n] = async () => { await ktx(n + '_a', await image(1024, plusRough, M(id, id + '_diff_2k'), M(id, id + '_arm_2k')), { srgb: true, uastc: true }); await ktx(n + '_n', await image(1024, normalRoughAo, M(id, id + '_nor_gl_2k'), M(id, id + '_arm_2k')), { uastc: true }); };
+jobs.meshes_a = () => mesh(['hero', 'oak', 'land']); jobs.meshes_b = () => mesh(['ash', 'maple', 'fir', 'fir2', 'bush', 'shrub', 'fern', 'grass', 'litter', 'stones', 'deadwood', 'relics', 'lamps', 'houses']);
+for (const n of ['hero', 'oak', 'ash', 'maple', 'deadwood', 'relics', 'lamps', 'fern', 'bush', 'shrub', 'grass', 'litter', 'fir', 'fir2', 'houses', 'stones', 'land']) jobs['mesh_' + n] = () => mesh([n]);
 if (only === '--list') console.log(Object.keys(jobs).filter(k => !k.startsWith('mesh_')).join('\n'));
 else for (const [k, f] of Object.entries(jobs)) if (!only || only === k) await f();

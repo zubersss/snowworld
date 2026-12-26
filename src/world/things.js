@@ -20,16 +20,27 @@ const KINDS = {
   root0: small('deadwood', 'root0_{l}', 'root', [10, 24, 60, 190], { cast: true, stone: true, sink: .05, r: 2 }), root1: small('deadwood', 'root1_{l}', 'root', [10, 24, 60, 190], { cast: true, stone: true, sink: .05, r: 2 }),
   ...Object.fromEntries([0, 1].map(v => ['shrub' + v, small('shrub', `shrub${v}_{l}`, 'ash', [16, 34, 70, 140], { cast: true, red: true, r: 1.6, h: 2.2 })])),
   idol: small('relics', 'idol_{l}', 'idol', [14, 34, 90, F], { cast: true, stone: true, sink: .3, r: .6, h: 2.8 }), raven: small('relics', 'raven_{l}', 'raven', [9, 26, 60, 200], { cast: true, stone: true, bare: true, sink: 0, r: .5, h: .6 }),
+  post: small('lamps', 'post_{l}', 'stick', [9, 24, 60, 170], { cast: true, stone: true, sink: 0, r: .8, h: 2.6 }), lantern: small('lamps', 'lantern_{l}', 'lantern', [7, 18, 46, 260], { stone: true, bare: 1, sink: 0, r: .5, h: .6, lamp: 1 }), pit: small('lamps', 'pit_{l}', 'pit', [9, 24, 60, 170], { stone: true, sink: 0, r: 1, h: .5 }), burnt: small('lamps', 'burnt_{l}', 'stick', [8, 20, 50, 120], { stone: true, bare: 1, sink: 0, r: .6, h: .5, lamp: 2 }),
   stump: small('deadwood', 'stump0_{l}', 'stump', [10, 24, 60, 190], { cast: true, stone: true, sink: .05, r: 2 }),
   tussock: small('grass', 'tussock{l}', 'tussock', [6, 13, 28, 75], { cast: true, thin: .5, grass: true }), tuft: small('grass', 'tuft{l}', 'tuft', [5, 10, 20, 42], { thin: .5, grass: true }),
 };
 const LACED = ['hero', 'oak', 'ash', 'maple'], LAYER = ['oak', 'ash', 'maple', 'fir', 'fir2'];
 
 export async function createThings(g, scene, sky, light, ground, gusts, weather) {
-  const [place, spots, pictures, picA, picN] = await Promise.all([g.json('assets/scene/place.json'), g.bin('assets/scene/place.bin'), g.json('assets/scene/pictures.json'), g.tex('pic_a', { srgb: true, repeat: false }), g.tex('pic_n', { repeat: false })]);
-  const S = new Float32Array(spots), files = [...new Set(Object.values(KINDS).map(k => k.file).concat('houses'))], M = Object.fromEntries(await Promise.all(files.map(async f => [f, await g.mesh(f)]))), texOf = {};
+  const [dress, place, spots, pictures, picA, picN] = await Promise.all([g.json('assets/scene/dress.json'), g.json('assets/scene/place.json'), g.bin('assets/scene/place.bin'), g.json('assets/scene/pictures.json'), g.tex('pic_a', { srgb: true, repeat: false }), g.tex('pic_n', { repeat: false })]);
+  // lanterns on their posts, fires and lit windows are set by hand and join the lists here
+  const HANG = [.582, 2.339, .004], extra = []; let S = new Float32Array(spots);
+  {
+    const put = (kind, rows) => { place.items[kind] = [(S.length + extra.length) / 6, rows.length]; for (const r of rows) extra.push(...r); }, at = ([x, z, turn = 0], i) => [x, ground.height(x, z), z, turn * Math.PI / 180, 1, (i * .37) % 1], P = dress.posts.map(at), F = dress.fires.map(at), L = P.map(([x, y, z, a, s, t]) => [x + HANG[0] * Math.cos(a) + HANG[2] * Math.sin(a), y + HANG[1], z + HANG[2] * Math.cos(a) - HANG[0] * Math.sin(a), a, s, t]);
+    put('post', P); put('lantern', L); put('pit', F); put('burnt', F); const all = new Float32Array(S.length + extra.length); all.set(S); all.set(extra, S.length); S = all;
+    for (const [x, y, z, , , s] of L) light.lamps.fix({ x, y: y - .36, z, r: 5.6, g: 2.1, b: .56, reach: 18, size: .09, restless: .16, seed: s * 40 });
+    for (const [x, y, z] of F) light.lamps.fix({ x, y: y + .62, z, r: 21, g: 7.6, b: 1.7, reach: 30, size: .32, restless: 1, fire: true });
+    const WIN = [[-1.9, 1.9, 4.6], [4.7, 1.9, 4.6], [-6.4, 1.6, 4.5], [7.5, 1.4, 4.4]];      // each lit group of windows throws one broad light out over the snow before the house
+    dress.windows.forEach((w, i) => { const h = place.houses[i], a = -h.turn * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); for (const k of w) { const [X, Y, Z] = WIN[k].map((v, j) => v * h.scale[j]); light.lamps.fix({ x: h.at[0] + X * c + Z * s, y: h.y + Y, z: h.at[1] + Z * c - X * s, r: 6.2, g: 2.4, b: .66, reach: 18, size: .5, restless: .05, aim: [s, -.12, c, .75] }); } });
+  }
+  const files = [...new Set(Object.values(KINDS).map(k => k.file).concat('houses'))], M = Object.fromEntries(await Promise.all(files.map(async f => [f, await g.mesh(f)]))), texOf = {};
   await Promise.all([...new Set(Object.values(KINDS).map(k => k.tex).filter(Boolean).concat('leaf', 'house', 'needles', 'lace'))].map(async t => { const n = !['leaf', 'needles', 'lace', 'house', 'tussock', 'tuft', 'fern'].includes(t); texOf[t] = [await g.tex(['leaf', 'needles', 'lace'].includes(t) ? t : t + '_a', { srgb: true }), n ? await g.tex(t + '_n') : null]; }));
-  const u = { wind: uniform(1), leafWarm: uniform(1), lace: uniform(.15), bare: uniform(.3), pale: uniform(0), hair: uniform(.42), lod: 1, man: uniform(new THREE.Vector4(1e6, 0, 0, .7)) }, stuck = uniform(.62);   // stuck: snow the wind has pressed against the stems
+  const u = { wind: uniform(1), lamps: uniform(1), lace: uniform(.15), bare: uniform(.3), pale: uniform(0), hair: uniform(.42), lod: 1, man: uniform(new THREE.Vector4(1e6, 0, 0, .7)) }, stuck = uniform(.62);   // stuck: snow the wind has pressed against the stems
 
   // --- shared vertex work --------------------------------------------------------------------------
   const iA = attribute('spot', 'vec4'), iB = attribute('look', 'vec4');
@@ -51,7 +62,7 @@ export async function createThings(g, scene, sky, light, ground, gusts, weather)
   // --- materials: one recipe per surface, used by every level --------------------------------------
   const made = new Map(), snowy = sun => ground.RIME.mul(mix(vec3(.99, 1.06, 1.13), vec3(1.16, 1.11, 1.01), sun));      // snow is cream where the sun is, blue where it is not
   const material = (kind, part) => {
-    const k = KINDS[kind], lace = part === 'leaf' && LACED.includes(k.tex), key = [part === 'leaf' ? (k.tex === 'fir' ? 'needle' : lace ? 'lace' : 'leaf') : k.tex ?? 'twig', k.file === 'bush', k.flat, k.red, part === 'wood' && k.file.startsWith('fir')].join(); if (made.has(key)) return made.get(key);
+    const k = KINDS[kind], lace = part === 'leaf' && LACED.includes(k.tex), key = [part === 'leaf' ? (k.tex === 'fir' ? 'needle' : lace ? 'lace' : 'leaf') : k.tex ?? 'twig', k.file === 'bush', k.flat, k.red, k.lamp, part === 'wood' && k.file.startsWith('fir')].join(); if (made.has(key)) return made.get(key);
     const leaf = part === 'leaf' || k.tex === 'leaf', fir = part === 'leaf' && k.tex === 'fir', m = new THREE.MeshBasicNodeMaterial({ fog: false, side: leaf || k.grass || k.thin ? THREE.DoubleSide : THREE.FrontSide });
     const stem = part === 'wood' || k.red, bend = leaf || stem ? (k.file === 'bush' ? .07 : .12) : k.grass ? .10 : k.tex === 'fern' ? .06 : 0, V = vertex(bend, leaf && !fir && !lace && !k.flat ? .3 : 0, stem), p = varying(V.pos), nv = varying(V.nor), cv = varying(V.c), E = lamps(V.pos, iA.y), tone = varying(iB.y); m.positionNode = V.pos;
     m.colorNode = Fn(() => {
@@ -71,7 +82,11 @@ export async function createThings(g, scene, sky, light, ground, gusts, weather)
       // frost: caps on stones, a pale line along the top of every branch, a dusting on leaves and needles
       const f = (fir ? smoothstep(.98, 1.44, high.add(n.y.mul(.42))).mul(cv.r.mul(.7).add(.3)).mul(tone.mul(.35).add(.6)) : k.flat ? smoothstep(.35, 1, fract(cv.b.mul(5.7).add(tone))).mul(.5) : lace ? float(0) : leaf ? smoothstep(.1, 1, fract(cv.b.mul(5.7).add(tone.mul(3)))).mul(.8) : k.tex === 'fern' ? high.mul(.22) : k.grass ? high.mul(.30).add(.05) : k.bare ? float(0) : k.tex === 'stick' ? smoothstep(.15, .6, n.y) : k.stone ? max(smoothstep(.55, .95, n.y.add(high.sub(.4).mul(.35))).mul(.80), lies) : max(max(smoothstep(.42, .80, n.y.add(high.sub(.3).mul(.25))), stuck.mul(k.tex === 'hero' ? .85 : k.red ? 0 : .30).mul(smoothstep(.62, .80, dot(n, vec3(-.62, .10, -.78)).add(high.sub(.35).mul(1.5))))), lies)).mul(ground.u.frost).mul(E.sun.mul(-.2).add(1)); albedo = mix(albedo, snowy(E.sun), f); if (!leaf) ao = mix(ao, float(1), f.mul(.6)); rough = mix(rough, float(.6), f);
       const nl = dot(n, light.u.sunDir), sun = light.sunAt(p, leaf || k.grass || k.thin ? max(abs(nl), .1) : max(nl, 0), float(leaf || k.grass ? 1.3 : 1), E.sun).mul(fir ? smoothstep(.12, .72, cv.r).mul(.8).add(.2) : 1), soft = light.ambient(E, n);
-      return vec4(light.shade({ albedo, n, v, sun, soft, rough, spec, thin, ao }), cover);
+      if (k.lamp) { // glowing glass, or embers
+        const lit = float(1).sub(cv.a), fire = k.lamp === 2, beat = sin(time.mul(fire ? 5.1 : 9.7).add(tone.mul(40))).mul(.10).add(sin(time.mul(fire ? 3.3 : 14.3).add(p.x.mul(fire ? 23 : 0)).add(p.z.mul(fire ? 19 : 0))).mul(fire ? .35 : .05)).add(1), body = light.shade({ p, albedo: fire ? albedo.mul(mix(float(1), float(.10), lit)) : mix(albedo, vec3(.10, .07, .05), lit), n, v, sun, soft, rough, spec, ao });
+        return vec4(body.add((fire ? vec3(3.6, .72, .10).mul(lit.mul(lit)).mul(smoothstep(.25, .8, fract(sin(p.x.mul(37).add(p.y.mul(29)).add(p.z.mul(41))).mul(1.7)).add(lit.mul(.4)))) : vec3(5.2, 2.75, .95).mul(lit)).mul(beat).mul(u.lamps)), cover);
+      }
+      return vec4(light.shade({ p, albedo, n, v, sun, soft, rough, spec, thin, ao }), cover);
     })();
     const c = m.colorNode; m.colorNode = vec4(ground.hazed(V.pos, c.rgb), c.a); if (fir || lace || k.tex === 'fern') m.alphaTestNode = mix(.22, .78, light.noise()).add(veil(V.pos).mul(.85)); else if (part === 'wood' && k.file.startsWith('fir')) m.alphaTestNode = veil(V.pos).mul(1.3).sub(light.noise().mul(.3)).max(step(.98, cv.b).mul(step(float(1).sub(uv().x.mul(2).sub(1).abs()).min(uv().y.oneMinus().mul(4)), sin(p.x.mul(14).add(p.z.mul(9)).add(p.y.mul(7)).add(sin(p.z.mul(11)).mul(1.4))).mul(.17).add(sin(p.x.mul(31).sub(p.z.mul(37)).add(sin(p.x.mul(19)))).mul(.13)).add(.36))).mul(1.5)); m.name = key; made.set(key, m); return m;      // the snow on the boughs ends in ragged edges
   };
@@ -129,8 +144,9 @@ export async function createThings(g, scene, sky, light, ground, gusts, weather)
       const o = M.houses[h.kind + l], pos = turn(positionGeometry.mul(fit.w).add(fit.xyz).mul(sc), a.w).add(a.xyz), nor = varying(turn(normalGeometry.div(sc), a.w)), p = varying(pos), c = varying(attribute('color', 'vec4')), E = lamps(pos, a.y), m = new THREE.MeshBasicNodeMaterial({ fog: false, side: THREE.DoubleSide }); m.positionNode = pos;
       m.colorNode = Fn(() => {
         const n = normalize(nor), v = normalize(cameraPosition.sub(p)), t = tex(texOf.house[0]).rgb, thatch = c.g, wall = float(1).sub(thatch), l = dot(t, vec3(.3, .59, .11)); let al = mix(tint(t, .72, vec3(1.0, .95, .95)), tint(t, .85, vec3(1.08, .92, .80)), thatch); const f = smoothstep(.16, .42, n.y.add(l.sub(.3).mul(.25))).mul(.95); al = mix(al, ground.RIME, f);
-        const nl = max(dot(n, light.u.sunDir), 0), body = light.shade({ albedo: al, n, v, sun: light.sunAt(p, nl, float(1), E.sun), soft: light.ambient(E, n), rough: float(.9), ao: c.r });
-        return body.add(vec3(1.0, .52, .20).mul(u.leafWarm).mul(h === place.houses[0] ? 1 : 0).mul(wall).mul(smoothstep(.055, .02, l)).mul(smoothstep(.6, 1.0, p.y.sub(a.y))).mul(smoothstep(2.6, 2.2, p.y.sub(a.y))).mul(5.2));                                    // lamps behind the small windows
+        const nl = max(dot(n, light.u.sunDir), 0), body = light.shade({ p, albedo: al, n, v, sun: light.sunAt(p, nl, float(1), E.sun), soft: light.ambient(E, n), rough: float(.9), ao: c.r });
+        const room = positionGeometry.x.mul(fit.w).add(fit.x), here = varying(room), WX = [[-3.3, -.4], [3.3, 6.1], [-8.6, -4.6], [6.4, 8.8]], some = (dress.windows[place.houses.indexOf(h)] ?? []).reduce((s, k) => max(s, step(WX[k][0], here).mul(step(here, WX[k][1])).mul(k > 1 ? .30 : 1)), float(0));
+        return body.add(vec3(1.0, .50, .17).mul(u.lamps).mul(some).mul(wall).mul(smoothstep(.055, .02, l)).mul(smoothstep(.6, 1.0, p.y.sub(a.y))).mul(smoothstep(2.6, 2.2, p.y.sub(a.y))).mul(5.2));                                    // lamps behind the small windows
       })();
       m.colorNode = ground.hazed(pos, m.colorNode); const q = new THREE.Mesh(o.geometry, m); q.userData.fit = fitOf(o); q.frustumCulled = false; q.matrixAutoUpdate = false; q.renderOrder = 40; q.visible = false; scene.add(q); group.push(q);
       if (l === 2) { const s = new THREE.MeshBasicNodeMaterial({ colorWrite: false, side: THREE.DoubleSide }); s.positionNode = pos; const w = new THREE.Mesh(o.geometry, s); w.userData.fit = fitOf(o); w.frustumCulled = false; w.matrixAutoUpdate = false; light.shadow.casters.add(w); }

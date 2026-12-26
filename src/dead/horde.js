@@ -155,7 +155,7 @@ export function createHorde({ skins, lib, ground, solids, weather, gusts, water,
     if (wait < 0) { wait = range(5, 11); if (day) { if (up.length < want) bring('trunk', s); return; } if (up.length < want) { const r = R(), foggy = mist > .42 || night > .5, wraiths = up.filter(b => b.kind === WRAITH).length; if (r < .24 && foggy && wraiths < (night > .8 && long > .4 ? 2 : 1)) bring('mist', s); else if (r < .24 + .30 * Math.max(night, long, S.alarm) && S.t > 50 && !up.some(b => b.kind === RUNNER)) bring('quick', s); else if (r < .75) bring('trunk', s) ?? bring('open', s); else bring('open', s); } if (traps < 2) { if (ground.riverDist(s.x, s.z) < 17) { if (R() < .3) bring('river', s); } else if (R() < .07) bring('snow', s); } }      // out of the ground: seldom
   }
   const CLOSE = new Set(['hold', 'maul', 'leap', 'snatch', 'buried', 'wet', 'thrown', 'broken']), order = (a, b) => a.near - b.near;
-  Object.assign(S, {
+  const seen = []; Object.assign(S, {
     make, bring, shove, set, emerge, rigs,
     /** a set of them round a place, for the speed test and for getting their shaders ready: how far each stands, and which kind */
     ring(x, z, yaw, far, state = 'still') { S.want = 0; far.forEach((d, i) => { const a = yaw + ((i * .618) % 1 - .5) * 1.5; make(i % 4, x + Math.sin(a) * d, z + Math.cos(a) * d, a + Math.PI, state); }); },
@@ -166,7 +166,7 @@ export function createHorde({ skins, lib, ground, solids, weather, gusts, water,
       all.sort(order);
     },
     /** the bodies to draw now */
-    draw() { const c = camera.position; seen.length = 0; for (const b of all) if (!b.hide) { b.eye = len(b.fig.x - c.x, b.fig.z - c.z); seen.push(b); } skins.draw(seen, c.x + D.x * 13, c.z + D.z * 13); film.others(seen); },
-  }); const seen = [];
+    shown: seen, draw() { const c = camera.position; seen.length = 0; for (const b of all) if (!b.hide) { b.x = b.fig.x; b.z = b.fig.z; b.r = .24; b.top = b.floor + (/down|sleep|buried|broken/.test(b.state) ? .35 : 1.7); b.eye = len(b.fig.x - c.x, b.fig.z - c.z); seen.push(b); } skins.draw(seen, c.x + D.x * 13, c.z + D.z * 13); film.others(seen); },
+  });
   return S;
 }
