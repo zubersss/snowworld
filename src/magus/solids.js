@@ -1,12 +1,20 @@
 // What he cannot walk through: trunks, stones, stumps, the carved post and the houses, measured from the models themselves.
 import { len } from '../len.js';
 export function createSolids(things, ground) {
-  const S = things.spots, cells = new Map(), key = (x, z) => (Math.floor(x / 4) + 500) * 1000 + Math.floor(z / 4) + 500, add = o => { for (let i = Math.floor((o.x - o.r - .5) / 4); i <= Math.floor((o.x + o.r + .5) / 4); i++) for (let j = Math.floor((o.z - o.r - .5) / 4); j <= Math.floor((o.z + o.r + .5) / 4); j++) { const k = (i + 500) * 1000 + j + 500; (cells.get(k) ?? cells.set(k, []).get(k)).push(o); } };
+  const S = things.spots, cells = new Map(), key = (x, z) => (Math.floor(x / 4) + 500) * 1000 + Math.floor(z / 4) + 500, add = o => { const e = Math.max(o.r, o.wide ?? 0) + .5; for (let i = Math.floor((o.x - e) / 4); i <= Math.floor((o.x + e) / 4); i++) for (let j = Math.floor((o.z - e) / 4); j <= Math.floor((o.z + e) / 4); j++) { const k = (i + 500) * 1000 + j + 500; (cells.get(k) ?? cells.set(k, []).get(k)).push(o); } };
+  /** the stems of a tree at rising heights, as [x, z, radius, from, to]: a leaning or forked trunk is not one post */
+  const stemsOf = (g, f, sink) => {
+    const out = []; for (let lo = .9; lo < 3.7; lo += .7) {
+      const P = []; for (let i = 0; i < g.count; i++) { const y = g.getY(i) * f.w + f.y - sink; if (y > lo - .1 && y < lo + .8) P.push([g.getX(i) * f.w + f.x, g.getZ(i) * f.w + f.z]); } const left = new Set(P.keys());
+      while (left.size) { const first = left.values().next().value, group = [first]; left.delete(first); for (let n = 0; n < group.length; n++) for (const j of left) if (len(P[j][0] - P[group[n]][0], P[j][1] - P[group[n]][1]) < .20) { group.push(j); left.delete(j); }
+        if (group.length < 6) continue; let x = 0, z = 0; for (const i of group) { x += P[i][0]; z += P[i][1]; } x /= group.length; z /= group.length; const d = group.map(i => len(P[i][0] - x, P[i][1] - z)).sort((a, b) => a - b), r = d[Math.floor(d.length * .6)]; if (r > .07 && r < .9) out.push([x, z, r, lo, lo + .7]); }
+    } return out;
+  };
   for (const L of things.lists) {
     const { kind, k } = L, tree = k.parts.length > 1 && k.file !== 'bush'; if (!tree && !/^(rock|stump|idol|root)/.test(kind)) continue;
     const m = L.level[1].meshes[0], g = m.geometry.attributes.position, f = m.userData.fit, X = [], lo = tree ? .5 : .25, hi = tree ? 1.7 : 1.1; for (let i = 0; i < g.count; i++) { const y = g.getY(i) * f.w + f.y - k.sink; if (y > lo && y < hi) X.push([g.getX(i) * f.w + f.x, g.getZ(i) * f.w + f.z]); } if (X.length < 3) continue;
-    const mid = a => [...a].sort((p, q) => p - q)[a.length >> 1], cx = mid(X.map(p => p[0])), cz = mid(X.map(p => p[1])), d = X.map(p => len(p[0] - cx, p[1] - cz)).sort((p, q) => p - q), r = tree ? d[d.length >> 1] : d[Math.floor(d.length * .8)], top = tree ? 6 : k.h * .9;
-    for (let i = L.from; i < L.from + L.n; i++) { const j = i * 6, s = S[j + 4], a = S[j + 3], c = Math.cos(a), n = Math.sin(a); if (r * s < .06) continue; add({ i, bole: Math.max(r * s, /^fir/.test(kind) ? 1.2 * s : 0), x: S[j] + (cx * c + cz * n) * s, z: S[j + 2] + (cz * c - cx * n) * s, r: Math.max(r * s, /^fir/.test(kind) ? 1.9 * s : 0), top: S[j + 1] + top * s }); }
+    const mid = a => [...a].sort((p, q) => p - q)[a.length >> 1], cx = mid(X.map(p => p[0])), cz = mid(X.map(p => p[1])), d = X.map(p => len(p[0] - cx, p[1] - cz)).sort((p, q) => p - q), r = tree ? d[d.length >> 1] : d[Math.floor(d.length * .8)], top = tree ? 6 : k.h * .9, stems = tree && !/^fir/.test(kind) ? stemsOf(g, f, k.sink) : null;
+    for (let i = L.from; i < L.from + L.n; i++) { const j = i * 6, s = S[j + 4], a = S[j + 3], c = Math.cos(a), n = Math.sin(a); if (r * s < .06) continue; add({ i, bole: Math.max(r * s, /^fir/.test(kind) ? 1.2 * s : 0), x: S[j] + (cx * c + cz * n) * s, z: S[j + 2] + (cz * c - cx * n) * s, r: Math.max(r * s, /^fir/.test(kind) ? 1.9 * s : 0), top: S[j + 1] + top * s, ...(stems?.length ? { wide: Math.max(...stems.map(q => len(q[0] - cx, q[1] - cz) + q[2])) * s, stems: stems.map(q => [S[j] + (q[0] * c + q[1] * n) * s, S[j + 2] + (q[1] * c - q[0] * n) * s, q[2] * s, S[j + 1] + q[3] * s, S[j + 1] + q[4] * s]) } : null) }); }
   }
   const own = new Map(), rest = new Map(); for (const list of cells.values()) for (const o of list) if (/^rock/.test(things.lists.find(L => o.i >= L.from && o.i < L.from + L.n)?.kind)) { if (!own.has(o.i)) own.set(o.i, { ...o, x: o.x, z: o.z, home: things.homeOf(o.i) }); }
   const drop = i => { for (const list of cells.values()) { const k = list.findIndex(o => o.i === i); if (k >= 0) list.splice(k, 1); } };
@@ -28,7 +36,7 @@ export function createSolids(things, ground) {
       const dx = bx - ax, dy = by - ay, dz = bz - az, A = dx * dx + dz * dz || 1e-6, seen = new Set(); let best = 1;
       for (let i = 1; i <= 14; i++) {
         const t = i / 14, x = ax + dx * t, y = ay + dy * t, z = az + dz * t; if (t < best && y < ground.height(x, z) + .28) best = (i - 1) / 14;
-        for (const o of near(x, z)) { if (seen.has(o)) continue; seen.add(o); const ox = ax - o.x, oz = az - o.z, r = o.r + .24, B = ox * dx + oz * dz, C = ox * ox + oz * oz - r * r, q = B * B - A * C; if (C <= 0 || q <= 0 || B >= 0) continue; const e = (-B - Math.sqrt(q)) / A; if (e < best && ay + dy * e < o.top) best = e; }
+        for (const o of near(x, z)) { if (seen.has(o)) continue; seen.add(o); if (o.stems) { for (const q of o.stems) { const ox = ax - q[0], oz = az - q[1], r = q[2] + .22, B = ox * dx + oz * dz, C = ox * ox + oz * oz - r * r, D = B * B - A * C; if (C <= 0 || D <= 0 || B >= 0) continue; const e = (-B - Math.sqrt(D)) / A, h = ay + dy * e; if (e < best && h > q[3] - .12 && h < q[4] + .12) best = e; } } const ox = ax - o.x, oz = az - o.z, r = o.r + .24, B = ox * dx + oz * dz, C = ox * ox + oz * oz - r * r, q = B * B - A * C; if (C <= 0 || q <= 0 || B >= 0) continue; const e = (-B - Math.sqrt(q)) / A; if (e < best && ay + dy * e < o.top) best = e; }
         for (const b of boxes) { const u = x - b.x, v = z - b.z; if (t < best && y < b.top && Math.abs(u * b.c + v * b.s) < b.w && Math.abs(v * b.c - u * b.s) < b.d) best = (i - 1) / 14; }
       }
       return Math.max(.2, best);
