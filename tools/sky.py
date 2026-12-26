@@ -27,7 +27,7 @@ ss = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 
 def ramp(x, stops): xs = [q[0] for q in stops]; cs = np.log(film.light([q[1] for q in stops])); return np.exp(np.stack([np.interp(x, xs, cs[:, i]) for i in range(3)], -1))      # stops are colours as they must appear on screen
 # per time of day: warm bands and cool bands by height above the skyline (screen colours read off the paintings), and the sun itself
 TIMES = dict(
-    sunset=dict(warm=[(0, (236, 224, 206)), (2.5, (231, 217, 202)), (5, (228, 211, 199)), (8, (224, 200, 193)), (13, (219, 191, 191)), (32, (198, 190, 206)), (90, (152, 168, 200))], cool=[(0, (228, 217, 204)), (2.5, (215, 206, 201)), (5, (209, 203, 205)), (8, (203, 200, 207)), (13, (196, 197, 208)), (32, (166, 178, 204)), (90, (138, 157, 194))],
+    sunset=dict(warm=[(0, (238, 225, 204)), (2.5, (237, 218, 199)), (5, (235, 208, 192)), (8, (231, 195, 187)), (13, (225, 183, 187)), (32, (206, 184, 205)), (90, (152, 168, 200))], cool=[(0, (230, 217, 203)), (2.5, (217, 206, 201)), (5, (207, 201, 206)), (8, (193, 196, 212)), (13, (183, 193, 213)), (32, (159, 176, 206)), (90, (138, 157, 194))],
         bands=[(-9, .2), (-2, .3), (-.9, -.7), (-.45, -.9), (-.1, .5), (.35, 1.3), (.75, .9), (1.15, -1.3), (1.7, -1.5), (2.2, .6), (3, 1.0), (4, -.4), (6, .3)], contrast=1.7, sun=[1, .93, .69], power=12.8, glow=.40,
         # across from the sun: the blue shadow of the earth low down, rose above it
         away=[(0, (186, 190, 210)), (2.5, (196, 191, 209)), (6, (212, 190, 200)), (11, (204, 184, 200)), (18, (178, 178, 204)), (34, (146, 162, 198)), (90, (112, 134, 182))], fan=True, soft=1.35, hue=[.89, .98, 1.13], **{'from': 86}),

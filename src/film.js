@@ -49,7 +49,7 @@ export function createFilm(g, scene, camera, sky, light, ground, gusts, weather)
     const dir = normalize(u.world.mul(vec4(getViewPosition(uv(), float(.5), u.invProj), 1)).xyz.sub(u.eye)).toVar(), q = sixteenth().toVar(), sum = float(0).toVar(), at4 = [];
     for (let k = 0; k < 4; k++) { const a = k ? FAR[k - 1] : 0, l = (FAR[k] - a) / 4; Loop(4, ({ i }) => {
       const at = u.eye.add(dir.mul(float(i).add(q).mul(l).add(a))).toVar(), c = light.u.shadowMat.mul(vec4(at, 1)).xyz.toVar(), e = max(abs(c.x.sub(.5)), abs(c.y.sub(.5))), s = float(0).toVar();
-      If(e.lessThan(.49), () => { s.assign(light.look(c)); }).Else(() => { s.assign(light.sunBaked(at, max(at.y.sub(texture(ground.heightTex, ground.mapUV(at.xz)).level(0).r), 0))); }); sum.addAssign(s.mul(l).mul(exp(max(at.y, 0).mul(-.018)))); }); at4.push(sum.toVar()); }
+      If(e.lessThan(.49), () => { s.assign(light.look(c)); }).Else(() => { s.assign(light.sunBaked(at, max(at.y.sub(texture(ground.heightTex, ground.mapUV(at.xz)).level(0).r), 0)).mul(k === 3 ? .3 : 1).add(k === 3 ? .5 : 0)); }); sum.addAssign(s.mul(l).mul(exp(max(at.y, 0).mul(-.018)))); }); at4.push(sum.toVar()); }
     return vec4(at4[0], at4[1], at4[2], at4[3]);
   })());
   /** How much lit air lies before something at distance d. */
