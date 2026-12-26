@@ -107,6 +107,16 @@ The night against the owner's night picture:
 - **Beat** (`src/governor.js`): 30 a second is the floor. With power to spare the picture grows first, then the beat goes to 40 or 60.
 - **Data**: what does not change is no longer sent to the chip in every frame (733 KB a frame before, 72 now), and the finishing passes go over in one piece.
 
+## Powers with a hand of their own (stage 9)
+
+- **One idea each**, and everything about a power follows from it: what it does, his gesture, its sign on the ground, its drawing and gauge on the button, its sound. The table is in [POWERS.md](POWERS.md).
+- **Second faces** (`src/powers/index.js`): `then` changes a button while something of his stands in the world; `either` puts two on one button, a tap and a hold.
+- **Gestures** (`src/magus/moves.js`, `body.js`): every button has a movement with a beginning, a hold and an end, laid over his walk by reaching with both arms. Taps answer at once; the hand catches up.
+- **Signs** (`tools/sigils.py`, `src/powers/sigil.js`): twelve drawings laid on the snow. What is gathered lights up stroke by stroke.
+- **Strands** (`src/powers/strands.js`): water, bark, wind and streams of leaves or sap that follow any curve, bent on the graphics chip.
+- **The sword** (`tools/blade.py`, `src/powers/blade.js`): an old estoc, scanned. It grows out of its grip into his hand.
+- **Clean edges**: what stands before a sign or a stroke covers it smoothly, and a cloud beside him is drawn wholly before or wholly behind him.
+
 ## Speed test
 
 About eight minutes: the chip is warmed up first, then each row is measured flat out (frames sent back to back, so the chip never rests): the view as shown, the magus running and casting, four picture sizes, three detail distances, and the view without one part at a time, night, thick mist, strong wind, the river bank with and without its mirror, the powers (whirlwind, falling water, a great fire, a fire whirl, a gathered mass, a black hole, a small sun), the lit yard at night, and four and ten of the dead around him. Five steady minutes of him running and casting at night with the dead after him, at 30 frames a second, follow (they cannot kill him there), with the governor free to trade picture size and detail. The opening view is about 1,450,000 triangles in 159 draw calls (his nearest level has 87,000 for the clothes).

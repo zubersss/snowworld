@@ -7,6 +7,7 @@ Everything is public domain or CC0, except the motion capture, which is free to 
 | The valley, 352 x 352 m plus its near hills | USGS 3DEP 1 m laser scan, Kickapoo River, Wisconsin | Public domain |
 | The hills beyond, to 14 km | USGS 3DEP 1/3 arc-second survey, tile n43w075, New York; turned and scaled so its ridges stand like the painted ones | Public domain |
 | Ground: fresh snow, thin snow, trodden snow, fallen leaves, river pebbles, cliff rock | Poly Haven textures | CC0 |
+| The sword (`antique_estoc`), converted by `tools/blade.py` | Poly Haven | CC0 |
 | Dusk sky (`qwantani_dusk_2_puresky`) and cloud pattern (`rocky_ridge_puresky`) | Poly Haven | CC0 |
 | Hero oak, oaks, ashes, maples (`island_tree_01/02`, `tree_small_02`, `jacaranda_tree` skeletons), spruces (`fir_tree_01`), ferns, shrubs, grasses, stones, stumps, roots, branches | Poly Haven models | CC0 |
 | Single leaves for the litter | ambientCG leaf sets | CC0 |

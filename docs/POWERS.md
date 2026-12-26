@@ -21,28 +21,27 @@ Later still the game became a survival run (see [GAME.md](GAME.md)) and nothing 
 How to cast, for all of them (the owner's later wish: up to three buttons per power, easy to use):
 
 - The right thumb only looks. Three buttons lie under it, and it may keep looking while it holds one.
-- **The big button** strikes at once, where he looks. Held, it keeps on: more frost, more bolts, a longer pour.
-- **The second** gathers while it is held (the ring round the button fills) and sends when let go.
-- **The third** works all round him, for when they are close.
-- The round button above them opens the twelve powers and the size. Its line shows how much strength he has left.
+- **Nearly every button has a second face.** Once its power stands in the world (a fog, a sun, a ridge of ice), the same button shows a new sign, and a tap then does something with what is already there. So a power is played in steps, not fired.
+- The signs on the ground, the drawing on the buttons, his gesture and the sound are its own for every power. What he holds shows on the big button: heat, water, sparks, stones, cuts, how well he is hidden, or which way the wind blows.
+- The round button above them opens the wheel with the twelve powers and the size. Its line shows how much strength he has left.
 - One of the dead near the middle of the view draws the aim to itself. A howl or a blow breaks off what he was gathering.
 - When one of the dead holds him: sweep the thumb or press the first two buttons to struggle; the third throws it off if he has the strength.
 - With a keyboard: 1 2 3, and Q E to change the power.
 
 | | Big button | Second | Third |
 |---|---|---|---|
-| Wind | Gust; held, a stream that grows to a storm wind | Whirlwind; let go, it walks where he looks for 12 s | Burst: throws everything round him back |
-| Fire | Flame; held, a lasting jet of fire | Fireball | Ring of fire |
-| Water | Pour: a falling column that fills hollows | Wave | Rain, up to a cloudburst |
-| Ice | Frost: they stiffen, then stand frozen; blows shatter them | Ice ridge that runs along the ground and stays as a wall | Freeze: everything round him, the river too |
-| Storm | Lightning on the tallest thing or on one of them; held, stroke on stroke | Thundercloud that rains, strikes and lives on | Ball lightning that stuns whoever comes near |
-| Mist | Fog that hides him | Mist figure: they go for it instead of him | Veil: they lose him |
-| Gravity | Slam; held, crushing weight | Throw: gathers stones and branches into one mass and throws it | Weightless ground; held long, a black hole |
-| Bloom | Roots that hold them | Thicket: a hedge that shuts a way | Healing: his wounds, burnt trees and grass |
-| Time | Stop: everything stands but him | Rewind: them, fires, broken and thrown things, and him | Slow, all round him |
-| Space | Long ground: ground that takes long to cross | Push away | Ring: no way in for a while |
-| Light | Sunbeam that burns them | Small sun | Round of day in the night (or of night in the day) |
-| Dash Cut | Dash of up to 7 m that cuts what is in the way | Long cut that flies ahead | Whirl cut |
+| **Wind** is led, never made | Gust; held, he draws a road through the air with his look, and what lies in it is carried along and thrown off its end | Whirlwind that keeps what it takes and walks where he looks; then *Scatter*: all of it flies out that way | Burst: he draws the air in, and gives it back |
+| **Fire** feeds | Flame; held still on one thing it goes from orange to white and burns narrower and farther | Fireball that drinks the fires around him; in flight, *Burst* breaks it into embers | Ring; then a tap *drives it out*, and holding draws it in to warm him and close his wounds a little |
+| **Water** he carries, as a ribbon round him; the river, rain or snow fill it | Pour: thrown; held, one long arc from his hand | Wave; then *Ebb* calls it back with all it took | Rain; then *Cloudburst*: the rest of it at one place |
+| **Ice** grows in arms of sixty degrees | Frost star; held, frost creeps to wherever he looks, over the river and up what stands there | Ice ridge; while ice stands, a tap is *Shatter*: it flies as splinters where he looks | Freeze: everything round him stands in ice |
+| **Storm** fills him with up to five sparks | Lightning; held, thin leaders feel for one target after another, and all are struck when he lets go | Thundercloud; then *Call down*: one great stroke | Ball lightning; *Loose* lets it go in all directions |
+| **Mist** lies | Fog in which the dead lose their way and fall upon each other; *Whisper* draws them to where he looks | A man of mist they go after; *Let go* bursts it among them | Veil: they lose him; *Step out*: those beside him cower |
+| **Gravity** holds | Slam; held, the whole place is in his fist and follows his look, and falls when he lets go | Throw: up to five stones go round him, a tap sends one; held, a great mass, or a ball of water over the river | Weightless ground; *Crush* pulls what floats into a knot; held, a black hole |
+| **Bloom** answers | Roots run from his foot to them and climb their legs; held, they carry what life is left back to him | Thicket; then *Thorns* | Healing, the stronger the more sap he has drawn |
+| **Time** goes round his wrist | Stop: the blows he strikes meanwhile hang there; *Go on*, and they land one after another | Rewind, for as long as he holds it: the snow goes up and the dead walk their way back | Slow; *Borrow*: he takes the time they lost |
+| **Space** is ruled, and stretched, never folded | Long ground: more ground than there was; *Snap*: it comes together at once, with all who stand on it | Push away | Ring; its *Snap* throws outward |
+| **Light** finds its way | Sunbeam; on ice or water it breaks into colours, and each one finds one of the dead | A small sun; *Flare*: all his suns blaze up, and only a shadow helps | Round of day (or night); *Nightfall* draws it together, and all in it with it |
+| **Dash Cut** waits | Dash, three times if he likes: the cuts hang in the air | Long cut; *Sheath*: with the click, every cut falls at once | Whirl cut, and a second, wider one if held |
 
 How they meet, because they change the same world: wind fans fire and drives mist and clouds; a whirlwind over fire becomes a pillar of fire; rain and water put fire out in steam, fill pits and wet the dead, and the wet freeze sooner; ice bears him over the river until fire, a sun or a heavy blow breaks it; lightning lights what is dry and runs on through the wet; thickets burn; stopped or slowed ground holds waves, fires, stones and the dead alike; the black hole pulls in fire, suns, waves and whirlwinds.
 
