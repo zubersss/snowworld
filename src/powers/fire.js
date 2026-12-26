@@ -4,7 +4,7 @@
 import { len } from '../len.js';
 export function createFire(P) {
   const { sound, flames, blaze, change, ground, noise, zones, buzz, shake, light, hand, LEVEL, wall, strands, kit, loose } = P;
-  const hits = [], balls = [], flashes = [], rings = [], sips = [], waves = []; let jet = null, held = null, closing = null; const floor = (x, z) => Math.max(LEVEL, ground.height(x, z)), R = Math.random, H = [0, 0, 0], dim = () => .30 + .70 * Math.min(1, P.hours.t * 1.4), lamp = (x, y, z, k, reach, o) => { const d = dim(); return light.lamps.lit({ x, y, z, reach, size: 1.1, restless: .13, stride: 1, k, ...o, r: 54 * d, g: 18 * d, b: 3.6 * d }); };      // by day a fire lights little
+  const hits = [], balls = [], flashes = [], rings = [], sips = [], waves = []; let jet = null, held = null, closing = null, glowing = 0; const floor = (x, z) => Math.max(LEVEL, ground.height(x, z)), R = Math.random, H = [0, 0, 0], dim = () => .30 + .70 * Math.min(1, P.hours.t * 1.4), lamp = (x, y, z, k, reach, o) => { const d = dim(); return light.lamps.lit({ x, y, z, reach, size: 1.1, restless: .13, stride: 1, k, ...o, r: 54 * d, g: 18 * d, b: 3.6 * d }); };      // by day a fire lights little
   const flash = (x, y, z, k, reach, fade = .45) => flashes.push({ l: lamp(x, y, z, k, reach, { size: 1.2 }), k, t: 0, fade });
   const ember = (x, y, z, vx, vy, vz, s = .03, life = 1.2) => kit.mote(x, y, z, vx, vy, vz, s, life, 7, 2.4 + R() * 1.6, .4);
   /** fire opens out at once from a place: what it touches is thawed, blackened, thrown and lit */
@@ -48,6 +48,8 @@ export function createFire(P) {
         hold(dt, c, a) { const q = rings.at(-1); if (q) { q.goal = 3 + a.size * .08 + c * a.size * .2; q.left = 9 + c * 5; } }, up() { return 0; } },
     ],
     quench,
+    wear(on, dt) { // his hand smoulders
+      if (!on || !(dt > 0) || jet || held) return; hand(1, H); const k = .8 + .3 * Math.sin(glowing += dt * 7) + R() * .2; kit.orb(H[0], H[1] - .03, H[2], .13 * k, 4.6, 1.1, .08, .8); if (R() < dt * 13) flames.puff(4.1, H[0] + (R() - .5) * .08, H[1] - .02, H[2] + (R() - .5) * .08, 0, .8 + R() * .5, 0, .055 + R() * .05, .45, .8); if (R() < dt * 6) ember(H[0], H[1], H[2], (R() - .5) * .6, .7 + R(), (R() - .5) * .6, .012, 1); },
     gauge() { const k = jet ? jet.heat : held ? Math.min(1, (held.fed ?? 0) * .17 + (held.c ?? 0) * .3) : 0; return { fill: k, hot: k }; },
     /** a ball of fire goes out in the air */
     drown(b) { const i = balls.indexOf(b); if (i < 0) return; balls.splice(i, 1); b.f?.out(.15); b.l?.out(); }, stop() { S.keys[0].up(); S.keys[1].off(); },

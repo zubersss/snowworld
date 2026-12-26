@@ -49,7 +49,7 @@ export function createPowers(o) {
   pick('wind'); setSize(START);
 
   return {
-    noise, zones, kit, world, list, by, a, pad, meet, strands, aim, set fate(f) { S.fate = f; }, set onpick(f) { chosen = f; }, set ondown(f) { S.ondown = f; }, set crowd(h) { S.crowd = h; }, pick, setSize, get size() { return size; }, get power() { return now; }, get charge() { return charge; }, sigils, get key() { return held?.key; }, get faces() { return faces; }, get held() { return held ? held.n + 1 : 0; }, get open() { return pad.open; }, close() { if (pad.open) pad.setOpen(false); },
+    noise, zones, kit, world, list, by, a, pad, meet, strands, blade: o.blade, aim, set fate(f) { S.fate = f; }, set onpick(f) { chosen = f; }, set ondown(f) { S.ondown = f; }, set crowd(h) { S.crowd = h; }, pick, setSize, get size() { return size; }, get power() { return now; }, get charge() { return charge; }, sigils, get key() { return held?.key; }, get faces() { return faces; }, get held() { return held ? held.n + 1 : 0; }, get open() { return pad.open; }, close() { if (pad.open) pad.setOpen(false); },
     show(v) { pad.show(v); },
     /** the power before or after this one */
     next(d) { const i = list.indexOf(now); pick(list[(i + d + list.length) % list.length].id); chosen?.(now.id); },

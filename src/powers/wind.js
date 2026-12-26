@@ -2,10 +2,10 @@
 // The road stays open a while after he lets go. Whirlwind: it keeps what it takes, walks where he looks, and Scatter flings all of it out that way.
 // Burst: he draws the air in round him, and gives it back. With the valley's own wind behind him everything is stronger: the vane on the button shows how it blows.
 import { len } from '../len.js';
-const R = Math.random, N = 24;
+const R = Math.random, range = (a, b) => a + R() * (b - a), N = 24;
 export function createWind(P) {
-  const { gusts, weather, sound, fx, flood, flames, ground, marks, noise, zones, buzz, shake, gravityFx, strands, loose, blaze, hand, LEVEL } = P, E = gusts.eye.value, K = gusts.lean.value, H = [0, 0, 0], q4 = [0, 0, 0, 0], floor = (x, z) => Math.max(LEVEL, ground.height(x, z));
-  let w = null, road = null, breath = null;
+  const { gusts, weather, sound, fx, flood, flames, ground, marks, noise, zones, buzz, shake, gravityFx, strands, loose, blaze, hand, kit, LEVEL } = P, E = gusts.eye.value, K = gusts.lean.value, H = [0, 0, 0], q4 = [0, 0, 0, 0], floor = (x, z) => Math.max(LEVEL, ground.height(x, z));
+  let w = null, road = null, breath = null, whirl = 0;
   /** how much the valley's wind helps: .8 against it, 1.35 with it */
   const help = a => { const D = weather.u.dir.value, k = (D.x * a.dx + D.y * a.dz) * Math.min(1, weather.u.strength.value); return 1 + (k > 0 ? .35 : .2) * k; };
   const blow = (x, z, dx, dz, p, wide, reach, soft) => { const g = gusts.cast(x, z, dx, dz, p); g.width = wide; g.reach = reach; g.soft = soft; return g; };
@@ -18,7 +18,7 @@ export function createWind(P) {
     for (let i = 0; i < N; i++) { strands.at(w.line, i / (N - 1), q4); w.S.set(q4, i * 7); } for (let i = 0; i < N; i++) { const o = i * 7, p = Math.max(0, i - 1) * 7, n = Math.min(N - 1, i + 1) * 7, x = w.S[n] - w.S[p], y = w.S[n + 1] - w.S[p + 1], z = w.S[n + 2] - w.S[p + 2], l = len(x, y, z) || 1; w.S[o + 4] = x / l; w.S[o + 5] = y / l; w.S[o + 6] = z / l; }
   };
   const open = (a, p) => { if (road) shut(.25); hand(1, H); const y = floor(a.ax, a.az), far = Math.min(a.far, 26); road = { held: true, t: 0, p, size: a.size, wide: Math.min(3.4, .8 + a.size * .05), from: [H[0] + a.dx * .5, H[1], H[2] + a.dz * .5], end: [a.x + a.dx * far, floor(a.x + a.dx * far, a.z + a.dz * far) + 1.1, a.z + a.dz * far], knots: [], turned: 0, dx: a.dx, dz: a.dz, left: .5, beat: 0, pulse: .5, S: new Float32Array(N * 7), k: 1 }; road.line = strands.add('line', [[H[0], H[1], H[2], .2], [a.ax, y + 1, a.az, 1]]); lay(a, 0);
-    road.wisp = strands.wisps(road.line, { k: 1.25, wide: 1, speed: 1 }); road.snow = strands.flow(road.line, { much: 1, wide: 1.05, size: .022, streak: 11, mix: .45, dark: [.20, .26, .40] }); road.leaf = strands.flow(road.line, { much: .32, wide: .95, size: .055, streak: 1.5, mix: 1, dark: [.36, .16, .10], spin: 5 }); };
+    road.wisp = strands.wisps(road.line, { k: 1.6, wide: 1.05, speed: 1 }); road.snow = strands.flow(road.line, { much: 1, wide: 1.05, size: .022, streak: 11, mix: .7, dark: [.10, .14, .26] }); road.leaf = strands.flow(road.line, { much: .6, wide: .95, size: .05, streak: 1.5, mix: 1, dark: [.34, .13, .06], spin: 5 }); };
   const shut = (t = .7) => { if (!road) return; road.line.out(t); for (const f of [road.snow, road.leaf]) f.out(); road = null; };
   /** the air along the road: how strongly it holds what is at x, y, z (0 to 1), and how fast it wants it to go */
   const carry = (x, y, z, o) => {
@@ -28,7 +28,7 @@ export function createWind(P) {
   const along = (dt, a) => {
     const w = road; w.t += dt; if (!w.held && (w.left -= dt) < 0) return shut(); lay(a, dt); const L = Math.max(4, w.line.long); w.v = (9 + 3.5 * w.p) * (w.held ? 1 : 1.25); w.wisp.speed = w.v * 1.5 / L; w.snow.speed = w.v / L; w.leaf.speed = w.v * .7 / L; w.beat -= dt; w.pulse -= dt; const S = w.S;
     if (w.pulse < 0) { w.pulse = .45; w.n = ((w.n ?? -1) + 1) % 3; const j = Math.floor((w.n + .1) * N / 3) * 7; blow(S[j], S[j + 2], S[j + 4], S[j + 6], 1, S[j + 3] * 1.1, L / 3 + 4, true); if (w.held) sound.blast(.35 + .25 * w.p); }
-    if (w.beat < 0) { w.beat = .10; for (let n = 0; n < 2; n++) { const j = Math.floor(R() * N) * 7, y = floor(S[j], S[j + 2]); if (S[j + 1] - y < 2.6) flames.puff(1, S[j] + (R() - .5) * S[j + 3], y + .25, S[j + 2] + (R() - .5) * S[j + 3], S[j + 4] * w.v * .8, .7 + R(), S[j + 6] * w.v * .8, .7 + S[j + 3] * .5, 1 + R() * .5, .75); if (n) { loose.wake(S[j], S[j + 2], S[j + 3] * 1.2, .35 + w.p * .22, 4); if (blaze.burning) blaze.fan(S[j], S[j + 2], S[j + 4], S[j + 6], S[j + 3], 4, w.p); } } }
+    if (w.beat < 0) { w.beat = .10; for (let n = 0; n < 2; n++) { const j = Math.floor(R() * N) * 7, y = floor(S[j], S[j + 2]); if (S[j + 1] - y < 2.6 && !n) flames.puff(1, S[j] + (R() - .5) * S[j + 3], y + .25, S[j + 2] + (R() - .5) * S[j + 3], S[j + 4] * w.v * .8, .7 + R(), S[j + 6] * w.v * .8, .5 + S[j + 3] * .36, .8 + R() * .4, .42); if (n) { loose.wake(S[j], S[j + 2], S[j + 3] * 1.2, .35 + w.p * .22, 4); if (blaze.burning) blaze.fan(S[j], S[j + 2], S[j + 4], S[j + 6], S[j + 3], 4, w.p); } } }
     noise.add(dt * .5 * w.p, S[N * 7 - 7], S[N * 7 - 5]);
   };
 
@@ -54,6 +54,8 @@ export function createWind(P) {
         up(c, a) { const b = breath; breath = null; if (!b) return 0; const p = 1.2 + Math.min(.7, a.size / 26) + c * 2.2; ring(a, p, 7 + a.size * (.35 + .5 * c)); buzz([30, 30, 60 + 60 * c]); return 1 + c; }, off() { breath = null; } },
     ],
     get storm() { return road?.held ? Math.min(1, road.t / 3) : 0; }, get whirl() { return w; }, get road() { return road; },
+    wear(on, dt, a) { // a small wind of his own goes round him, and picks up what lies there
+      if (!on || !(dt > 0)) return; whirl += dt * 3.1; if (R() < dt * 9) { const q = whirl + R() * 2, r = range(.6, 1.1), y = Math.max(LEVEL, ground.height(a.x, a.z)); kit.mote(a.x + Math.sin(q) * r, y + range(.05, .5), a.z + Math.cos(q) * r, Math.cos(q) * 2.2, range(.5, 1.3), -Math.sin(q) * 2.2, .022, 1.3, ...(R() < .5 ? [.42, .13, .04] : [.9, 1.0, 1.25])); } },
     gauge(a, yaw) { const D = weather.u.dir.value; return { turn: (yaw ?? 0) - Math.atan2(D.x, D.y) }; },
     update(dt0, t, a, dt1) {
       if (road) along(dt0, a);
