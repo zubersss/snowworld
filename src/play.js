@@ -4,9 +4,11 @@ import { len } from './len.js';
 import * as THREE from 'three/webgpu';
 import { wrap, smooth } from './magus/quat.js';
 import { createPowers } from './powers/index.js';
+import { createHorde } from './dead/horde.js';
+import { createFate } from './dead/fate.js';
 
 const LN = Math.LN2 * 4, WALK = 1.45, RUN = 3.8;
-export function createPlay({ root, camera, light, ground, things, magus, solids, gusts, powder, marks, sound, film, view, weather, water, hours, fx }) {
+export function createPlay({ root, camera, light, ground, things, magus, solids, gusts, powder, marks, sound, film, view, weather, water, hours, fx, acts, LEVEL, skins, lib, onend }) {
   const stick = document.createElement('div'); stick.className = 'stick'; stick.innerHTML = '<i></i>'; root.append(stick); const knob = stick.firstChild, keys = new Set();
   let on = false, move = null, look = null, used = 0, wx = 0, wz = 0, faceFor = 0, swap = 0, t = 0, auto = null, coil = 0;
   // camera: heading (0 = south, as his own), tilt, and the springs behind them
@@ -17,7 +19,7 @@ export function createPlay({ root, camera, light, ground, things, magus, solids,
   const down = e => { if (!on || (e.clientY < innerHeight * .2 && e.clientX > innerWidth * .8)) return; e.preventDefault?.(); used++; if (e.clientX < innerWidth * .45 && !move) { move = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0 }; stick.style.transform = `translate(${e.clientX}px,${e.clientY}px)`; stick.classList.add('on'); knob.style.transform = ''; } else if (!look) look = { id: e.pointerId, x: e.clientX, y: e.clientY, far: 0, t: 0, raised: false }; };
   const drag = e => {
     if (move?.id === e.pointerId) { let x = e.clientX - move.x, y = e.clientY - move.y, l = len(x, y), m = 52; if (l > m) { x *= m / l; y *= m / l; } move.dx = x / m; move.dy = y / m; knob.style.transform = `translate(${x}px,${y}px)`; }
-    else if (look?.id === e.pointerId) { const x = e.clientX - look.x, y = e.clientY - look.y; look.far += len(x, y); look.x = e.clientX; look.y = e.clientY; if (look.raised) { look.sx += x; look.sy += y; const l = len(look.sx, look.sy); if (l > 74) { look.sx *= 74 / l; look.sy *= 74 / l; } if (l > 30) { const X = look.sx / l, Y = -look.sy / l, s = Math.sin(cam.a), c = Math.cos(cam.a); send(s * Y - c * X, c * Y + s * X); } } else if (look.far > 10) { cam.va -= x * .0052; cam.vp -= y * .0040; cam.idle = 0; } }
+    else if (look?.id === e.pointerId) { const x = e.clientX - look.x, y = e.clientY - look.y; look.far += len(x, y); look.x = e.clientX; look.y = e.clientY; if (fate.holder) { fate.fight(len(x, y)); cam.va -= x * .0012; return; } if (look.raised) { look.sx += x; look.sy += y; const l = len(look.sx, look.sy); if (l > 74) { look.sx *= 74 / l; look.sy *= 74 / l; } if (l > 30) { const X = look.sx / l, Y = -look.sy / l, s = Math.sin(cam.a), c = Math.cos(cam.a); send(s * Y - c * X, c * Y + s * X); } } else if (look.far > 10) { cam.va -= x * .0052; cam.vp -= y * .0040; cam.idle = 0; } }
   };
   const up = e => { if (move?.id === e.pointerId) { move = null; stick.classList.remove('on'); } if (look?.id === e.pointerId) { const l = look; look = null; if (e.type !== 'pointercancel') { if (l.raised) let_go(); else if (l.far < 14 && l.t < .45) cast(1); } else if (l.raised) lower(); } };
   root.addEventListener('pointerdown', down); addEventListener('pointermove', drag); addEventListener('pointerup', up); addEventListener('pointercancel', up);
@@ -27,12 +29,14 @@ export function createPlay({ root, camera, light, ground, things, magus, solids,
   const { db, body, walker } = magus, FLING = db.gesture('fling'), RAISE = db.gesture('raise_'), g = { frame: 0, part: 0, weight: 0 }, aim = { yaw: 0, pitch: 0, weight: 0, look: 0 }; let act = null;
   const dirOf = () => [Math.sin(cam.a), Math.cos(cam.a)];
   const powers = createPowers({ root, camera, ground, gusts, weather, sound, fx, water, marks, buzz, shake: v => { cam.shake = Math.min(1, Math.max(cam.shake, v)); } });
-  function raise() { if (act?.kind === 'raise') return; powers.close(); powers.press(walker.s, cam.a); act = { kind: 'raise', t: 0 }; body.hold([0, 1], 'claw'); sound.gather(true); buzz(12); }
+  const horde = createHorde({ skins, lib, ground, solids, weather, gusts, water, powers, powder, marks, sound, fx, camera, hours, film }), fate = createFate({ magus, acts, film, sound, buzz, root, powers, gusts, weather }); horde.fate = fate; fate.horde = horde; fate.onend = () => onend?.(); fate.push = (dx, dz, k) => { cam.shake = Math.min(1, cam.shake + .35 + k); cam.vx += dx * 3 * k; cam.vz += dz * 3 * k; cam.vk += 3 * k; }; fate.shake = v => { cam.shake = Math.max(cam.shake, v); };
+  function raise() { if (act?.kind === 'raise' || fate.busy || fate.over) return; powers.close(); powers.press(walker.s, cam.a); act = { kind: 'raise', t: 0 }; body.hold([0, 1], 'claw'); sound.gather(true); buzz(12); }
   /** the thumb slides while a cast is held: both hands throw it that way */
   function send(dx, dz) { const k = powers.slide(dx, dz); if (!k) return; fling(dx, dz, 1.6, true); cam.vk += 4.4; }
   function let_go() { powers.release(); lower(); }
   function lower() { sound.gather(false); if (powers.held) powers.release(); if (act?.kind === 'raise') { act = { kind: 'lower', t: 0, w: g.weight }; body.hold([0, 1], 'rest'); } }
   function cast(power) {
+    if (fate.over || fate.down) return false; if (fate.holder && fate.kind !== 'leg') { fate.fight(95); return false; }
     const s = walker.s, [dx, dz] = dirOf(); if (act?.kind === 'cast' && act.t < .28) return false; powers.close(); const p = powers.tap(s, cam.a, power > 1 ? 2.2 : 1), strong = Math.min(2, p); buzz(power > 1 ? [28, 30, 70, 40, 24] : [16, 24, 34]); cam.vk += 2.1 + strong * 1.3; cam.shake = Math.min(1, cam.shake + .28 + strong * .22); fling(dx, dz, strong, power > 1); return true;
   }
   function fling(dx, dz, strong, both) {
@@ -50,14 +54,15 @@ export function createPlay({ root, camera, light, ground, things, magus, solids,
       } else if (a.kind === 'raise') { const f = 9 + a.t * 26, top = 20 + Math.abs(((a.t * 14) % 20) - 10); const x = f < 20 ? f : top; g.frame = RAISE.from + Math.min(RAISE.n - 2, Math.floor(x)); g.part = x % 1; W = smooth(0, .22, a.t); }
       else { W = a.w * smooth(.4, 0, a.t); if (a.t > .4) act = null; }
     }
-    if (!act) { const h = walker.s.speed > 2.4 ? 'loose' : 'rest'; if (h !== held) body.hold([0, 1], held = h); } else held = '';
+    if (!act) { const h = acts.swim > .4 ? 'flat' : walker.s.speed > 2.4 ? 'loose' : 'rest'; if (h !== held) body.hold([0, 1], held = h); } else held = '';
     g.weight = W; aim.weight = Math.max(act?.kind === 'cast' ? smooth(0, .08, act.t) * smooth(1, .6, act.t) : act?.kind === 'raise' ? .7 : 0, 0); magus.gesture = W > 0 ? g : null; aim.look = Math.max(-.7, Math.min(.7, wrap(cam.a - walker.s.yaw))) * (walker.s.speed < .3 ? .55 : .35) * cam.mix; magus.aim = aim;
     const u = magus.u.glow; u.value = act?.kind === 'raise' ? Math.max(u.value, coil * .8) : u.value * Math.exp(-dt * 3.2);
   }
 
   // --- his own marks in the snow ---------------------------------------------------------------------
-  const trail = [1e9, 0]; magus.onstep = (i, x, z, s) => { const y = ground.height(x, z); marks.step(x, z, s.yaw + (i ? -.09 : .09), i, .95); const k = Math.min(1, s.speed / 3); powder.kick(x, y, z, s.vx, s.vz, 3 + Math.round(k * 5)); sound.step(s.speed, i); cam.jolt -= .006 + k * .02; if (s.speed > 2.6) buzz(6); };
+  const trail = [1e9, 0]; magus.onstep = (i, x, z, s) => { const y = ground.height(x, z), wet = LEVEL - y; if (wet > .04) { sound.wade?.(s.speed, i, Math.min(1, wet)); cam.jolt -= .008; water.flood.add(x, z, .32, .22 * Math.min(1, s.speed)); return; } marks.step(x, z, s.yaw + (i ? -.09 : .09), i, .95); const k = Math.min(1, s.speed / 3); powder.kick(x, y, z, s.vx, s.vz, 3 + Math.round(k * 5)); sound.step(s.speed, i); cam.jolt -= .006 + k * .02; if (s.speed > 2.6) buzz(6); };
 
+  acts.onsplash = () => { const s = walker.s; sound.splash(.55); fx.splash(s.x, s.z, .5, .16); water.flood.add(s.x, s.z, .9, .5, s.vx * 10, s.vz * 10); buzz(14); }; acts.onstroke = v => { const s = walker.s, a = s.yaw, x = s.x + Math.sin(a) * .7, z = s.z + Math.cos(a) * .7; sound.stroke?.(v); if (v > .1) { for (const k of [-1, 1]) water.flood.add(x + Math.cos(a) * .45 * k, z - Math.sin(a) * .45 * k, .42, .55 * v, Math.sin(a) * 9, Math.cos(a) * 9); } };
   const springTo = (x, v, goal, dt, half) => { const y = LN / half / 2, j0 = x - goal, j1 = v + j0 * y, e = Math.exp(-y * dt); return [e * (j0 + j1 * dt) + goal, e * (v - j1 * y * dt)]; };
   const air = [0, 0]; let gustHere = 0;
   function world(dt) { // wind and blasts on his clothes; the marks and the flying snow
@@ -68,10 +73,10 @@ export function createPlay({ root, camera, light, ground, things, magus, solids,
   function follow(dt) {
     const s = walker.s, moving = s.speed > .4; cam.idle += dt; const calm = Math.exp(-dt * 17); cam.a += cam.va * (1 - calm); cam.p += cam.vp * (1 - calm); cam.va *= calm; cam.vp *= calm; cam.p = Math.max(-1.05, Math.min(.55, cam.p));
     if (moving && cam.idle > 1.1 && !look) { const d = wrap(Math.atan2(s.vx, s.vz) - cam.a), k = Math.sin(d) * smooth(2.9, 2.0, Math.abs(d)); cam.a += k * dt * .62 * Math.min(1, s.speed / 2) * smooth(1.1, 2, cam.idle); cam.p += (-.17 - cam.p) * dt * .25; }      // left alone, the view comes round behind him
-    const h = LN / 9; [cam.x, cam.vx] = springTo(cam.x, cam.vx, s.x, dt, h * .62); [cam.z, cam.vz] = springTo(cam.z, cam.vz, s.z, dt, h * .62); [cam.y, cam.vy] = springTo(cam.y, cam.vy, ground.height(s.x, s.z) + 1.52, dt, h * 1.1);
+    const h = LN / 9; [cam.x, cam.vx] = springTo(cam.x, cam.vx, s.x, dt, h * .62); [cam.z, cam.vz] = springTo(cam.z, cam.vz, s.z, dt, h * .62); [cam.y, cam.vy] = springTo(cam.y, cam.vy, magus.floor() + 1.52 + .42 * acts.swim - .72 * acts.over.lie, dt, h * 1.1);
     const run = smooth(1.6, 3.6, s.speed); cam.far += (4.5 + run * .9 + coil * .5 - cam.far) * (1 - Math.exp(-dt * 2.2)); cam.fov += (run * 4 + (act?.kind === 'raise' ? -2.5 * coil : 0) - cam.fov) * (1 - Math.exp(-dt * 3)); const ka = -170 * cam.kick - 17 * cam.vk; cam.vk += ka * dt; cam.kick += cam.vk * dt; cam.shake *= Math.exp(-dt * 5.5); cam.jolt *= Math.exp(-dt * 13);
     const cp = Math.cos(cam.p), fx = Math.sin(cam.a) * cp, fy = Math.sin(cam.p), fz = Math.cos(cam.a) * cp, rx = -Math.cos(cam.a), rz = Math.sin(cam.a), D = cam.far + cam.kick * 1.6, py = cam.y + .10, w = solids.clear(cam.x, py, cam.z, cam.x + rx * .72, py, cam.z + rz * .72) < 1 ? 0 : Math.min(1, D * cam.room / 1.6); cam.side += (.52 * w - cam.side) * (1 - Math.exp(-dt * 12)); const px = cam.x + rx * cam.side, pz = cam.z + rz * cam.side, open = solids.clear(px, py, pz, px - fx * (D + .3), py - fy * (D + .3), pz - fz * (D + .3)); cam.room += (open - cam.room) * (1 - Math.exp(-dt * (open < cam.room ? 34 : 2.6))); const k = D * cam.room, q = t * 27, sh = cam.shake * cam.shake;
-    V.set(px - fx * k, py - fy * k + cam.jolt, pz - fz * k); V.y = Math.max(V.y, ground.height(V.x, V.z) + .30);
+    V.set(px - fx * k, py - fy * k + cam.jolt, pz - fz * k); V.y = Math.max(V.y, ground.height(V.x, V.z) + .30, LEVEL + .24);
     E.set(cam.p + (Math.sin(q * 1.31) * .014 + Math.sin(q * .53) * .010) * sh + Math.sin(t * .63) * .0016, cam.a + Math.PI + (Math.sin(q) * .012 + Math.sin(q * .61 + 1) * .010) * sh + Math.sin(t * .47 + 1) * .0018, Math.sin(q * .83 + 2) * .014 * sh); Q.setFromEuler(E);
     if (cam.mix < 1) { if (used) cam.mix = Math.min(1, cam.mix + dt / 1.7); const m = smooth(0, 1, cam.mix); camera.position.copy(still.p).lerp(V, m); camera.quaternion.copy(still.q).slerp(Q, m); } else { camera.position.copy(V); camera.quaternion.copy(Q); }
     const fov = view.fov + cam.fov * cam.mix; if (camera.aspect > 1 && Math.abs(camera.fov - fov) > .01) { camera.fov = fov; camera.updateProjectionMatrix(); } camera.updateMatrixWorld(true);
@@ -86,12 +91,12 @@ export function createPlay({ root, camera, light, ground, things, magus, solids,
   const pilot = dt => { const s = walker.s, p = ROUTE[leg % ROUTE.length], x = p[0] - s.x, z = p[1] - s.z, l = len(x, z); if (l < 1.6) leg++; beat += dt; if (beat > 2.6) { beat = 0; cast(leg % 3 ? 1 : 2); } return [x / l * RUN, z / l * RUN]; };
   settle();
   return {
-    cam, solids, powers, raise, let_go, send, get act() { return act; }, cast, lower, ROUTE,
+    cam, solids, powers, acts, horde, fate, raise, let_go, send, get act() { return act; }, cast, lower, ROUTE,
     set on(v) { on = v; powers.show(v); if (!v) { move = look = null; stick.classList.remove('on'); lower(); } }, get on() { return on; }, set auto(v) { auto = v; if (v) { used++; cam.mix = 1; } }, get auto() { return auto; },
     /** puts him somewhere, seen from behind (tests, new runs) */
-    place(x, z, yaw) { used++; cam.mix = 1; cam.a = yaw; cam.p = -.12; magus.set(x, z, yaw); settle(); trail[0] = 1e9; follow(1 / 30); eyes(1, true); film.cut(); },
+    place(x, z, yaw) { used++; acts.clear(); cam.mix = 1; cam.a = yaw; cam.p = -.12; magus.set(x, z, yaw); settle(); trail[0] = 1e9; follow(1 / 30); eyes(1, true); film.cut(); },
     /** back to the painting: he stands on the path, the camera in the painter's place */
-    home() { powers.clear(); act = null; coil = 0; used = 0; leg = 0; beat = 0; cam.mix = 0; cam.a = 1.427; cam.p = -.17; move = look = null; magus.gesture = magus.aim = null; for (const a of arm) a.k = 0; magus.set(...HOME); settle(); trail[0] = 1e9; marks.clear(); marks.update(HOME[0], HOME[1]); for (let i = 0; i < 9; i++) { const k = i * .66 + .5, side = i & 1, bend = Math.sin(k * .55) * .30; marks.step(HOME[0] - k * 1.0 + (side ? -.03 : .03), HOME[1] + bend + k * .10 + (side ? .13 : -.13), 1.62 + (side ? -.09 : .09), side, .95); marks.hem(HOME[0] - k, HOME[1] + bend + k * .10, .26); } for (const x of gusts.live) if (x) x.t = 9; follow(1 / 30); eyes(1, true); film.cut(); },
+    home() { powers.clear(); acts.clear(); fate.reset(); horde.clear(); act = null; coil = 0; used = 0; leg = 0; beat = 0; cam.mix = 0; cam.a = 1.427; cam.p = -.17; move = look = null; magus.gesture = magus.aim = null; for (const a of arm) a.k = 0; magus.set(...HOME); settle(); trail[0] = 1e9; marks.clear(); marks.update(HOME[0], HOME[1]); for (let i = 0; i < 9; i++) { const k = i * .66 + .5, side = i & 1, bend = Math.sin(k * .55) * .30; marks.step(HOME[0] - k * 1.0 + (side ? -.03 : .03), HOME[1] + bend + k * .10 + (side ? .13 : -.13), 1.62 + (side ? -.09 : .09), side, .95); marks.hem(HOME[0] - k, HOME[1] + bend + k * .10, .26); } for (const x of gusts.live) if (x) x.t = 9; follow(1 / 30); eyes(1, true); film.cut(); },
     update(dt) {
       t += dt; weather.gloom = hours.t; weather.update(dt); hours.update(dt); let gx = 0, gz = 0;
       if (auto) [gx, gz] = pilot(dt); else if (on) {
@@ -99,8 +104,9 @@ export function createPlay({ root, camera, light, ground, things, magus, solids,
         const l = len(dx, dy), v = l < .12 ? 0 : fast || l > .93 ? RUN : WALK * smooth(.05, .6, l); if (v) { const x = dx / l, y = -dy / l, fx = Math.sin(cam.a), fz = Math.cos(cam.a); wx = (fx * y - fz * x) * v; wz = (fz * y + fx * x) * v; } else wx = wz = 0; gx = wx; gz = wz;
         if (look) { look.t += dt; if (!look.raised && look.t > .30 && look.far < 14) { look.raised = true; look.sx = look.sy = 0; raise(); } }
       }
-      { const deep = .06 - ground.height(walker.s.x, walker.s.z), k = deep > .05 ? 1 - .62 * Math.min(1, deep / .7) : 1; gx *= k; gz *= k; } if (act?.kind === 'raise') { gx *= .35; gz *= .35; } faceFor = Math.max(0, faceFor - dt); const face = faceFor > 0 || act?.kind === 'raise' ? (act?.kind === 'cast' ? faceYaw : cam.a) : null;
-      powers.update(dt, t, walker.s, cam.a); gestures(dt); magus.update(dt, gx, gz, face, solids.block); world(dt); follow(dt); eyes(dt);
+      const s = walker.s, deep = LEVEL - ground.height(s.x, s.z), pace = len(gx, gz); { // wading is slow; out of his depth he swims, and the river takes him along
+        const swims = acts.swim > .5, k = swims ? (pace > 2.5 ? 1.45 : pace > .1 ? .85 : 0) / (pace || 1) * acts.surge() : deep > .05 ? 1 - .60 * Math.min(1, deep / .8) : 1; gx *= k; gz *= k; const f = water.flowAt(s.x, s.z), drift = deep > .25 ? (.12 + .60 * acts.swim) * Math.min(1, deep) : 0; magus.cloth.stream[0] = f[0] * .8; magus.cloth.stream[1] = f[1] * .8; if (drift) { const [x, z] = solids.block(s.x, s.z, s.x + f[0] * drift * dt, s.z + f[1] * drift * dt); s.x = x; s.z = z; } { const q = fate.pace; gx *= q; gz *= q; } if (acts.busy || fate.over || fate.kind === 'leg') gx = gz = 0; acts.update(dt, Math.min(1, pace / 3)); if (acts.busy) { const [x, z] = solids.block(s.x, s.z, s.x + acts.moved[0], s.z + acts.moved[1]); s.x = x; s.z = z; } } if (act?.kind === 'raise') { gx *= .35; gz *= .35; } faceFor = Math.max(0, faceFor - dt); const face = faceFor > 0 || act?.kind === 'raise' ? (act?.kind === 'cast' ? faceYaw : cam.a) : null;
+      horde.on = (on && !auto && horde.want !== 0) || horde.want === 1; fate.nights = hours.nights; horde.update(dt, s, fate); { const h = Math.min(len(s.x - 80, s.z - 36), len(s.x - 99, s.z - 51), len(s.x - 106, s.z - 27), len(s.x - 84, s.z - 63), len(s.x - 94, s.z - 37)); let near = 99; for (const b of horde.list) if (b.state !== 'buried' && b.state !== 'wet' && b.state !== 'broken' && b.near < near) near = b.near; fate.fear = Math.max(0, 1 - near / 9) * .55; sound.place(hours.t, near, s.speed > .4, Math.max(0, 1 - Math.max(0, ground.riverDist(s.x, s.z)) / 40), Math.max(0, 1 - h / 55), dt); } powers.update(dt, t, walker.s, cam.a); gestures(dt); magus.update(dt, gx, gz, face, solids.block); fate.update(dt, on); world(dt); follow(dt); eyes(dt);
     },
   };
 }

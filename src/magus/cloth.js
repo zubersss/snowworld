@@ -1,15 +1,15 @@
 // His clothes: coarse nets of cloth points that hang from the body, swing, meet the legs and arms, and take the wind.
 // The game draws a smooth surface through these points and lays the finely draped folds back on top of it (magus.js).
 import { len } from '../len.js';
-export function createCloth(info, read, body, height) {
+export function createCloth(info, read, body, height, LEVEL = -99) {
   const names = Object.keys(info.sheets), { width, height: rows } = info, tex = new Float32Array(width * rows * 4), sheets = []; let total = 0;
   for (const k of names) { const s = info.sheets[k]; sheets.push({ k, ...s, from: total, n: s.nu * s.nv, d: read('net_' + k) }); total += s.nu * s.nv; }
   const X = new Float32Array(total * 3), O = new Float32Array(total * 3), T = new Float32Array(total * 3), hold = new Float32Array(total), far = new Float32Array(total), rest = new Float32Array(total * 3), hang = new Float32Array(total * 3), bone = new Uint8Array(total * 4), wt = new Float32Array(total * 4), low = [];
   for (const s of sheets) for (let i = 0; i < s.n; i++) { const o = i * 16, j = s.from + i, d = s.d; for (let c = 0; c < 3; c++) { rest[j * 3 + c] = d[o + c]; hang[j * 3 + c] = d[o + 13 + c]; } for (let c = 0; c < 4; c++) { bone[j * 4 + c] = d[o + 3 + c]; wt[j * 4 + c] = d[o + 7 + c]; } hold[j] = d[o + 11]; far[j] = d[o + 12]; if ((s.k === 'coat' || s.k === 'gown') && hang[j * 3 + 1] < .5) low.push(j); }
   // threads: along, across, on the slant (soft), and over two points (against sharp bends)
-  const ea = [], eb = [], el = [], ek = [], link = (a, b, k) => { const x = hang[a * 3] - hang[b * 3], y = hang[a * 3 + 1] - hang[b * 3 + 1], z = hang[a * 3 + 2] - hang[b * 3 + 2]; if (hold[a] && hold[b]) return; ea.push(a); eb.push(b); el.push(len(x, y, z)); ek.push(k); };
-  for (const s of sheets) { const at = (i, j) => s.from + j * s.nu + (s.closed ? (i + s.nu) % s.nu : i), last = s.closed ? s.nu : s.nu - 1; for (let j = 0; j < s.nv; j++) for (let i = 0; i < s.nu; i++) { if (j < s.nv - 1) link(at(i, j), at(i, j + 1), 1); if (i < last) link(at(i, j), at(i + 1, j), .9); if (i < last && j < s.nv - 1) { link(at(i, j), at(i + 1, j + 1), .35); link(at(i + 1, j), at(i, j + 1), .35); } if (j < s.nv - 2) link(at(i, j), at(i, j + 2), s.k === 'beard' ? .5 : .16); if (s.closed || i < s.nu - 2) link(at(i, j), at(i + 2, j), .12); } }
-  const EA = Uint16Array.from(ea), EB = Uint16Array.from(eb), EL = Float32Array.from(el), EK = Float32Array.from(ek), E = EA.length;
+  const ea = [], eb = [], el = [], ek = [], link = (a, b, k) => { const x = hang[a * 3] - hang[b * 3], y = hang[a * 3 + 1] - hang[b * 3 + 1], z = hang[a * 3 + 2] - hang[b * 3 + 2]; if (hold[a] && hold[b]) return; ea.push(a); eb.push(b); el.push(len(x, y, z)); ek.push(k); et.push(tall); }; let tall = 0; const et = [];
+  for (const s of sheets) { const at = (i, j) => s.from + j * s.nu + (s.closed ? (i + s.nu) % s.nu : i), last = s.closed ? s.nu : s.nu - 1; for (let j = 0; j < s.nv; j++) for (let i = 0; i < s.nu; i++) { tall = s.k === 'gown' && j > 2 ? .20 : s.k === 'coat' && j > 5 ? .07 : 0; if (j < s.nv - 1) link(at(i, j), at(i, j + 1), 1); if (i < last) link(at(i, j), at(i + 1, j), .9); if (i < last && j < s.nv - 1) { link(at(i, j), at(i + 1, j + 1), .35); link(at(i + 1, j), at(i, j + 1), .35); } if (j < s.nv - 2) link(at(i, j), at(i, j + 2), s.k === 'beard' ? .5 : .16); if (s.closed || i < s.nu - 2) link(at(i, j), at(i + 2, j), .12); } }
+  const EA = Uint16Array.from(ea), EB = Uint16Array.from(eb), EL = Float32Array.from(el), EK = Float32Array.from(ek), E = EA.length, ET = Float32Array.from(et), E0 = EL.slice(); let hitched = 0;
   // the body as a few round limbs, thick enough for what is worn under each layer
   const I = body.I, limb = (a, b, r0, r1, ea = 0) => ({ a: I(a), b: I(b), r0, r1, ext: ea }), LEGS = ['_l', '_r'].flatMap(s => [limb('thigh' + s, 'calf' + s, .098, .070), limb('calf' + s, 'foot' + s, .075, .058), limb('foot' + s, 'ball' + s, .060, .055, .08)]), ARMS = ['_l', '_r'].flatMap(s => [limb('upperarm' + s, 'lowerarm' + s, .066, .050), limb('lowerarm' + s, 'hand' + s, .050, .036)]), CORE = [limb('pelvis', 'spine_02', .150, .140), limb('spine_02', 'neck_01', .150, .080), limb('neck_01', 'head', .065, .085, .09)];
   const USE = { coat: [...LEGS, ...CORE.slice(0, 2)], gown: [...LEGS, ...CORE.slice(0, 1)], sleeve_l: [...ARMS.slice(0, 2), ...CORE.slice(0, 2), LEGS[0]], sleeve_r: [...ARMS.slice(2), ...CORE.slice(0, 2), LEGS[3]], mantle: [...ARMS, CORE[1]], hood: [CORE[2]], beard: [CORE[1], CORE[2]] }, extra = { coat: .022, gown: .018, sleeve_l: .004, sleeve_r: .004, mantle: .018, hood: 0, beard: .035 };
@@ -26,11 +26,12 @@ export function createCloth(info, read, body, height) {
       const w = closed ? nu + 3 : nu + 2; for (let i = 0; i < w; i++) { put(i, 0, 0, T4(i, 1), T4(i, 2)); put(i, nv + 1, 0, T4(i, nv), T4(i, nv - 1)); } }
     const M = body.M; for (let i = 0; i < body.n; i++) for (let r = 0; r < 3; r++) { const o = ((rows - 3 + r) * width + i) * 4, m = i * 12 + r * 4; tex[o] = M[m]; tex[o + 1] = M[m + 1]; tex[o + 2] = M[m + 2]; tex[o + 3] = M[m + 3]; }
   };
-  const VEL = new Float32Array(3);
+  const stream = [0, 0];      // how the water runs where he is: wet cloth hangs in it and trails after him
   return {
-    tex, X, T, total, sheets, wind, threads: E, reset() { fresh = true; },
+    tex, X, T, total, sheets, wind, stream, threads: E, reset() { fresh = true; },
     /** air: the wind's speed here, m/s; push: a sudden blast (vector) */
-    update(dt, air, push, yaw = 0) {
+    update(dt, air, push, yaw = 0, speed = 0) {
+      { const k = Math.max(0, Math.min(1, (speed - 1.8) / 1.6)), n = hitched + (k - hitched) * Math.min(1, dt * 4); if (Math.abs(n - hitched) > 1e-4) { hitched = n; for (let e = 0; e < E; e++) if (ET[e]) EL[e] = E0[e] * (1 - ET[e] * n); } }      // to run in a gown he hitches it up, and his boots show
       const cy = Math.cos(yaw), sy = Math.sin(yaw); aim(); if (fresh) { X.set(T); O.set(T); fresh = false; } const steps = 2, h = Math.min(dt, 1 / 24) / steps, P = body.P, gy = -9.81 * h * h; clock += dt;
       for (let s = 0; s < steps; s++) {
         const damp = Math.exp(-h * 1.6);
@@ -39,7 +40,7 @@ export function createCloth(info, read, body, height) {
             const x = X[o], y = X[o + 1], z = X[o + 2]; let vx = (x - O[o]) * damp, vy = (y - O[o + 1]) * damp, vz = (z - O[o + 2]) * damp;
             // the air presses on the cloth's face
             const l = closed ? from + j * nu + (i + nu - 1) % nu : i ? p - 1 : p, r = closed ? from + j * nu + (i + 1) % nu : i < nu - 1 ? p + 1 : p, u = j ? p - nu : p, d = j < nv - 1 ? p + nu : p, q = facing(X, l, r, u, d), t = clock * 3.1 + x * 2.3 + z * 1.7 + y * 1.9, g = 1 + .55 * Math.sin(t) + .35 * Math.sin(t * 2.7 + 1), wx = air[0] * g + push[0] - vx / h, wy = air[1] + push[1] - vy / h, wz = air[2] * g + push[2] - vz / h, face = wx * q[0] + wy * q[1] + wz * q[2], sp = Math.min(6, Math.abs(face)), F = face * (1.4 + sp * .45) * light * h * h;
-            vx += q[0] * F + wx * pull * h * h; vy += q[1] * F + gy + wy * pull * h * h; vz += q[2] * F + wz * pull * h * h; O[o] = x; O[o + 1] = y; O[o + 2] = z; X[o] = x + vx; X[o + 1] = y + vy; X[o + 2] = z + vz; } }
+            if (y < LEVEL) { const w = Math.min(1, (LEVEL - y) * 9), d = 1 - w * Math.min(.5, h * 9); vx = vx * d + stream[0] * h * (1 - d); vz = vz * d + stream[1] * h * (1 - d); vy = vy * d - gy * w * (y < LEVEL - .10 ? 1.04 : .9) + gy; } else { vx += q[0] * F + wx * pull * h * h; vy += q[1] * F + gy + wy * pull * h * h; vz += q[2] * F + wz * pull * h * h; } O[o] = x; O[o + 1] = y; O[o + 2] = z; X[o] = x + vx; X[o + 1] = y + vy; X[o + 2] = z + vz; } }
         for (let it = 0; it < 4; it++) {
           for (let e = 0; e < E; e++) { const a = EA[e] * 3, b = EB[e] * 3, ha = hold[EA[e]], hb = hold[EB[e]], dx = X[b] - X[a], dy = X[b + 1] - X[a + 1], dz = X[b + 2] - X[a + 2], l = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-6, w = ha || hb ? 1 : .5, k = (l - EL[e]) / l * EK[e] * w; if (!ha) { X[a] += dx * k; X[a + 1] += dy * k; X[a + 2] += dz * k; } if (!hb) { X[b] -= dx * k; X[b + 1] -= dy * k; X[b + 2] -= dz * k; } }
           for (const { s: c, L, f, own, home } of hits) { if (!(it & 1) && own !== 2) continue; const a = L.a * 3, b = L.b * 3, ax = P[a], ay = P[a + 1], az = P[a + 2], bx = P[b] - ax, by = P[b + 1] - ay, bz = P[b + 2] - az, bb = bx * bx + by * by + bz * bz, top = 1 + L.ext / Math.sqrt(bb); for (let i = 0; i < c.n; i++) { const p = c.from + i; if (hold[p]) continue; const o = p * 3, x = X[o] - ax, y = X[o + 1] - ay, z = X[o + 2] - az; let t = (x * bx + y * by + z * bz) / bb; t = t < 0 ? 0 : t > top ? top : t; let dx = x - bx * t, dy = y - by * t, dz = z - bz * t; const r = L.r0 + (L.r1 - L.r0) * Math.min(t, 1) + f[i], d2 = dx * dx + dy * dy + dz * dz;

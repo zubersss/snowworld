@@ -7,7 +7,7 @@ R = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import glb
 from glb import mul, rot
 M = R + '/assets/raw/mocap/'; OUT = R + '/assets/work/magus/'; FPS = 30
-K = json.load(open(OUT + 'skeleton.json')); BN = [b['name'] for b in K['bones']]; BI = {n: i for i, n in enumerate(BN)}; PAR = [b['parent'] for b in K['bones']]; AT = np.array([b['at'] for b in K['bones']]); END = np.array([b['end'] for b in K['bones']]); NB = 22
+K = json.load(open(os.environ.get('SKELETON', OUT + 'skeleton.json'))); BN = [b['name'] for b in K['bones']]; BI = {n: i for i, n in enumerate(BN)}; PAR = [b['parent'] for b in K['bones']]; AT = np.array([b['at'] for b in K['bones']]); END = np.array([b['end'] for b in K['bones']]); NB = 22
 unit = lambda v: np.asarray(v, 'f8') / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-9)
 conj = lambda q: q * [-1, -1, -1, 1]
 def from_axes(m):
@@ -67,9 +67,11 @@ def reach(W, P, s, goal):
     x = (la * la + L * L - lb * lb) / (2 * L); h = np.sqrt(np.maximum(la * la - x * x, 0)); K2 = P[:, a] + u * x[:, None] + side * h[:, None]; F = P[:, a] + u * L[:, None]
     W[:, a] = mul(between(knee, K2 - P[:, a]), W[:, a]); W[:, b] = mul(between(rot(W[:, b], np.broadcast_to(AT[c] - AT[b], u.shape)), F - K2), W[:, b])
 
-def split(c):
+def split(c, lying=False):
     """The path on the ground (smoothed) and the body relative to it, bones relative to their parents."""
-    W, hip = c['W'], c['hip']; P = fk(W, hip); mid = (P[:, BI['spine_02']] * .5 + P[:, 0] * .5)[:, [0, 2]]; f = rot(W[:, 0], np.broadcast_to([0, 0, 1.], hip.shape)) + rot(W[:, BI['spine_02']], np.broadcast_to([0, 0, 1.], hip.shape)); n = len(W); w1, w2 = min(15, n // 2 * 2 - 1), min(31, n // 2 * 2 - 1); root = smooth_on(mid, w1); f = smooth(unit(f[:, [0, 2]]), w2); yaw = np.unwrap(np.arctan2(f[:, 0], f[:, 1])); q = conj(yaw_q(yaw)); L = np.zeros_like(W)
+    W, hip = c['W'], c['hip']; P = fk(W, hip); mid = (P[:, BI['spine_02']] * .5 + P[:, 0] * .5)[:, [0, 2]]; f = rot(W[:, 0], np.broadcast_to([0, 0, 1.], hip.shape)) + rot(W[:, BI['spine_02']], np.broadcast_to([0, 0, 1.], hip.shape)); n = len(W)
+    if lying: up = rot(W[:, 0], np.broadcast_to([0, 1., 0], hip.shape)) + rot(W[:, BI['spine_02']], np.broadcast_to([0, 1., 0], hip.shape)); f = f - up * f[:, 1:2] * .5          # face down his head shows the way, on his back his feet do
+    w1, w2 = min(15, n // 2 * 2 - 1), min(31, n // 2 * 2 - 1); root = smooth_on(mid, w1); f = smooth(unit(f[:, [0, 2]]), w2); yaw = np.unwrap(np.arctan2(f[:, 0], f[:, 1])); q = conj(yaw_q(yaw)); L = np.zeros_like(W)
     for i in range(NB): L[:, i] = mul(q, W[:, i]) if i == 0 else mul(conj(W[:, PAR[i]]), W[:, i])
     h = rot(q, np.stack([hip[:, 0] - root[:, 0], hip[:, 1], hip[:, 2] - root[:, 1]], 1)); return dict(L=L, hip=h, root=root, yaw=yaw, contact=c['contact'])
 
@@ -80,6 +82,13 @@ RUN = [(f'16_{i:02d}', 0, 99) for i in (8, *range(35, 47), *range(48, 55), 57)] 
 # arm gestures: only the body above the hips is used, laid over whatever the legs do
 CAST = [('120_03', 0, 99), ('120_04', 0, 60), ('81_10', 0, 99), ('56_08', 0, 99)]
 GESTURES = dict(push=('81_10', 1.55, 3.6), fling=('120_04', 17.55, 18.45), raise_=('120_04', 19.95, 21.0))
+# a run is recorded for barely a second at a time: the best stride of each is closed on itself and strung together, so he can keep running without a seam
+STRIDES = ['35_17', '35_19', '35_20', '35_22', '35_26', '16_35']; TIMES = 6
+def stride(c):
+    from acts import loop
+    y = np.unwrap(c['yaw']); m = y.mean(); c = {**c, 'yaw': y - m}; r = c['root'] - c['root'][0]; cs, sn = np.cos(m), np.sin(m); c['root'] = np.stack([r[:, 0] * cs - r[:, 1] * sn, r[:, 0] * sn + r[:, 1] * cs], 1)
+    q, e, (i, j) = loop({k: v for k, v in c.items() if k != 'name'}, .6); n = j - i; step = np.array([0, c['root'][j, 1] - c['root'][i, 1]]); drift = np.linspace(0, 1, n + 1)[:-1, None] * [c['root'][j, 0] - c['root'][i, 0], 0]; root = q['root'] - q['root'][0] - drift; w = min(6, n // 3); yaw = q['yaw'] - np.linspace(0, 1, n + 1)[:-1] * (c['yaw'][j] - c['yaw'][i]); yaw = yaw - yaw.mean()
+    print(f"stride {c['name']}: {n / FPS:.2f} s, {step[1] / n * FPS:.2f} m/s, seam {e:.3f}"); return dict(name=c['name'] + 'x', L=np.concatenate([q['L']] * TIMES), hip=np.concatenate([q['hip']] * TIMES), root=np.concatenate([root + step * k for k in range(TIMES)]), yaw=np.concatenate([yaw] * TIMES), contact=np.concatenate([q['contact']] * TIMES))
 def write(clips):
     """Bones' turns as three 16-bit numbers each, the path in plain floats."""
     blob = bytearray(); rows = []; at = 0; keep = [c for c in clips if c['name'] not in {n for n, *_ in CAST}]; by = {c['name']: c for c in clips}
@@ -93,4 +102,5 @@ if __name__ == '__main__':
     clips = []; 
     for n, a, b in WALK + RUN + CAST:
         c = split(retarget(find(n))); T = len(c['L']); i, j = int(a * FPS), min(int(b * FPS), T); c = {k: v[i:j] for k, v in c.items()}; c['name'] = n; clips.append(c)
+    clips += [stride(next(c for c in clips if c['name'] == n)) for n in STRIDES]
     print(len(clips), 'clips', sum(len(c['L']) for c in clips) / FPS, 's'); import pickle; pickle.dump(clips, open(OUT + 'clips.pkl', 'wb')); write(clips)

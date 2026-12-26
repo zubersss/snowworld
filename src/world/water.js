@@ -24,14 +24,18 @@ export async function createWater(g, scene, sky, light, ground, LEVEL, weather) 
   const flowUV = p => p.add(HALF + .5).div(353), flood = createFlood(g, ground, LEVEL), out = { u, flowTex, wave, flood };
   out.flowAt = (x, z) => { const i = Math.round((x + HALF + .25) * 2), j = Math.round((z + HALF + .25) * 2); if (i < 0 || j < 0 || i >= M || j >= M) return [0, 0]; const o = (j * M + i) * 4; return [(raw[o] / 255 - .5) * 4, (raw[o + 1] / 255 - .5) * 4]; };
 
-  /** Slope of the surface at p: the wave picture carried along by the stream in two overlapping beats, so it never slides apart. */
-  const surface = Fn(([p, vel, far, chop]) => {
-    const T = float(2.6), k = texture(wave, p.div(37)).level(0).a, a = fract(time.div(T).add(k)), b = fract(a.add(.5)), wa = float(1).sub(abs(a.mul(2).sub(1))), wb = float(1).sub(wa), lod = far.div(9).max(.02).log2().max(0), fine = smoothstep(46, 12, far);
-    const at = (uvp, l) => texture(wave, uvp).level(l), go = (s, l, off) => { const x = at(p.sub(vel.mul(a.sub(.5)).mul(T)).div(s).add(off), l), y = at(p.sub(vel.mul(b.sub(.5)).mul(T)).div(s).add(off).add(.37), l); return x.mul(wa).add(y.mul(wb)); };
-    const big = go(5.3, lod, 0).toVar(), small = vec4(.5).toVar(); If(fine.greaterThan(.01), () => { small.assign(go(1.55, lod.add(1.8), .21)); });
-    const drift = at(p.sub(weather.u.blow.xz.mul(.5)).div(3.1), lod.add(.8)), sp = length(vel);      // and the wind's own small waves, which run with the wind
-    const s = big.xy.sub(.5).mul(sp.mul(.36).add(.05)).add(small.xy.sub(.5).mul(fine).mul(sp.mul(.40).add(.05))).add(drift.xy.sub(.5).mul(chop)).mul(u.rough); return vec4(s, big.z.mul(.6).add(small.z.mul(.4)), mix(big.w, small.w, .6));
-  });
+  /** Slope of the surface at p: the wave picture carried along by the stream in two overlapping beats, so it never slides apart.
+      The beats start at different times in different places, but only over tens of metres: any finer and the stream tears the waves into swirls.
+      Returns slope x, z, height, and a finer grain; `lost` keeps how much slope is too small to be drawn from here, which the light needs to know. */
+  const lost = float(0).toVar();
+  const surface = (p, vel, far, chop) => {
+    const T = 2.2, k = texture(wave, p.div(260)).level(3).b.mul(1.7), a = fract(time.div(T).add(k)).toVar(), b = fract(a.add(.5)).toVar(), wa = float(1).sub(abs(a.mul(2).sub(1))).toVar(), wb = float(1).sub(wa).toVar(), even = float(1).div(sqrt(wa.mul(wa).add(wb.mul(wb)))), lod = far.div(9).max(.02).log2().max(0).toVar();      // even: two half-seen pictures are flatter than one, which would make the water breathe
+    const at = (uvp, l) => texture(wave, uvp).level(l), go = (s, l, o1, o2, share = 1) => { const x = at(p.sub(vel.mul(share).mul(a.sub(.5)).mul(T)).div(s).add(o1), l), y = at(p.yx.mul(vec2(1, -1)).sub(vel.yx.mul(vec2(1, -1)).mul(share).mul(b.sub(.5)).mul(T)).div(s).add(o2), l).sub(.5); return x.sub(.5).mul(wa).add(vec4(y.y.negate(), y.x, y.z, y.w).mul(wb)).mul(even); };      // the second beat is turned a quarter, so the two never look alike
+    const fine = smoothstep(30, 9, far).toVar(), sp = length(vel).toVar(), big = go(6.1, lod, 0, .37).toVar(), small = vec4(0).toVar(), least = vec4(0).toVar(); If(fine.greaterThan(.01), () => { small.assign(go(1.9, lod.add(.9), .21, .64)); least.assign(go(.62, lod.add(2.2), .47, .13, .8)); });
+    const drift = at(p.sub(weather.u.blow.xz.mul(.5)).div(2.7), lod.add(.6)).xy.sub(.5), f1 = sp.mul(.26).add(.045), f2 = sp.mul(.26).add(.05).mul(fine), f3 = sp.mul(.16).add(.045).mul(fine);      // and the wind's own small waves, which run with the wind
+    lost.assign(float(1).sub(fine).mul(sp.mul(.09).add(.02)).add(chop.mul(.03)).add(smoothstep(6, 60, far).mul(.02)));
+    return vec4(big.xy.mul(f1).add(small.xy.mul(f2)).add(least.xy.mul(f3)).add(drift.mul(chop)).mul(u.rough), big.z.mul(.55).add(small.z.mul(.45)).add(.5), mix(big.w, small.w.mul(.6).add(least.w.mul(.6)), .7).add(.5));
+  };
 
   const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false }), pos = positionGeometry.add(vec3(0, LEVEL, 0)), p = varying(pos); m.positionNode = pos;
   const mirror = out.mirror = { map: texture(new THREE.Texture()), mat: uniform(new THREE.Matrix4()), on: uniform(0) };
@@ -49,7 +53,7 @@ export async function createWater(g, scene, sky, light, ground, LEVEL, weather) 
     If(mirror.on.greaterThan(.01), () => { const q = p.add(vec3(s.x, 0, s.y).mul(min(far.mul(.15).add(.35), 4))), c = mirror.mat.mul(vec4(q.x, LEVEL, q.z, 1)), n = c.xy.div(c.w), e = vec2(n.x.mul(.5).add(.5), n.y.mul(-.5).add(.5)), t = mirror.map.sample(clamp(e, vec2(.002), vec2(.998))).level(0); refl.assign(mix(refl, mix(skyward, t.rgb.div(max(t.a, .001)).mul(vec3(.56, .76, .98)), smoothstep(.05, .9, t.a)), mirror.on)); });
     const fres = float(.022).add(float(.978).mul(float(1).sub(cosv).pow(5))).toVar();
     // --- light on it --------------------------------------------------------------------------
-    const E = light.airAt(p, float(.5)), base = light.sunBaked(p, float(.4)), sun = light.sunAt(p, float(1), float(1.5), base).toVar(), soft = E.up.toVar(), h = normalize(light.u.sunDir.sub(d)), a2 = float(.0042).add(broken.mul(.03)).add(smoothstep(8, 90, far).mul(.02)), nh = dot(nn, h).max(0), k = nh.mul(nh).mul(a2.sub(1)).add(1), glint = a2.div(k.mul(k)).mul(.022).min(9).mul(sun).mul(u.glint);
+    const E = light.airAt(p, float(.5)), base = light.sunBaked(p, float(.4)), sun = light.sunAt(p, float(1), float(1.5), base).toVar(), soft = E.up.toVar(), h = normalize(light.u.sunDir.sub(d)), nh = dot(nn, h).max(0), lobe = a2 => { const k = nh.mul(nh).mul(a2.sub(1)).add(1); return a2.div(k.mul(k)).mul(.022); }, a2 = lost.mul(.55).add(.010).add(broken.mul(.05)), spark = lobe(a2.mul(.35)).mul(smoothstep(.52, .66, w.w)).mul(1.5), glint = lobe(a2).mul(.42).add(spark).min(3.2).mul(sun).mul(u.glint);
     const seen = float(1).sub(exp(deep.mul(-3.4).div(max(cosv, .25)))), body = mix(u.body, u.dark, smoothstep(.15, 1.3, deep)).mul(soft.add(light.u.sun.mul(sun).mul(.35)));
     const col = mix(body, refl, fres).add(light.u.sun.mul(glint)).toVar(), alpha = max(max(seen, fres), glint.min(1)).mul(smoothstep(0, .045, deep)).toVar();
     // --- white water --------------------------------------------------------------------------

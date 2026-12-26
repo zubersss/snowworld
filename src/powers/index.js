@@ -10,7 +10,7 @@ const FULL = 2.4, MARK = .38, SMALL = 4, LARGE = 60;       // seconds to gather 
 const ICON = { wind: '<path d="M4 11h15a4 4 0 1 0-4-4M4 17h21a4 4 0 1 1-4 4M4 23h9a3 3 0 1 1-3 3"/>', water: '<path d="M16 4c5 7 8 11 8 15.500a8 8 0 0 1-16 0C8 15 11 11 16 4zM12.500 20a3.600 3.600 0 0 0 3.300 3.500"/>' }, NAME = { wind: 'Wind', water: 'Water' };
 export function createPowers(o) {
   const { root, camera, ground, gusts, weather, sound, fx, water, marks, buzz, shake } = o, noise = createNoise(weather, ground), flood = water.flood, S = { ...o, flood, noise, LEVEL }, list = [createWind(S), createWaterPower(S)];
-  let now = list[0], size = 9, charge = 0, held = null, slid = null, show = 0, preview = 0, open = false; const a = { x: 0, z: 0, ax: 0, az: 0, dx: 0, dz: 1, size, mark: MARK };
+  let tired = 0, rest = 0, now = list[0], size = 9, charge = 0, held = null, slid = null, show = 0, preview = 0, open = false; const a = { x: 0, z: 0, ax: 0, az: 0, dx: 0, dz: 1, size, mark: MARK };
   /** The place on the ground he looks at, near enough to matter. */
   const aim = (s, yaw) => { const m = camera.matrixWorld.elements, fx = -m[8], fy = -m[9], fz = -m[10], l = len(fx, fz) || 1, p = camera.position, reach = 26 + size * .3; let d = 4; for (; d < reach + 5; d += .5) { const k = d / l; if (p.y + fy * k < ground.height(p.x + fx * k, p.z + fz * k)) break; } d = Math.max(4 + size * .22, Math.min(reach, d - len(p.x - s.x, p.z - s.z) * .9)); a.x = s.x; a.z = s.z; a.dx = Math.sin(yaw); a.dz = Math.cos(yaw); a.ax = s.x + a.dx * d; a.az = s.z + a.dz * d; a.size = size; };
 
@@ -28,14 +28,17 @@ export function createPowers(o) {
   return {
     noise, list, a, pick, setSize, get size() { return size; }, get power() { return now; }, get charge() { return charge; }, get held() { return !!held; }, get slid() { return !!slid; }, get open() { return open; }, close() { if (open) setOpen(false); },
     show(v) { el.hidden = !v; if (v) calm(); else setOpen(false); },
-    tap(s, yaw, k = 1) { aim(s, yaw); a.size = size * k; const p = now.tap(a); return p; },
+    tap(s, yaw, k = 1) { aim(s, yaw); a.size = size * k * (1 - .6 * tired); const p = now.tap(a); tired = Math.min(1, tired + .16); rest = 0; return p; },
+    /** casting without a pause wears him out: each cast is weaker, until he has caught his breath */
+    get tired() { return tired; },
     press(s, yaw) { aim(s, yaw); held = { t: 0 }; charge = 0; now.hold(a); },
     /** The thumb slides in this direction over the ground: the first time it lets the cast go, after that it leads it. */
     slide(dx, dz) { if (!held) return null; if (!slid) { slid = { dx, dz, kind: now.slide(charge, a, dx, dz) }; return slid.kind; } slid.dx = dx; slid.dz = dz; return null; },
     release() { if (!held) return; if (slid) now.end(); else now.release(charge, a); held = slid = null; charge = 0; },
-    cancel, clear() { cancel(); for (const p of list) p.clear(); flood.clear(); noise.level = 0; fx.ring(0, 0, 0, 1, 0); },
+    cancel, clear() { cancel(); tired = 0; for (const p of list) p.clear(); flood.clear(); noise.level = 0; fx.ring(0, 0, 0, 1, 0); },
     update(dt, t, s, yaw) {
-      if (held) { if (!slid) { aim(s, yaw); held.t += dt; charge = Math.min(1, held.t / FULL); now.grow(dt, charge, a); if (charge >= MARK && !held.told) { held.told = true; buzz(18); } } else { a.x = s.x; a.z = s.z; now.steer(dt, slid.dx, slid.dz, a); } }
+      rest += dt; if (rest > 1.1) tired = Math.max(0, tired - dt * .15);
+      if (held) { if (!slid) { aim(s, yaw); held.t += dt * (1 - .5 * tired); tired = Math.min(1, tired + dt * .05); rest = 0; charge = Math.min(1, held.t / FULL); now.grow(dt, charge, a); if (charge >= MARK && !held.told) { held.told = true; buzz(18); } } else { a.x = s.x; a.z = s.z; tired = Math.min(1, tired + dt * .10); rest = 0; now.steer(dt, slid.dx, slid.dz, a); } }
       if (preview > 0) { preview -= dt; if (!held) aim(s, yaw); } for (const p of list) p.update(dt, t); noise.update(dt, s.x, s.z, s.speed);
       const want = (held && !slid) || preview > 0 ? 1 : 0; show += (want - show) * Math.min(1, dt * (want ? 14 : 7)); fx.ringU.mark.value = MARK; fx.ring(show, a.ax, a.az, size / 2, held && !slid ? charge : 0, yaw + Math.PI); fx.update(dt);
     },

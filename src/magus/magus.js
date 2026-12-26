@@ -8,9 +8,9 @@ import { createCloth } from './cloth.js';
 import { smooth, wrap } from './quat.js';
 
 const KIND = { float32: Float32Array, int16: Int16Array, int8: Int8Array, uint8: Uint8Array, uint32: Uint32Array };
-export async function createMagus(g, scene, sky, light, ground, film) {
-  const [info, buf, skinA, skinN, weave] = await Promise.all([g.json('assets/magus/magus.json'), g.bin('assets/magus/magus.bin'), g.tex('magus_a', { srgb: true }), g.tex('magus_n'), g.stack(['cloth_wool', 'cloth_twill', 'cloth_linen'], { aniso: 4 })]);
-  const read = k => { const [at, n, t] = info.parts[k]; return new KIND[t](buf, at, n); }, bones = info.skeleton.bones, db = await loadMotion(g, bones), walker = createWalker(db), body = createBody(bones, db, ground.height), cloth = createCloth(info, read, body, ground.height);
+export async function createMagus(g, scene, sky, light, ground, film, LEVEL) {
+  const [info, buf, skinA, skinN, weave] = await Promise.all([g.json('assets/magus/magus.json'), g.bin('assets/magus/magus.bin'), g.tex('magus_a', { srgb: true }), g.tex('magus_n'), g.stack(['cloth_wool', 'cloth_twill', 'cloth_linen', 'cloth_skin'], { aniso: 4 })]);
+  const read = k => { const [at, n, t] = info.parts[k]; return new KIND[t](buf, at, n); }, bones = info.skeleton.bones, db = await loadMotion(g, bones), walker = createWalker(db), body = createBody(bones, db, ground.height), cloth = createCloth(info, read, body, ground.height, LEVEL);
   const points = new THREE.DataTexture(cloth.tex, info.width, info.height, THREE.RGBAFormat, THREE.FloatType); points.minFilter = points.magFilter = THREE.NearestFilter; points.needsUpdate = true;
   const u = { floor: uniform(0), snow: uniform(1), glow: uniform(0) }, at = (x, y) => textureLoad(points, ivec2(x, y));
 
@@ -67,13 +67,15 @@ export async function createMagus(g, scene, sky, light, ground, film) {
     const add = (geo, mat, to, order) => { const o = new THREE.Mesh(geo, mat); o.frustumCulled = false; o.matrixAutoUpdate = false; o.renderOrder = order; o.visible = false; to.add(o); return o; }; return { show: [add(c, wool, scene, -2), add(b, flesh, scene, -1)], cast: [add(c, woolShade, light.own.casters, 0), add(b, fleshShade, light.own.casters, 0)] };
   });
 
-  const C = new THREE.Vector3(), now = new THREE.Matrix4(), M = { u, db, walker, body, cloth, levels, points, height: 1.86, visible: true, air: [1.1, 0, .5], push: [0, 0, 0], gesture: null, aim: null, onstep: null };
-  const place = () => { const { s } = walker; now.makeRotationY(s.yaw); now.setPosition(s.x, ground.height(s.x, s.z), s.z); };
+  const C = new THREE.Vector3(), now = new THREE.Matrix4(), M = { u, weave, db, walker, body, cloth, levels, points, height: 1.86, visible: true, air: [1.1, 0, .5], push: [0, 0, 0], gesture: null, aim: null, onstep: null };
+  const place = () => { const { s } = walker; now.makeRotationY(s.yaw); now.setPosition(s.x, M.floor(), s.z); };
+  /** the height he stands at: the ground, or in deep water as far under the surface as he hangs in it */
+  M.floor = () => { const { s } = walker, y = ground.height(s.x, s.z), O = body.over; return O && O.k * O.float > 0 ? y + (O.level - 1.45 - y) * O.k * O.float : y; };
   M.set = (x, z, yaw) => { const [f, n] = db.gesture('push') ? [db.rests[Math.floor(db.rests.length * .55)], 0] : [0, 0]; walker.set(x, z, yaw, f); body.reset(); cloth.reset(); body.update(1 / 30, walker, null, null); for (let i = 0; i < 40; i++) cloth.update(1 / 30, M.air, M.push, yaw); place(); film.mover(now, true); };
   /** One frame of him: gx, gz the wanted ground speed. */
-  M.update = (dt, gx, gz, face, block) => { walker.update(dt, gx, gz, face, block); body.update(dt, walker, M.gesture, M.aim, M.onstep); cloth.update(dt, M.air, M.push, walker.s.yaw); place(); film.mover(now, false, Math.min(1, walker.s.speed / 1.2 + (M.gesture ? 1 : 0) + walker.s.turn * walker.s.turn)); };
+  M.update = (dt, gx, gz, face, block) => { walker.update(dt, gx, gz, face, block); body.update(dt, walker, M.gesture, M.aim, M.onstep); cloth.update(dt, M.air, M.push, walker.s.yaw, walker.s.speed); place(); film.mover(now, false, Math.min(1, walker.s.speed / 1.2 + (M.gesture ? 1 : 0) + walker.s.turn * walker.s.turn)); };
   M.draw = camera => {
-    const { s } = walker, y = ground.height(s.x, s.z); u.floor.value = y; points.needsUpdate = true; C.set(s.x, y + .95, s.z); const d = camera.position.distanceTo(C) * camera.fov / 40, l = d < 7.5 ? 0 : d < 17 ? 1 : d < 42 ? 2 : 3, k = Math.max(1, l);
+    const { s } = walker, y = M.floor(); u.floor.value = y; points.needsUpdate = true; C.set(s.x, y + .95, s.z); const d = camera.position.distanceTo(C) * camera.fov / 40, l = d < 7.5 ? 0 : d < 17 ? 1 : d < 42 ? 2 : 3, k = Math.max(1, l);
     levels.forEach((q, i) => { q.show[0].visible = q.show[1].visible = M.visible && i === l; q.cast[0].visible = q.cast[1].visible = M.visible && i === k; }); M.level = l; const B = light.own.u.balls.array, P = body.P; body.legs.forEach((g, i) => B[i].set(P[g.d * 3] * .6 + P[g.c * 3] * .4, P[g.c * 3 + 1] - .03, P[g.d * 3 + 2] * .6 + P[g.c * 3 + 2] * .4, .12)); B[2].set(s.x, y + .42, s.z, .34); if (!M.visible) for (const b of B) b.y = -1e4;
     light.own.draw(C.setY(y + .98));
   };

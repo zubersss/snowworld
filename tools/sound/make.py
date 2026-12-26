@@ -1,0 +1,167 @@
+"""Every sound of the game, made from nothing: noise, resonances and throats that do not exist. No recordings are used.
+Run: python tools/sound/make.py            (needs numpy, scipy, numba and ffmpeg with libopus; writes public/assets/sound/)
+     python tools/sound/make.py x.npz       (also keeps the plain waves, for checking)"""
+import sys, os, json, subprocess, numpy as np
+from numba import njit
+from scipy.signal import fftconvolve
+SR = 48000; ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); OUT = ROOT + '/public/assets/sound/'
+G = np.random.default_rng(7); N = lambda s: int(round(s * SR)); U = lambda a, b: float(G.uniform(a, b)); tt = lambda s: np.arange(N(s)) / SR; white = lambda n: G.standard_normal(n)
+
+# --- tools -------------------------------------------------------------------------------------------------------
+@njit(cache=True)
+def svf(x, f, q, kind):
+    y = np.empty_like(x); a = b = 0.
+    for i in range(len(x)):
+        g = np.tan(np.pi * min(f[i], 21000.) / 48000.); k = 1 / q; v1 = (a + g * (x[i] - b)) / (1 + g * (g + k)); v2 = b + g * v1; a = 2 * v1 - a; b = 2 * v2 - b
+        y[i] = k * v1 if kind == 0 else v2 if kind == 1 else x[i] - k * v1 - v2
+    return y
+arr = lambda f, n: np.full(n, float(f)) if np.isscalar(f) else np.interp(np.linspace(0, 1, n), np.linspace(0, 1, len(f)), f) if len(f) != n else np.asarray(f, 'f8')
+def bp(x, f, q=1.): return svf(np.asarray(x, 'f8'), arr(f, len(x)), float(q), 0)
+def lp(x, f, q=.7): return svf(np.asarray(x, 'f8'), arr(f, len(x)), float(q), 1)
+def hp(x, f, q=.7): return svf(np.asarray(x, 'f8'), arr(f, len(x)), float(q), 2)
+def slow(n, hz, lo=0., hi=1.): k = max(4, int(n / SR * hz) + 4); return np.interp(np.linspace(0, k - 3, n), np.arange(k), G.random(k)) * (hi - lo) + lo
+def smoothed(n, hz, lo=0., hi=1.): x = slow(n, hz); w = max(3, int(SR / hz * .5)); k = np.hanning(w); return lo + (hi - lo) * np.convolve(np.pad(x, w, 'edge'), k / k.sum(), 'same')[w:-w]
+def env(n, a, d, p=2.): t = np.arange(n) / SR; return np.minimum(t / max(a, 1e-4), 1) * np.exp(-np.maximum(t - a, 0) / d) * np.minimum((n - np.arange(n)) / (.012 * SR), 1)
+def swell(n, up=.35, down=.45): x = np.linspace(0, 1, n); s = lambda q: q * q * (3 - 2 * q); return s(np.clip(x / up, 0, 1)) * s(np.clip((1 - x) / down, 0, 1))
+def put(y, x, at): i = N(at); m = min(len(x), len(y) - i); (m > 0) and y.__setitem__(slice(i, i + m), y[i:i + m] + x[:m]); return y
+def norm(x, peak): return x * (peak / (np.abs(x).max() + 1e-9))
+def loud(x, rms, peak=.95):
+    k = np.sqrt(np.convolve(x * x, np.ones(2400) / 2400, 'same').max()) + 1e-9; x = x * rms / k; return np.tanh(x / peak) * peak
+def room(x, s=2.6, dark=2600, wet=.5, echo=((.31, .35), (.74, .22)), dry=1.):
+    n = N(s); t = np.arange(n) / SR; h = white(n) * np.exp(-t * 6.9 / s); h = lp(h, np.geomspace(dark * 2, dark * .3, 64)); h[:N(.012)] *= np.linspace(0, 1, N(.012)); h /= np.sqrt((h * h).sum()); y = np.zeros(len(x) + n); y[:len(x)] = x * dry; w = fftconvolve(x, h)[:len(y)]
+    for d, k in echo: e = lp(x, dark * .8); put(w, e * k * 1.2, d)
+    y[:len(w)] += w * wet; return y
+@njit(cache=True)
+def pulses(f, jit, sub, seed):
+    np.random.seed(seed); y = np.zeros(len(f)); ph = 0.; k = 1.; n = 0; step = 1.
+    for i in range(len(f)):
+        ph += f[i] * step / 48000.
+        if ph >= 1: ph -= 1; n += 1; step = 1 + jit * (np.random.random() * 2 - 1); k = (1 - sub if n % 2 else 1.) * (1 - .6 * jit * np.random.random())
+        y[i] = k * (np.sin(np.pi * min(ph / .6, 1.)) ** 2 - .35) if ph < .6 else -.35 * k
+        if ph < .02: y[i] += k * .9
+    return y
+VOW = dict(u=(330, 760, 2300, 3300), o=(480, 860, 2450, 3400), a=(740, 1180, 2500, 3500), e=(520, 1750, 2500, 3600), i=(320, 2250, 2950, 3700), x=(620, 1450, 2350, 3300))
+def throat(s, f0, vow, breath=.3, jit=.06, sub=.2, rough=0., q=9., size=1., seed=1, air=(1, .7, .4, .22), drive=1.6):
+    """a voice: f0 over time, vowels it moves through, breath, roughness. size > 1 = a longer, bigger throat"""
+    n = N(s); f = arr(f0, n) * (1 + .03 * (smoothed(n, 7) - .5)); src = pulses(f, jit, sub, seed); src = np.diff(src, prepend=0) * 6 + src; no = white(n) * (.35 + .65 * np.clip(pulses(f, jit, sub, seed) + .35, 0, 1)); x = src * (1 - breath) + no * breath * 1.3
+    if rough: x = x * (1 - rough * (.5 + .5 * np.sin(2 * np.pi * np.cumsum(smoothed(n, 9, 24, 74)) / SR)) * smoothed(n, 4, .5, 1))
+    F = np.array([VOW[v] for v in vow], 'f8') / size; y = np.zeros(n)
+    for j in range(4): y += bp(x, arr(F[:, j], n) * (1 + .05 * (smoothed(n, 5) - .5)), q * (1 + .25 * j)) * air[j] * 3
+    return np.tanh((y + x * .03) * drive) / drive
+
+# --- the ground under a foot ---------------------------------------------------------------------------------------
+def snow(s, grains, body, squeak, lo=1300, hi=6800, toe=.13, crust=0.):
+    n = N(s); y = np.zeros(n)
+    for _ in range(grains):
+        at = abs(G.normal(.022, .018)) if G.random() < .5 else abs(G.normal(toe, .035)); d = U(.0015, .0085); m = N(d * 5); g = bp(white(m) * np.exp(-np.arange(m) / SR / d), np.exp(U(np.log(lo), np.log(hi))), U(1.2, 3.5)); put(y, g * G.lognormal(-.6, .75), at)
+    for a, k in ((.004, 1), (toe - .02, .6)): m = N(.16); put(y, (bp(white(m), 230, .8) * 1.4 + lp(white(m), 120) * 1.4 + bp(white(m), 480, 1.1) * .5) * env(m, .006, .032) * body * k, a)
+    m = N(s - .02); put(y, bp(white(m), 3300, .5) * env(m, .02, .06) * .32, .006)
+    if squeak: # cold dry snow cries when it is pressed
+        d = U(.07, .13); m = N(d); f = np.linspace(U(620, 900), U(900, 1400), m); q = pulses(f, .10, .3, int(G.integers(1e6))) * swell(m, .3, .5); put(y, (bp(q, f * 1.0, 5) + bp(q, f * 2.02, 6) * .6 + bp(white(m), f * 1.5, 4) * .4) * squeak, .035)
+    if crust: # breaking through a frozen crust
+        for _ in range(int(crust * 7)): m = N(.02); put(y, bp(white(m) * np.exp(-np.arange(m) / SR / .0022), U(1700, 4200), 5) * U(.6, 2.2), U(.01, toe + .05))
+    return y
+def drag(): n = N(.85); y = np.zeros(n); m = N(.62); put(y, (bp(white(m), smoothed(m, 9, 700, 2300), 1.1) + bp(white(m), 4200, .8) * .4) * swell(m, .3, .5) * smoothed(m, 22, .25, 1) * .8, .0); put(y, snow(.4, 16, 1.1, .25), .44); return y
+def bubble(f, d): m = N(d); t = np.arange(m) / SR; return np.sin(2 * np.pi * np.cumsum(f * (1 + 1.6 * t / d * .35)) / SR) * env(m, .002, d * .25)
+def wade(s=.8, k=1.): n = N(s); y = bp(white(n), arr([500, 1300, 700], n), .8) * swell(n, .22, .7) * smoothed(n, 16, .3, 1) * .9 * k + bp(white(n), 3200, .7) * swell(n, .15, .6) * .22 * k + lp(white(n), 260) * env(n, .03, .12) * 1.2; [put(y, bubble(U(320, 1250), U(.03, .10)) * U(.1, .45), U(.05, s - .15)) for _ in range(16)]; return y
+
+# --- him -------------------------------------------------------------------------------------------------------------
+def heart(): n = N(.62); y = np.zeros(n); b = lambda k, f: (lambda m, t: (np.sin(2 * np.pi * np.cumsum(f * np.exp(-t * 5) + 34) / SR) * .6 + .8 * np.sin(2 * np.pi * np.cumsum(2 * f * np.exp(-t * 6) + 90) / SR) + .7 * np.sin(2 * np.pi * np.cumsum(4 * f * np.exp(-t * 7) + 130) / SR) + bp(white(m), 380, 1.5) * .7) * env(m, .008, .055) * k)(N(.3), tt(.3)); put(y, b(1, 72), 0); put(y, b(.7, 88), .20); return y
+def breath(s, hard, inn): n = N(s); f = np.array([700, 1100, 900] if inn else [1250, 820, 560]); x = white(n); y = bp(x, arr(f, n), 1.8) + bp(x, arr(f * 2.3, n), 2.2) * (.75 if inn else .4) + bp(x, 4200, 1) * (.25 if inn else .1); y *= swell(n, .45 if inn else .18, .3 if inn else .7); return y * (1 + hard * .6 * (smoothed(n, 28) - .5)) + (throat(s, [118, 104], 'xu', .85, .1, seed=int(G.integers(1e6)), size=1.05) * swell(n, .2, .7) * .5 * hard if not inn else 0)
+def grunt(s, f, v, br=.35): n = N(s); return throat(s, f, v, br, .09, .3, .35, seed=int(G.integers(1e6)), size=1.06) * env(n, .015, s * .34)
+
+# --- them ------------------------------------------------------------------------------------------------------------
+sd = lambda: int(G.integers(1e6))
+def moan(): s = U(2.2, 3.1); n = N(s); a = U(62, 84); y = throat(s, a * np.array([1, 1.22, 1.35, 1.1, .82]), G.choice(['uoau', 'uoxo', 'oaou', 'uaou']), .30, .10, .45, .5, seed=sd(), size=1.18, q=11) + throat(s, a * 1.5 * np.array([.97, 1.16, 1.3, 1.12, .8]), 'uoou', .5, .14, .5, .6, seed=sd(), size=1.1) * .30; return y * swell(n, .3, .45)
+def rasp(): s = U(1.0, 1.6); n = N(s); y = throat(s, [58, 74, 50], 'xax', .62, .22, .5, .8, seed=sd(), size=1.12, q=7) + bp(white(n), smoothed(n, 9, 1300, 2700), 3) * .5 * smoothed(n, 26, .1, 1); y *= swell(n, .25, .5); [put(y, bubble(U(240, 620), .04) * .25, U(.1, s - .2)) for _ in range(9)]; return y      # wet at the bottom
+def lunge(f=95): s = U(.8, 1.05); n = N(s); y = throat(s, f * np.array([1.1, 2.0, 2.4, 1.5]), 'oaae', .28, .12, .5, .85, seed=sd(), size=1.1, drive=3.5) + throat(s, f * 2.03 * np.array([1.0, 2.0, 2.5, 1.3]), 'xaae', .5, .2, .4, .9, seed=sd(), drive=3) * .5; return y * env(n, .05, .38)
+def rattle(s=2.0, lo=11, hi=34): # a dry throat clicking open and shut
+    n = N(s); f = smoothed(n, 3, lo, hi); x = np.zeros(n); ph = np.cumsum(f * (1 + .3 * (slow(n, 30) - .5))) / SR; k = np.flatnonzero(np.diff(np.floor(ph)) > 0); m = N(.03); c = np.exp(-np.arange(m) / SR / .0012)
+    for i in k: j = min(m, n - i); x[i:i + j] += (white(m) * .6 + .8)[:j] * c[:j] * U(.45, 1)
+    y = sum(bp(x, arr(F, n), q) * g for F, q, g in (([560, 760, 520], 9, 5), ([1250, 1600, 1150], 11, 4.2), ([2500, 2750, 2350], 10, 2.6), ([3700, 3900, 3500], 8, 1.4))); return (y + bp(white(n), 1700, 2) * .05 * smoothed(n, 5)) * swell(n, .12, .3)
+def screech(): s = U(.75, 1.0); n = N(s); y = throat(s, np.array([240, 520, 610, 380]) * U(.9, 1.1), 'xiea', .45, .25, .6, .95, seed=sd(), size=.92, drive=4) + rattle(s, 38, 80) * .5; return y * env(n, .04, .33)
+def whisper(s=2.6): # words, but in no tongue
+    n = N(s); y = np.zeros(n); at = .05
+    while at < s - .35:
+        d = U(.11, .30); m = N(d); v = G.choice(list('uoaeix'), 2); F = np.array([VOW[q] for q in v], 'f8'); x = white(m); z = sum(bp(x, arr(F[:, j], m), 7) * (.7, 1, .8, .5)[j] for j in range(4)) * swell(m, .3, .5)
+        if G.random() < .6: c = N(U(.05, .13)); put(z, bp(white(c), G.choice([2600, 4600, 6200]), 1.6) * swell(c) * .7, 0)
+        put(y, z * U(.4, 1), at); at += d + (U(.02, .09) if G.random() < .7 else U(.15, .4))
+    e = np.zeros(n); put(e, y, .06); return (y + e * .5 + y[::-1] * .45) * swell(n, .15, .3)
+def howl(s=3.4): # it screams with several throats at once
+    n = N(s); y = np.zeros(n); up = np.array([.45, .8, 1.08, 1.15, 1.0, .82, .5])
+    for f, k in ((392, 1), (415, .8), (587, .7), (622, .6), (880, .35), (196, .6)): y += throat(s, f * up * U(.985, 1.015), 'uaeao', .35, .12, .25, .55, seed=sd(), drive=3, q=6) * k * smoothed(n, 5, .5, 1)
+    y = y * (1 + .35 * np.sin(2 * np.pi * 31 * tt(s)[:n])) + bp(white(n), arr([900, 2100, 2600, 1500], n), 2) * .9; y *= swell(n, .14, .42); pre = room(y[:N(.5)][::-1] * .5, .8, 3000, 1, (), 0)[::-1][-N(.55):]; return room(np.concatenate([pre * .5, y])[:n + N(.55)], 2.2, 2400, .6)
+def panting():
+    s = 1.8; y = np.zeros(N(s)); at = .02; inn = True
+    while at < s - .4: d = U(.20, .27); m = N(d); x = white(m); z = bp(x, arr([900, 1500] if inn else [1300, 800], m), 3) + bp(x, arr([2300, 3000] if inn else [2600, 2000], m), 4) * .7 + throat(d, [150, 210] if inn else [120, 90], 'xe' if inn else 'ax', .6, .3, .6, .9, seed=sd(), size=1.05) * (.55 if inn else .8); put(y, z * swell(m, .3, .5) * U(.7, 1), at); at += d * .92; inn = not inn
+    return y
+def shriek(): s = U(1.05, 1.35); n = N(s); f = np.array([420, 900, 1080, 980, 520]) * U(.9, 1.08); y = throat(s, f, 'aeaex', .30, .16, .5, .8, seed=sd(), size=.95, drive=5) + throat(s, f * .498, 'aaaeo', .4, .2, .6, .9, seed=sd(), size=1.1, drive=4) * .8 + bp(white(n), 2900, 2) * .4; return y * env(n, .035, .5)
+def cracks(s, k, lo, hi, d=.004): y = np.zeros(N(s)); [put(y, sum(bp(white(N(.05)) * np.exp(-np.arange(N(.05)) / SR / d), U(lo, hi), 7) for _ in range(3)) * U(.5, 1.4), abs(G.normal(.02, s * .25))) for _ in range(k)]; return y
+def bite(): n = N(.55); y = cracks(.55, 9, 700, 2600) * 1.6 + bp(white(n), arr([500, 1500, 600], n), 2) * swell(n, .15, .6) * smoothed(n, 38, .1, 1); [put(y, bubble(U(260, 900), .035) * .5, U(.02, .4)) for _ in range(12)]; return y
+def thump(s, f, k): n = N(s); t = tt(s); return (np.sin(2 * np.pi * np.cumsum(f * np.exp(-t * 7) + 45) / SR) * .30 + bp(white(n), 330, .9) * 1.6 + bp(white(n), 620, 1.) * .9 + bp(white(n), 1500, .7) * .6 * k) * env(n, .004, .07)
+def swish(): n = N(.38); return (bp(white(n), arr([500, 1900, 700], n), 1.6) + bp(white(n), arr([1500, 3800, 1700], n), 2) * .4) * swell(n, .4, .5)
+def dig(): y = np.zeros(N(1.5)); [put(y, snow(.35, 22, .7, 0, 900, 5200, .09), at) for at in (.0, .24, .43, .71, .9)]; m = N(1.4); return put(y, bp(white(m), 520, .8) * smoothed(m, 9, 0, 1) * .5 * swell(m, .1, .4), 0)
+
+# --- far away ----------------------------------------------------------------------------------------------------------
+far = lambda x, dark=1500, wet=1.2, dry=.35, s=3.6: room(lp(x, dark), s, dark, wet, ((.42, .5), (.93, .33), (1.6, .18)), dry)
+def farhowl(): s = U(3.0, 3.8); a = U(120, 170); n = N(s); y = throat(s, a * np.array([.8, 1.25, 1.62, 1.7, 1.66, 1.4, .9]), 'uoooou', .22, .05, .3, .25, seed=sd(), size=1.12, q=10) + throat(s, a * 1.06 * np.array([.7, .9, 1.4, 1.75, 1.6, 1.3, .8]), 'uooau', .3, .08, .4, .4, seed=sd(), size=1.05) * .5; return far(y * swell(n, .3, .4), 1700)
+def ice(): # a lid of ice under strain sings: high sounds arrive before low ones
+    y = np.zeros(N(1.6))
+    for _ in range(int(G.integers(2, 5))): d = U(.10, .32); m = N(d); t = np.arange(m) / SR; f = U(140, 260) + U(3500, 8000) * np.exp(-t / d * 7); put(y, (np.sin(2 * np.pi * np.cumsum(f) / SR) + .5 * np.sin(2 * np.pi * np.cumsum(f * 1.51) / SR)) * env(m, .001, d * .3) * U(.4, 1), U(0, .9))
+    put(y, thump(.5, 60, .1) * .3, .02); return far(y, 3800, 1.3, .4, 4.2)
+def creak(): # wood that sticks and slips
+    s = U(1.6, 2.6); n = N(s); f = smoothed(n, 2.2, 14, 78); ph = np.cumsum(f * (1 + .5 * (slow(n, 40) - .5))) / SR; x = np.zeros(n); k = np.flatnonzero(np.diff(np.floor(ph)) > 0); x[k] = G.uniform(.4, 1, len(k)); base = U(.8, 1.2); y = sum(bp(x, base * F * (1 + .06 * smoothed(n, 2, -1, 1)), q) * g * 40 for F, q, g in ((330, 16, 1), (560, 22, .9), (870, 26, .7), (1330, 30, .5), (2050, 26, .3), (3100, 20, .16))); return room(y * swell(n, .2, .35) * smoothed(n, 5, .3, 1), 1.9, 2300, .5)
+def snap(): y = cracks(.5, 3, 900, 3200, .006) * 2; put(y, cracks(.4, 9, 1500, 5200, .002) * .5, .05); return far(np.pad(y, (0, N(.4))), 3400, .9, .6, 2.6)
+def knock(): y = np.zeros(N(1.7)); [put(y, sum(np.sin(2 * np.pi * f * tt(.3)) * env(N(.3), .001, d) * g for f, d, g in ((172, .05, .5), (263, .04, .7), (418, .030, 1), (760, .018, .8), (1240, .010, .5))) + cracks(.3, 1, 1200, 2400, .002)[:N(.3)] * .5, at) for at in np.cumsum([0, U(.38, .5), U(.42, .6)])]; return room(y, 1.6, 1500, .55)
+def bowed(s=7.): # metal and water, drawn with a bow
+    n = N(s); y = np.zeros(n); b = U(210, 300); bend = 1 + .035 * (smoothed(n, .8) - .5) + .05 * np.linspace(0, 1, n) * U(-1, 1)
+    for r in (1, 1.06, 1.49, 1.58, 2.11, 2.24, 2.83, 3.17, 3.76, 4.31, 5.07, 6.2): f = b * r * bend * U(.995, 1.005); a = smoothed(n, U(.5, 1.6)) ** 2; j = np.cumsum(white(n)) * .004; y += (np.sin(2 * np.pi * np.cumsum(f) / SR + j - np.linspace(0, j[-1], n)) + bp(white(n), f, 60) * 2.4) * a / r ** .1
+    return room(y * swell(n, .45, .4), 4.5, 3000, .8)
+def caw():
+    y = np.zeros(N(1.7)); at = .0; f = U(380, 470)
+    for _ in range(int(G.integers(2, 4))): d = U(.26, .36); m = N(d); z = throat(d, f * np.array([.82, 1.1, 1.05, .8]), 'xaax', .35, .16, .55, .9, q=5, size=.72, seed=sd(), drive=4); put(y, z * swell(m, .15, .5), at); at += d + U(.12, .22)
+    return far(y, 3000, .8, .55, 3.)
+def sheds(): n = N(1.5); return room((bp(white(n), arr([2600, 1400, 700], n), .7) * swell(n, .4, .4) * .7 + np.pad(thump(.5, 70, .3), (N(.75), n - N(1.25))) * .8), 1.4, 2200, .35)      # a branch lets its snow go
+def shutter(): y = np.zeros(N(2.)); put(y, creak()[:N(1.1)] * .5 / 3, 0); put(y, thump(.35, 120, .9) + cracks(.35, 3, 500, 1600, .006), .95); put(y, (thump(.35, 130, .9)) * .4, 1.18); return room(y, 1.3, 2000, .4)
+def sigh(low): # wind that almost has a voice
+    s = 5.; n = N(s); f = smoothed(n, .7, .84, 1.2) * low; x = white(n); return room((bp(x, f, 24) * 3 + bp(x, f * 1.5, 26) * 1.6 + bp(x, f * 2.02, 26) + bp(x, 700, .7) * .12) * swell(n, .45, .45), 2.6, 2600, .5)
+def bell(): t = tt(7.); y = sum(np.sin(2 * np.pi * 174 * r * t * (1 + 1e-4 * i)) * np.exp(-t / d) * g for i, (r, d, g) in enumerate(((.5, 3.2, .3), (1, 3.0, .6), (1.19, 2.6, .6), (1.5, 2., .5), (2, 2.2, 1), (2.51, 1.4, .8), (2.66, 1.2, .6), (3.01, 1.1, .6), (4.1, .7, .5)))); y[:N(.004)] *= np.linspace(0, 1, N(.004)); return far(y, 2200, .9, .5, 4.)[:N(6.5)]
+def scream(): s = 1.9; n = N(s); f = np.array([520, 880, 990, 930, 700, 430]) * U(.92, 1.06); return far(throat(s, f, 'aaeax', .22, .06, .15, .35, seed=sd(), size=.9, drive=2.5) * swell(n, .1, .5), 1900, 1.3, .3, 4.)
+def running(): y = np.zeros(N(2.3)); at = 0.; [put(y, snow(.32, 20, 1.3, 0) * k, a) for a, k in zip(np.cumsum([0, .30, .28, .27, .27, .29, .31]), (.4, .6, .85, 1, .8, .5, .3))]; return room(lp(y, 3200), 1.4, 1800, .4)
+
+# --- what never stops: two loops of the valley, for each ear -----------------------------------------------------------------
+LONG = 26.
+def ring(lo, hi, n, slope=0.): # noise that closes on itself
+    F = np.fft.rfftfreq(n, 1 / SR); A = np.where((F > lo) & (F < hi), np.maximum(F, 1) ** slope, 0) * np.exp(1j * G.uniform(0, 2 * np.pi, len(F))); y = np.fft.irfft(A, n); return y / y.std()
+def tide(n, parts, lo=0., hi=1.): t = np.arange(n) / n; y = sum(np.sin(2 * np.pi * (k * t + G.random())) / (1 + .25 * k) for k in parts); y = (y - y.min()) / (y.max() - y.min()); return lo + (hi - lo) * y
+def moaning(n, f, wide, sway): # a narrow band of wind that wanders and comes home at the end of the loop
+    base = ring(0, wide, n) + 1j * ring(0, wide, n); w = f * (1 + sway * (tide(n, (1, 2, 3, 5)) - .5)); ph = np.cumsum(w) / SR; ph *= round(ph[-1]) / ph[-1]; return np.real(base * np.exp(2j * np.pi * ph)) / 1.41
+def night():
+    n = N(LONG); L = np.zeros(n); R = np.zeros(n); both = lambda x, pan, k=1.: (L.__iadd__(x * k * np.sqrt(.5 - pan / 2)), R.__iadd__(x * k * np.sqrt(.5 + pan / 2)))
+    both(ring(110, 520, n, -.3) * tide(n, (1, 2, 4), .30, 1), -.2, .15); both(ring(110, 520, n, -.3) * tide(n, (1, 3, 4), .30, 1), .25, .15); both(ring(420, 1100, n, -.5) * tide(n, (1, 2, 5), .1, 1), 0, .10)
+    for f, pan, k in ((207.65, -.7, .30), (220, .55, .28), (311.1, .2, .40), (329.6, -.35, .38), (466.2, .8, .34), (493.9, -.85, .30), (698.5, .1, .16), (740, .5, .13)): both(moaning(n, f, 5.5, .07) * tide(n, (1, 2, 3), 0, 1) ** 2, pan, k)      # half steps apart, so it never rests
+    t = np.arange(n) / SR; hold = lambda f: np.sin(2 * np.pi * round(f * LONG) / LONG * t); low = (hold(55) + hold(58.3) + .55 * hold(110) + .55 * hold(116.5) + .22 * hold(165) + .22 * hold(174.6)) * tide(n, (1, 2), .3, 1); both(low, 0, .115)
+    both(ring(1200, 2600, n) * tide(n, (2, 3, 5), 0, 1) ** 3, .5, .030); both(ring(5200, 9000, n) * tide(n, (1, 4, 7), 0, 1) ** 3, -.5, .012); return np.stack([L, R])
+def day():
+    n = N(LONG); L = np.zeros(n); R = np.zeros(n); both = lambda x, pan, k=1.: (L.__iadd__(x * k * np.sqrt(.5 - pan / 2)), R.__iadd__(x * k * np.sqrt(.5 + pan / 2)))
+    for pan in (-.8, 0, .8): both(ring(140, 900, n, -.7) * tide(n, (1, 2, 3, 5), .25, 1), pan, .22); both(ring(700, 3200, n, -.5) * tide(n, (2, 3, 5, 7), 0, 1) ** 2, pan, .055); both(ring(4000, 10000, n) * tide(n, (3, 5, 8), 0, 1) ** 3, pan, .016)
+    both(moaning(n, 523, 9, .10) * tide(n, (1, 3), 0, 1) ** 3, .4, .040); both(moaning(n, 349, 8, .08) * tide(n, (1, 2), 0, 1) ** 3, -.5, .050); return np.stack([L, R])
+
+# --- the list: name, how many, how loud, how it is made -------------------------------------------------------------------------
+LIST = [
+    ('step', 6, .20, lambda: snow(.30, 34, .8, .10, 1700, 8000, .10)), ('crunch', 7, .26, lambda: snow(.46, 40, 1.5, .55, 1100, 6200, .16, .8)), ('drag', 4, .22, drag), ('wade', 4, .22, wade), ('stroke', 3, .22, lambda: wade(1.2, 1.2)),
+    ('heart', 1, .30, heart), ('inhale', 2, .12, lambda: breath(U(.7, .9), .3, True)), ('exhale', 3, .12, lambda: breath(U(.8, 1.1), .4, False)), ('gasp', 2, .16, lambda: breath(.42, 1, True)), ('huff', 3, .16, lambda: breath(.5, 1, False)), ('grunt', 3, .24, lambda: grunt(.5, [150, 128, 96], 'xa')), ('strain', 3, .20, lambda: grunt(.8, [122, 150, 118], 'xex', .5)), ('dying', 1, .24, lambda: np.concatenate([grunt(.7, [165, 140, 100], 'ax'), breath(2.2, 1, False) * .9])),
+    ('moan', 4, .22, moan), ('rasp', 4, .20, rasp), ('lunge', 3, .30, lunge), ('rattle', 4, .20, lambda: rattle(U(1.5, 2.3))), ('screech', 3, .28, screech), ('whisper', 4, .13, whisper), ('howl', 1, .36, howl), ('hiss', 2, .20, lambda: whisper(1.) + bp(white(N(1.)), arr([2000, 4200, 2600], N(1.)), 2) * env(N(1.), .08, .3) * .8), ('pant', 3, .18, panting), ('shriek', 3, .32, shriek),
+    ('bite', 3, .26, bite), ('hit', 3, .26, lambda: thump(.4, 110, 1.4)), ('thud', 3, .26, lambda: put(np.pad(thump(.5, 80, .5), (0, N(.1))), snow(.5, 26, .8, 0), .0)), ('swish', 3, .16, swish), ('dig', 2, .24, dig), ('break', 2, .28, lambda: put(cracks(1.1, 16, 500, 2400, .006) * 1.4, thump(.5, 90, .6), .05)),
+    ('farhowl', 3, .20, farhowl), ('ice', 3, .22, ice), ('creak', 4, .18, creak), ('snap', 3, .24, snap), ('knock', 2, .24, knock), ('bowed', 3, .17, bowed), ('caw', 3, .20, caw), ('sheds', 2, .16, sheds), ('shutter', 2, .22, shutter), ('sigh', 3, .15, lambda: sigh(U(330, 560))), ('bell', 1, .20, bell), ('scream', 1, .20, scream), ('running', 2, .22, running)]
+
+def tail(x): e = np.abs(x); k = np.flatnonzero(e > .006); m = min(len(x), (k[-1] if len(k) else 0) + N(.03)); x = x[:m].copy(); q = N(.02); x[-q:] *= np.linspace(1, 0, q); return x
+if __name__ == '__main__':
+    os.makedirs(OUT, exist_ok=True); spots = {}; line = [np.zeros(N(.1))]; at = .1
+    for name, many, k, make in LIST:
+        spots[name] = []
+        for _ in range(many): x = tail(loud(hp(make(), 60), k)); spots[name].append([round(at, 4), round(len(x) / SR, 4)]); line += [x, np.zeros(N(.06))]; at += len(x) / SR + .06; at = round(at * SR) / SR
+    one = np.concatenate(line).astype('f4'); pad = N(.25); beds = {}
+    for k, f in (('night', night), ('day', day)): x = f(); x = x / np.abs(x).max() * .82; beds[k] = np.concatenate([x[:, -pad:], x, x[:, :pad]], 1).astype('f4')
+    def pack(x, ch, name, rate): subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', str(ch), '-i', '-', '-c:a', 'libopus', '-b:a', rate, '-f', 'ogg', OUT + name + '.bin'], input=(x.T if ch > 1 else x).astype('f4').tobytes(), check=True)
+    pack(one, 1, 'all', '72k'); [pack(x, 2, k, '56k') for k, x in beds.items()]; json.dump(dict(spots=spots, loop=[pad / SR, pad / SR + LONG]), open(OUT + 'sound.json', 'w'), separators=(',', ':')); print(round(len(one) / SR, 1), 's of sounds,', round(sum(os.path.getsize(OUT + f) for f in os.listdir(OUT)) / 1024), 'KB'); np.savez(sys.argv[1], one=one, **beds) if len(sys.argv) > 1 else None

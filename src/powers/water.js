@@ -12,7 +12,7 @@ export function createWaterPower({ sound, fx, flood, ground, noise, buzz, shake,
     release() { if (fall) { fall.on = false; fall.drops.stop(); sound.pour(0); } },
     slide(charge, a, dx, dz) { const big = charge >= a.mark; this.release(); wave(a.x + dx * 1.6, a.z + dz * 1.6, dx, dz, a.size * (big ? 1.25 : 1), .6 + charge * 1.5); buzz(big ? [40, 30, 90] : [24, 30, 40]); shake(big ? .55 : .32); return 'wave'; },
     steer(dt, dx, dz) { const w = waves.at(-1); if (w && w.t < w.end) { const l = dist3(dx, dz) || 1, k = Math.min(1, dt * 1.4); w.dx += (dx / l - w.dx) * k; w.dz += (dz / l - w.dz) * k; const m = dist3(w.dx, w.dz) || 1; w.dx /= m; w.dz /= m; } },
-    end() {}, get waves() { return waves; },
+    end() {}, get waves() { return waves; }, bursts, get falling() { return fall; },
     update(dt) {
       for (let i = waves.length - 1; i >= 0; i--) { const w = waves[i]; w.t += dt; const k = Math.min(1, w.t * 6) * Math.max(0, Math.min(1, (w.end - w.t) * 3)); if (w.t > w.end) { w.spray.stop(); waves.splice(i, 1); continue; } w.x += w.dx * w.v * dt; w.z += w.dz * w.v * dt; const n = Math.min(4, Math.ceil(w.wide / 1.1)), r = Math.max(1, w.wide / n * 1.15); for (let j = 0; j < n; j++) { const o = (j + .5) / n * 2 - 1; flood.add(w.x - w.dz * o * w.wide, w.z + w.dx * o * w.wide, r, (3.0 + w.power * 1.6) * k, w.dx * 150 * k, w.dz * 150 * k); } w.spray.move(w.x, w.z, w.wide * .8, 1, w.dx * w.v, w.dz * w.v); }
       for (let i = bursts.length - 1; i >= 0; i--) { const b = bursts[i]; b.t += dt; if (b.t > .30) { bursts.splice(i, 1); continue; } flood.add(b.x, b.z, b.r, b.t < .15 ? 3.4 * b.p : -.6); }

@@ -56,6 +56,9 @@ export async function createLight(g, sky, names = ['sunset', 'night']) {
       }); }); return s; });
   // soft shade where he stands: each ball hides part of the sky from the ground beside it
   const contact = Fn(([p, n]) => { const k = float(1).toVar(); for (let i = 0; i < 3; i++) { const b = ownU.balls.element(i), d = b.xyz.sub(p), l2 = max(dot(d, d), b.w.mul(b.w)); k.mulAssign(float(1).sub(max(dot(n, d.div(sqrt(l2))), 0).mul(b.w.mul(b.w).div(l2)).mul(.92))); } return k; });
+  // --- what the dead keep from the snow: a small picture seen from above, x = sun, y = the soft dark at their feet (drawn in dead/skins.js) ---
+  const WALL = 512, AROUND = 46, wall = new THREE.RenderTarget(WALL, WALL, { type: THREE.UnsignedByteType, format: THREE.RGFormat, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false }), wallU = { centre: uniform(new THREE.Vector2(1e6, 0)), on: uniform(0) };
+  const others = { wall, around: AROUND, u: wallU, at: Fn(([p]) => { const o = vec2(0).toVar(); If(wallU.on.greaterThan(.5), () => { const c = p.xz.sub(wallU.centre).div(AROUND).add(.5).toVar(); If(c.x.greaterThan(0).and(c.y.greaterThan(0)).and(c.x.lessThan(1)).and(c.y.lessThan(1)), () => { const q = noise().mul(6.2832), r = vec2(cos(q), sin(q)).mul(1.4 / WALL), t = d => texture(wall.texture, g.gpu ? c.add(d) : vec2(c.x, c.y.oneMinus()).add(d)).level(0).rg; o.assign(t(r).add(t(r.negate())).mul(.5)); }); }); return o; }) };
   // `far` is the baked answer, used outside the live area
   const sunFrom = Fn(([p, nl, wide, far]) => { const k = inside(p), s = far.toVar(); If(k.greaterThan(.001).and(nl.greaterThan(.001)), () => { s.assign(mix(far, live(p, nl, wide), k)); }); return s; }), sunAt = (p, nl, wide, far) => sunFrom(p, nl, wide, far).mul(owned(p, nl));
 
@@ -87,5 +90,5 @@ export async function createLight(g, sky, names = ['sunset', 'night']) {
     const rim = float(1).sub(max(dot(n, v), 0)).pow(4).mul(float(1).sub(rough)).mul(.5).add(spec); // sky seen in the surface at a low angle
     return direct.mul(u.sun).mul(sun).add(soft.mul(albedo.add(rim)).mul(ao));
   };
-  return { u, dir, info, near, clock, blend, step: step3, shadow, own, contact, look, sunAt, sunFrom, sunBaked, bright, airAt, ambient, ground, shade, noise };
+  return { u, dir, info, near, clock, blend, step: step3, shadow, own, others, contact, look, sunAt, sunFrom, sunBaked, bright, airAt, ambient, ground, shade, noise };
 }

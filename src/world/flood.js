@@ -16,7 +16,7 @@ export function createFlood(g, ground, LEVEL) {
   const near = (i, p) => { const s = u.at.element(i); return smoothstep(s.z, s.z.mul(.35), length(p.sub(s.xy))); };
   const flowPass = pass(Fn(() => {
     const c = cell(), p = world(c).toVar(), b = bed(c), a = read(state, c, vec4(0)).toVar(), dp = a.x.add(rest(b)).max(0).toVar(), old = read(flux, c, vec4(0)), side = [[-1, 0], [1, 0], [0, -1], [0, 1]].map(([x, y]) => { const q = c.add(vec2(x, y)).toVar(), bb = bed(q); return max(b, LEVEL).add(a.x).sub(max(bb, LEVEL).add(read(state, q, vec4(0)).x)); });
-    const deep = clamp(dp, .05, .8), k = u.dt.mul(9.8).mul(deep).div(DX * DX), damp = mix(float(.90), float(.994), smoothstep(0, .25, dp)), f = max(old.mul(damp).add(vec4(...side).mul(k)), 0).toVar();
+    const deep = clamp(dp, .05, .6), k = u.dt.mul(9.8).mul(deep).div(DX * DX), damp = mix(float(.90), float(.994), smoothstep(0, .25, dp)), f = max(old.mul(damp).add(vec4(...side).mul(k)), 0).toVar();
     for (let i = 0; i < SOURCES; i++) If(u.n.greaterThan(i), () => { const v = u.push.element(i), w = near(i, p).mul(dp.min(1)).mul(u.dt); f.addAssign(vec4(max(v.x.negate(), 0), max(v.x, 0), max(v.y.negate(), 0), max(v.y, 0)).mul(w)); });
     return f.mul(min(float(1), dp.div(max(f.x.add(f.y).add(f.z).add(f.w).mul(u.dt), 1e-5))));
   })());
@@ -25,7 +25,7 @@ export function createFlood(g, ground, LEVEL) {
     const h = a.x.add(u.dt.mul(w.add(e).add(n).add(s).sub(f.x.add(f.y).add(f.z).add(f.w)))).toVar(), foam = a.z.mul(float(1).sub(u.dt.mul(.55))).toVar();
     for (let i = 0; i < SOURCES; i++) If(u.n.greaterThan(i), () => { const k = near(i, p), v = u.at.element(i).w; h.addAssign(k.mul(v).mul(u.dt)); foam.addAssign(k.mul(abs(v)).mul(u.dt).mul(.8).min(.4)); });
     const v = vec2(w.sub(f.x).add(f.y).sub(e), n.sub(f.z).add(f.w).sub(s)).mul(.5 * DX).div(max(h.add(r), .04)).toVar(), sp = length(v).min(6), river = smoothstep(.0, .04, r); h.assign(max(h.sub(u.dt.mul(.010).mul(float(1).sub(river)).mul(smoothstep(.5, .0, sp).mul(.8).add(.2))), r.negate())); h.mulAssign(float(1).sub(river.mul(u.dt).mul(.22)));
-    { const nb = (x, y) => { const q = c.add(vec2(x, y)); return read(state, q, vec4(0)).x.mul(step(.05, rest(bed(q)))); }; h.addAssign(nb(-1, 0).add(nb(1, 0)).add(nb(0, -1)).add(nb(0, 1)).sub(a.x.mul(4)).mul(.045).mul(smoothstep(.15, .3, r))); }      // the smallest waves die first. Steady while 9.8 depth dt2/dx2 + 2 x this stays under a half     // snow drinks what stands on it; the river finds its level again
+    { const nb = (x, y) => { const q = c.add(vec2(x, y)); return read(state, q, vec4(0)).x.mul(step(.05, rest(bed(q)))); }; h.addAssign(nb(-1, 0).add(nb(1, 0)).add(nb(0, -1)).add(nb(0, 1)).sub(a.x.mul(4)).mul(.045).mul(smoothstep(.15, .3, r))); }      // the smallest waves die first. Both cells of a pair push at once, so it is steady while 16 x 9.8 depth dt2/dx2 + 16 x this stays under 4: here 1.9     // snow drinks what stands on it; the river finds its level again
     const rim = max(abs(c.x.sub(N / 2)), abs(c.y.sub(N / 2))).div(N / 2), d = h.add(r), wetNow = smoothstep(.004, .03, d); h.mulAssign(float(1).sub(river.mul(smoothstep(.90, .985, rim))));
     foam.assign(min(foam.add(smoothstep(1.0, 3.2, sp).mul(smoothstep(.03, .22, d)).mul(u.dt).mul(3)), 1).mul(smoothstep(.002, .02, d))); return vec4(h, max(a.y.sub(u.dt.div(80)).clamp(0, 1), wetNow), foam, sp);
   })());
@@ -40,7 +40,8 @@ export function createFlood(g, ground, LEVEL) {
       busy = Math.max(0, busy - dt); u.on.value = busy > 0 ? Math.min(1, busy) : 0; if (!busy) { list.length = 0; cx = 1e9; return; }
       const S = DX * 8, r = g.renderer, was = r.getRenderTarget(); let sx = 0, sz = 0; if (len(x - cx, z - cz) > 6) { const a = Math.round(x / S) * S, b = Math.round(z / S) * S; if (Math.abs(a - cx) > SPREAD * .8 || Math.abs(b - cz) > SPREAD * .8) u.fresh.value = 1; else { sx = Math.round((a - cx) / DX); sz = Math.round((b - cz) / DX); } cx = a; cz = b; u.corner.value.set(cx - SPREAD / 2, cz - SPREAD / 2); }
       u.n.value = list.length; list.forEach((s, i) => { u.at.array[i].set(s[0], s[1], s[2], s[3]); u.push.array[i].set(s[4], s[5], 0, 0); }); list.length = 0; carry = Math.min(carry + dt, 1 / 15); let steps = 0;
-      while (carry >= 1 / 62 && steps < 2) { const h = Math.min(carry, 1 / 30); carry -= h; steps++; u.dt.value = h; u.shift.value.set(sx, sz); state.value = A[n].texture; flux.value = B[n].texture; r.setRenderTarget(B[1 - n]); flowPass.render(r); flux.value = B[1 - n].texture; r.setRenderTarget(A[1 - n]); depthPass.render(r); n = 1 - n; sx = sz = 0; u.fresh.value = 0; }
+      while (carry >= 1 / 62 && steps < 3) { const h = Math.min(carry, 1 / 45);      // longer steps than this break up into a chequerboard over deep water
+        carry -= h; steps++; u.dt.value = h; u.shift.value.set(sx, sz); state.value = A[n].texture; flux.value = B[n].texture; r.setRenderTarget(B[1 - n]); flowPass.render(r); flux.value = B[1 - n].texture; r.setRenderTarget(A[1 - n]); depthPass.render(r); n = 1 - n; sx = sz = 0; u.fresh.value = 0; }
       if (sx || sz) { u.fresh.value = 0; carry = 0; const h = 1 / 240; u.dt.value = h; u.shift.value.set(sx, sz); state.value = A[n].texture; flux.value = B[n].texture; r.setRenderTarget(B[1 - n]); flowPass.render(r); flux.value = B[1 - n].texture; r.setRenderTarget(A[1 - n]); depthPass.render(r); n = 1 - n; }
       out.value = A[n].texture; r.setRenderTarget(was);
     },

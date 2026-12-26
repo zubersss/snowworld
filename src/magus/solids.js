@@ -17,7 +17,7 @@ export function createSolids(things, ground) {
     block(x0, z0, x, z) {
       for (let n = 0; n < 3; n++) for (const o of near(x, z)) { const dx = x - o.x, dz = z - o.z, d = len(dx, dz) || 1e-3, r = o.r + BODY; if (d < r) { x = o.x + dx / d * r; z = o.z + dz / d * r; } }
       for (const b of boxes) { const u = x - b.x, v = z - b.z, p = u * b.c + v * b.s, q = v * b.c - u * b.s, ex = b.w + BODY - Math.abs(p), ez = b.d + BODY - Math.abs(q); if (ex > 0 && ez > 0) { const P = ex < ez ? Math.sign(p) * (b.w + BODY) : p, Q = ex < ez ? q : Math.sign(q) * (b.d + BODY); x = b.x + P * b.c - Q * b.s; z = b.z + P * b.s + Q * b.c; } }
-      const h0 = ground.height(x0, z0), h = ground.height(x, z), d = len(x - x0, z - z0); if (d > 1e-5) { const up = (h - h0) / d, k = up > .55 ? Math.max(0, 1 - (up - .55) * 2.2) : 1; if (h < WET || Math.abs(x) > 160 || Math.abs(z) > 160) return [x0, z0]; if (k < 1) { x = x0 + (x - x0) * k; z = z0 + (z - z0) * k; } } return [x, z];
+      const h0 = ground.height(x0, z0), h = ground.height(x, z), d = len(x - x0, z - z0); if (d > 1e-5) { const up = (h - h0) / d, k = up > .55 ? Math.max(0, 1 - (up - .55) * 2.2) : 1; if (Math.abs(x) > 160 || Math.abs(z) > 160) return [x0, z0]; if (k < 1) { x = x0 + (x - x0) * k; z = z0 + (z - z0) * k; } } return [x, z];
     },
     /** How far a line can run from a to b before something stands in it (0..1). */
     clear(ax, ay, az, bx, by, bz) {

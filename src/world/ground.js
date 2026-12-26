@@ -55,7 +55,7 @@ export async function createGround(g, scene, sky, light, marks) {
       const w = p.xz.sub(marks.u.centre), mine = smoothstep(SPAN * .49, SPAN * .43, max(abs(w.x), abs(w.y))).mul(marks.u.on).mul(white).toVar();                        // his own steps, pressed as he makes them
       If(mine.greaterThan(.01), () => { const t = texture(marks.texture, vec2(p.x, p.z.negate()).div(SPAN)).level(0).toVar(), k = t.b.mul(mine); pressed.assign(max(pressed, k)); nn.assign(normalize(nn.add(vec3(t.x.mul(2).sub(1), 0, t.y.mul(2).sub(1)).mul(mine).mul(1.35)))); col.mulAssign(vec3(1).sub(vec3(.62, .47, .20).mul(k))); ao.mulAssign(k.mul(-.42).add(1)); });
       col.mulAssign(mix(float(1), float(.45), wet)); rough.assign(mix(rough, float(.35), wet));
-      const sun = lit.mul(pressed.mul(-.85).add(1));
+      const kept = light.others.at(p).toVar(), sun = lit.mul(pressed.mul(-.85).add(1)).mul(kept.x.oneMinus()); ao.mulAssign(kept.y.mul(-.62).add(1));
       return light.shade({ albedo: col, n: nn, v, sun, soft: lamp.rgb.mul(float(.72).add(nn.y.mul(.28))).mul(light.contact(p, base)), rough, ao });
     })();
     m.colorNode = hazed(pos, m.colorNode); return m;

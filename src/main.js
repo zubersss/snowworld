@@ -12,6 +12,10 @@ import { createHours } from './world/hours.js';
 import { createFilm } from './film.js';
 import { createGovernor } from './governor.js';
 import { createMagus } from './magus/magus.js';
+import { createActs } from './magus/acts.js';
+import { createSkins } from './dead/skins.js';
+import { loadClips } from './dead/poser.js';
+import { KINDS } from './dead/horde.js';
 import { createPlay } from './play.js';
 import { createSolids } from './magus/solids.js';
 import { createMarks } from './magus/marks.js';
@@ -39,7 +43,7 @@ let lines = +(q.get('lines') ?? 900); const size = () => { const w = innerWidth,
 const D = new THREE.Vector3(), P = new THREE.Vector3();
 function draw() {
   camera.getWorldDirection(D); D.y = 0; D.normalize(); const { x, z } = camera.position, fresh = light.shadow.follow(P.set(x, ground.height(x, z), z), D);
-  things.choose(camera); air.follow(camera); if (fresh) { things.chooseCasters(camera.position); light.shadow.draw(); } magus.draw(camera); mirror.draw(camera, film.size); film.render();
+  things.choose(camera); air.follow(camera); if (fresh) { things.chooseCasters(camera.position); light.shadow.draw(); } play.horde.draw(); magus.draw(camera); mirror.draw(camera, film.size); film.render();
 }
 
 // everything the game can show is drawn once behind the loading screen, or its first showing would make the phone stutter
@@ -55,7 +59,7 @@ async function boot() {
   scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(40, 1, .12, 18000);
   if (g.gpu) { const d = g.renderer.backend.device; d.lost.then(i => { note('device lost: ' + i.message); $('hud').hidden = false; $('hud').firstElementChild.textContent = 'The graphics chip stopped. Reload the page to go on.'; }); d.addEventListener('uncapturederror', e => note(e.error.message)); }
   sky = await createSky(g, scene); light = await createLight(g, sky); sky.u.sunDir.value = light.dir; marks = createMarks(g); gusts = createGusts(); weather = createWeather(); ground = await createGround(g, scene, sky, light, marks); things = await createThings(g, scene, sky, light, ground, gusts, weather); water = await createWater(g, scene, sky, light, ground, LEVEL, weather); mirror = createMirror(g, ground, things, LEVEL, water.mirror); 
-  view = things.place.view; film = createFilm(g, scene, camera, sky, light, ground, gusts, weather); hours = createHours({ sky, light, film }); hours.set(q.has('time') ? +q.get('time') : 0); magus = await createMagus(g, scene, sky, light, ground, film); powder = createPowder(scene, sky, light, ground, film, gusts); air = createAir(g, scene, sky, light, things, things.texOf.leaf[0], film, ground, gusts, weather); const fx = createEffects({ scene, sky, light, ground, film, gusts, weather }); governor = createGovernor({ g, film, things }); let t; addEventListener('resize', () => { clearTimeout(t); t = setTimeout(size, 120); }); play = createPlay({ root: $('pad'), camera, light, ground, things, magus, solids: createSolids(things, ground), gusts, powder, marks, sound, film, view, weather, water, hours, fx }); size(); play.home(); setView();
+  view = things.place.view; film = createFilm(g, scene, camera, sky, light, ground, gusts, weather); hours = createHours({ sky, light, film }); hours.set(q.has('time') ? +q.get('time') : 0); magus = await createMagus(g, scene, sky, light, ground, film, LEVEL); const acts = await createActs(g, magus, ground, water, LEVEL), skins = await createSkins(g, scene, sky, light, ground, gusts, weather, magus.weave, KINDS), lib = await loadClips(g, 'assets/dead/motion'); powder = createPowder(scene, sky, light, ground, film, gusts); air = createAir(g, scene, sky, light, things, things.texOf.leaf[0], film, ground, gusts, weather); hours.also = t => { things.u.bare.value = .3 + .56 * t; things.u.pale.value = t; air.u.flake.value = 1 + .9 * t; }; hours.also(hours.t); const fx = createEffects({ scene, sky, light, ground, film, gusts, weather }); governor = createGovernor({ g, film, things }); let t; addEventListener('resize', () => { clearTimeout(t); t = setTimeout(size, 120); }); play = createPlay({ root: $('pad'), camera, light, ground, things, magus, solids: createSolids(things, ground), gusts, powder, marks, sound, film, view, weather, water, hours, fx, acts, LEVEL, skins, lib, onend: () => { if (mode === 'view') again(); } }); size(); play.home(); setView();
   if (q.has('scale')) { film.scale = +q.get('scale'); things.u.lod = +(q.get('lod') ?? 1); governor.step = () => {}; } if (q.has('quick')) g.quickMs = +q.get('quick') || 60;
   bench = createBench({ g, film, things, governor, camera, draw, play, magus, hours, weather, mirror, canvas: n => { const v = n ?? 900; if (v !== lines && !q.has('lines')) { lines = v; size(); } } }); facts = await g.facts(); draw(); if (!q.has('skip')) await prepare();
   Object.assign(self, { dbg: { g, scene, camera, sky, light, ground, things, air, film, magus, governor, bench, play, gusts, powder, marks, sound, water, mirror, weather, hours, THREE, errors, frame: draw, setView, asText } }); loadSeconds = (performance.now() - began) / 1000; mode = 'idle'; let was = 0;
@@ -75,6 +79,8 @@ let fade, armed = false; const corner = (label, fn) => { const c = $('corner'); 
 const hint = [...$('hint').children], hush = i => hint[i].classList.add('gone'); let hinted;
 $('pad').addEventListener('pointerdown', e => { if (mode === 'view') setTimeout(hush, 900, e.clientX < innerWidth / 2 ? 0 : 1); const c = $('corner'); if (c.hidden || (mode === 'view' && (e.clientY > innerHeight * .2 || e.clientX < innerWidth * .8))) return; armed = false; c.classList.remove('gone'); clearTimeout(fade); fade = setTimeout(() => c.classList.add('gone'), 4000); });
 
+/** he died: the world begins again with him */
+const again = () => { if (!q.has('time')) { hours.set(null); hours.restart(); } weather.set(null); play.home(); play.on = true; };
 function openView(night) { $('start').hidden = $('out').hidden = true; full(); awake(true); sound.start(); play.home(); if (!q.has('time')) { hours.set(night === true ? 1 : 0); if (night !== true) { hours.set(null); hours.restart(); } } weather.set(null); play.on = true; mode = 'view'; $('hint').hidden = false; hint.forEach(h => h.classList.remove('gone')); clearTimeout(hinted); hinted = setTimeout(() => { hush(0); hush(1); }, 9000); corner('Menu', () => { $('hint').hidden = true; play.on = false; play.home(); sound.quiet(true); mode = 'idle'; if (!q.has('time')) hours.set(0); awake(false); corner(null); $('start').hidden = false; intro(); }); }
 async function test() {
   $('start').hidden = $('out').hidden = true; $('hud').hidden = false; hud('Getting ready', 0); full(); mode = 'test'; const kept = await awake(true); await new Promise(r => setTimeout(r, 900)); size(); play.on = false; play.home(); bench.reset();
