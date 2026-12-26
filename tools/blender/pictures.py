@@ -1,6 +1,7 @@
 """Far-away picture versions: every tree seen from 8 sides, and groves of trees for the distant hills.
 One sheet, 8 x 8 tiles of 384 px. Three maps: colour + cover, surface direction, shade + leafiness.
-Run: python tools/blender/pictures.py   (bpy)"""
+Snow on firs is stored a little green, so the game can tell it from frost on bare crowns.
+Run: python tools/blender/pictures.py [colour facing shade open]   (bpy)"""
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from lib import *
 from PIL import Image
@@ -52,7 +53,7 @@ for k in KINDS:
     M = load_col(WORK + k + '.glb'); lib[k] = {}
     for lod in (0, 1): lib[k][lod] = [(make(f'{k}_{p}{lod}', M[f'{k}_{p}{lod}'], hidden), p) for p in ('wood', 'leaf')]
     a = np.concatenate([M[f'{k}_{p}1'][0] for p in ('wood', 'leaf')]); r = float(np.percentile(np.hypot(a[:, 0], a[:, 2]), 99.5)); info[k] = dict(half=round(float(max(r, a[:, 1].max() / 2)) * 1.03, 3), height=round(float(a[:, 1].max()), 3))
-    keep = lambda m, p: cut(m, NEEDLES if k in CUT else LACE) if p == 'leaf' else m; mats[k] = {(m, p): keep(emit(f'{k}{m}{p}', (pic(NEEDLES) if k in CUT else lacy(LACE)) if m == 'colour' and p == 'leaf' else wood(WORK + ('fir' if k == 'fir2' else k) + '_wood_a.png') if m == 'colour' else facing if m == 'facing' else white if m == 'open' else shade(1.0 if p == 'leaf' else 0.0)), p) for m in maps for p in ('wood', 'leaf')}
+    keep = lambda m, p: cut(m, NEEDLES if k in CUT else LACE) if p == 'leaf' else m; mats[k] = {(m, p): keep(emit(f'{k}{m}{p}', (pic(NEEDLES, (.80, 1, 1)) if k in CUT else lacy(LACE)) if m == 'colour' and p == 'leaf' else wood(WORK + ('fir' if k == 'fir2' else k) + '_wood_a.png') if m == 'colour' else facing if m == 'facing' else white if m == 'open' else shade(1.0 if p == 'leaf' else 0.0)), p) for m in maps for p in ('wood', 'leaf')}
 placed = []
 def put(k, lod, x, z, yaw, sc, y=0.):
     for o, p in lib[k][lod]: q = bpy.data.objects.new('i', o.data); q.location = (x, y, z); q.rotation_euler = (0, 0, yaw); q.scale = (sc,) * 3; s.collection.objects.link(q); q.data.materials.clear(); q.data.materials.append(None); q.material_slots[0].link = 'OBJECT'; placed.append((q, k, p))
@@ -67,7 +68,7 @@ for i in range(12):
 cam = bpy.data.objects.new('c', bpy.data.cameras.new('c')); cam.data.type = 'ORTHO'; cam.data.ortho_scale = 80; cam.location = (40, -60, 40); cam.rotation_euler = (math.pi / 2, 0, 0); cam.data.clip_end = 200; s.collection.objects.link(cam); s.camera = cam
 s.render.engine = 'CYCLES'; s.cycles.samples = 24; s.cycles.use_denoising = False; s.cycles.max_bounces = 0; s.cycles.transparent_max_bounces = 200; s.render.film_transparent = True; s.render.resolution_x = s.render.resolution_y = 8 * TILE; s.cycles.filter_width = 1.2; s.render.image_settings.color_mode = 'RGBA'; s.render.image_settings.color_depth = '16'
 lamp = bpy.data.objects.new('above', bpy.data.lights.new('above', 'SUN')); lamp.data.angle = math.radians(75); lamp.data.energy = math.pi; s.collection.objects.link(lamp)        # shines straight down
-for m in maps:
+for m in [q for q in maps if not sys.argv[1:] or q in sys.argv[1:]]:      # one or more maps by name: only those are taken again
     for q, k, p in placed: q.material_slots[0].material = mats[k][(m, p)]
     s.view_settings.view_transform = 'Standard' if m == 'colour' else 'Raw'; s.cycles.samples = 8 if m == 'open' else 16; s.render.filepath = OUT + m + '.png'; bpy.ops.render.render(write_still=True)
 from scipy import ndimage as nd
