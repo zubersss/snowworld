@@ -6,13 +6,17 @@ export function createSolids(things, ground) {
     const { kind, k } = L, tree = k.parts.length > 1 && k.file !== 'bush'; if (!tree && !/^(rock|stump|idol|root)/.test(kind)) continue;
     const m = L.level[1].meshes[0], g = m.geometry.attributes.position, f = m.userData.fit, X = [], lo = tree ? .5 : .25, hi = tree ? 1.7 : 1.1; for (let i = 0; i < g.count; i++) { const y = g.getY(i) * f.w + f.y - k.sink; if (y > lo && y < hi) X.push([g.getX(i) * f.w + f.x, g.getZ(i) * f.w + f.z]); } if (X.length < 3) continue;
     const mid = a => [...a].sort((p, q) => p - q)[a.length >> 1], cx = mid(X.map(p => p[0])), cz = mid(X.map(p => p[1])), d = X.map(p => len(p[0] - cx, p[1] - cz)).sort((p, q) => p - q), r = tree ? d[d.length >> 1] : d[Math.floor(d.length * .8)], top = tree ? 6 : k.h * .9;
-    for (let i = L.from; i < L.from + L.n; i++) { const j = i * 6, s = S[j + 4], a = S[j + 3], c = Math.cos(a), n = Math.sin(a); if (r * s < .06) continue; add({ bole: Math.max(r * s, /^fir/.test(kind) ? 1.2 * s : 0), x: S[j] + (cx * c + cz * n) * s, z: S[j + 2] + (cz * c - cx * n) * s, r: Math.max(r * s, /^fir/.test(kind) ? 1.9 * s : 0), top: S[j + 1] + top * s }); }
+    for (let i = L.from; i < L.from + L.n; i++) { const j = i * 6, s = S[j + 4], a = S[j + 3], c = Math.cos(a), n = Math.sin(a); if (r * s < .06) continue; add({ i, bole: Math.max(r * s, /^fir/.test(kind) ? 1.2 * s : 0), x: S[j] + (cx * c + cz * n) * s, z: S[j + 2] + (cz * c - cx * n) * s, r: Math.max(r * s, /^fir/.test(kind) ? 1.9 * s : 0), top: S[j + 1] + top * s }); }
   }
+  const own = new Map(), rest = new Map(); for (const list of cells.values()) for (const o of list) if (/^rock/.test(things.lists.find(L => o.i >= L.from && o.i < L.from + L.n)?.kind)) { if (!own.has(o.i)) own.set(o.i, { ...o, x: o.x, z: o.z, home: things.homeOf(o.i) }); }
+  const drop = i => { for (const list of cells.values()) { const k = list.findIndex(o => o.i === i); if (k >= 0) list.splice(k, 1); } };
   const boxes = things.place.houses.map(h => ({ x: h.at[0], z: h.at[1], c: Math.cos(h.turn * Math.PI / 180), s: Math.sin(h.turn * Math.PI / 180), w: h.size[0] / 2 + .2, d: h.size[1] / 2 + .2, top: h.y + 6 }));
   const near = (x, z) => cells.get(key(x, z)) ?? [], BODY = .30, WET = -.78;
   const free = (x, z) => { for (const o of near(x, z)) if (len(x - o.x, z - o.z) < o.r + BODY) return false; for (const b of boxes) { const u = x - b.x, v = z - b.z; if (Math.abs(u * b.c + v * b.s) < b.w + BODY && Math.abs(v * b.c - u * b.s) < b.d + BODY) return false; } return ground.height(x, z) > WET && Math.abs(x) < 160 && Math.abs(z) < 160; };
   return {
-    free, near, boxes, 
+    free, near, boxes,
+    /** a stone is taken from its place; laid down in another; and all of them put back */
+    lift(i) { if (own.has(i)) { drop(i); rest.set(i, true); } }, lay(i) { const o = own.get(i); if (!o) return; const j = i * 6, d = S[j + 3] - o.home[3], c = Math.cos(d), n = Math.sin(d), X = o.x - o.home[0], Z = o.z - o.home[2]; add({ ...o, x: S[j] + X * c + Z * n, z: S[j + 2] + Z * c - X * n, top: S[j + 1] + o.top - o.home[1] }); }, mend() { for (const i of rest.keys()) { drop(i); add({ ...own.get(i) }); } rest.clear(); },
     /** Where a step from x0, z0 to x, z really ends: he slides along what is in the way, and steep ground slows and stops him. */
     block(x0, z0, x, z) {
       for (let n = 0; n < 3; n++) for (const o of near(x, z)) { const dx = x - o.x, dz = z - o.z, d = len(dx, dz) || 1e-3, r = o.r + BODY; if (d < r) { x = o.x + dx / d * r; z = o.z + dz / d * r; } }

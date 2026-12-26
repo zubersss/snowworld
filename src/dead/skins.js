@@ -50,13 +50,16 @@ export async function createSkins(g, scene, sky, light, ground, gusts, weather, 
   }));
   const all = levels.flat().flatMap(l => [l.show, l.cast]).filter(Boolean); let on = false;
   const S = {
+    dark, extra: 0,
+    /** The same soft shadow for anything else that moves: pos where it is, floor the ground under it. */
+    flatOf(pos, floor) { const m = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide, depthTest: false, depthWrite: false, transparent: true, fog: false, blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor }), h = pos.y.sub(floor), L = light.u.sunDir, run = min(h.max(0).div(max(L.y, .10)), 9); m.vertexNode = vec4(pos.x.sub(L.x.mul(run)).sub(u.centre.x).div(AROUND).mul(2), pos.z.sub(L.z.mul(run)).sub(u.centre.y).div(AROUND).mul(-2), .5, 1); m.colorNode = vec4(smoothstep(-.1, 2, h).mul(.62).oneMinus().toVarying(), 0, 0, 1); return m; },
     u, data, tex, wide, bones, levels, mats, wall, info: files.map(f => f[0]),
     /** list: bodies to draw, each with row, kind, near (distance), P and touch */
     draw(list, x, z) {
       for (const a of all) a.n = 0; let s = 0; const spot = spots[1].array, put = (a, r) => { a.r.array[a.n++] = r; };
       for (const b of list) { const L = levels[b.kind], d = b.eye ?? b.near, l = b.level = d < 6.5 ? 0 : d < 15 ? 1 : d < 36 ? 2 : 3; put(L[l].show, b.row); if (d < 30 && b.gone < .5) { put(L[2].cast, b.row); for (const [i, r, k] of b.touch) { const P = b.fig.P, y = P[i * 3 + 1] - b.floor; spot.set([P[i * 3], P[i * 3 + 2], r, k * Math.max(0, 1 - y / .9)], s++ * 4); } } }
       for (const a of all) { a.o.visible = a.n > 0; a.e.instanceCount = a.n; if (a.n) a.r.needsUpdate = true; } spots[0].instanceCount = s; spots[1].needsUpdate = true; if (list.length) tex.needsUpdate = true;
-      const any = s > 0 || levels.some(L => L[2].cast.n); if (any || on) { const R = g.renderer, rt = R.getRenderTarget(), al = R.getClearAlpha(); R.getClearColor(was); u.centre.value.set(x, z); R.setClearColor(0, 1); R.setRenderTarget(wall); R.render(dark, cam); R.setRenderTarget(rt); R.setClearColor(was, al); } on = any; light.others.u.on.value = any ? 1 : 0;
+      const any = s > 0 || S.extra > 0 || levels.some(L => L[2].cast.n); if (any || on) { const R = g.renderer, rt = R.getRenderTarget(), al = R.getClearAlpha(); R.getClearColor(was); u.centre.value.set(x, z); R.setClearColor(0, 1); R.setRenderTarget(wall); R.render(dark, cam); R.setRenderTarget(rt); R.setClearColor(was, al); } on = any; light.others.u.on.value = any ? 1 : 0;
     },
   };
   return S;

@@ -1,0 +1,73 @@
+// Things that have come loose: the valley's own stones and branches torn from where they lay, and lumps of snow and earth torn out of the ground.
+// They fall, tumble, knock against each other, against walls and against the dead, and lie where they end up. Counted here one by one; there are never many.
+import * as THREE from 'three/webgpu';
+import { attribute, vec3, vec4, float, positionGeometry, normalGeometry, smoothstep, max, min, cross } from 'three/tsl';
+import { uniform } from '../shared.js';
+import { len } from '../len.js';
+
+const MOST = 150, LOOSE = /^(stick|rock)/, CLOD = ['rockB0', 'rockB3', 'rockB5'], R = Math.random, range = (a, b) => a + R() * (b - a);
+export function createLoose({ things, ground, solids, scene, light, flames, skins, sound, water, LEVEL }) {
+  const S0 = things.spots, H = (x, z) => ground.height(x, z), pool = [], racks = new Map(), models = {}, cells = new Map(), kindOf = new Map(), key = (x, z) => (Math.floor(x / 4) + 500) * 1000 + Math.floor(z / 4) + 500, away = new Set();
+  const spin = attribute('spin', 'vec4'), rot = v => v.add(cross(spin.xyz, cross(spin.xyz, v).add(v.mul(spin.w))).mul(2));
+  for (const L of things.lists) if (LOOSE.test(L.kind)) {
+    const m = L.level[1].meshes[0], f = m.userData.fit; m.geometry.computeBoundingBox(); const b = m.geometry.boundingBox, c = ['x', 'y', 'z'].map(k => (b.min[k] + b.max[k]) / 2 * f.w + f[k]), h = ['x', 'y', 'z'].map(k => (b.max[k] - b.min[k]) / 2 * f.w); models[L.kind] = { L, c, h, r: Math.cbrt(h[0] * h[1] * h[2]), wood: L.kind.startsWith('stick') };
+    for (let i = L.from; i < L.from + L.n; i++) { kindOf.set(i, L.kind); const q = key(S0[i * 6], S0[i * 6 + 2]); (cells.get(q) ?? cells.set(q, new Set()).get(q)).add(i); }
+  }
+  // one rack of copies for each shape at each of two finenesses
+  const rack = (kind, l) => { const id = kind + l; if (racks.has(id)) return racks.get(id); const { L } = models[kind], src = L.level[l].meshes[0], e = new THREE.InstancedBufferGeometry(), A = ['spot', 'look', 'spin'].map(n => { const a = new THREE.InstancedBufferAttribute(new Float32Array(64 * 4), 4); a.setUsage(THREE.DynamicDrawUsage); return [n, a]; }); e.setIndex(src.geometry.index); for (const n of ['position', 'normal', 'uv', 'color']) if (src.geometry.attributes[n]) e.setAttribute(n, src.geometry.attributes[n]); for (const [n, a] of A) e.setAttribute(n, a); e.instanceCount = 0;
+    const make = (mat, to, order) => { const o = new THREE.Mesh(e, mat); o.frustumCulled = false; o.matrixAutoUpdate = false; o.renderOrder = order; o.visible = false; o.userData.fit = src.userData.fit; to.add(o); return o; }, o = { e, A: A.map(a => a[1]), n: 0, show: make(things.material(kind, '', rot), scene, l * 10 + 1), cast: make(cast, skins.dark, 0) }; racks.set(id, o); return o; };
+  const fit = uniform(new THREE.Vector4()).onObjectUpdate(({ object }) => object.userData.fit), at = attribute('spot', 'vec4'), cast = skins.flatOf(rot(positionGeometry.mul(fit.w).add(fit.xyz).mul(attribute('look', 'vec4').x)).add(at.xyz), at.w);
+  // --- small sums with turns -----------------------------------------------------------------------------------------
+  const turnQ = (q, wx, wy, wz, dt) => { const [x, y, z, w] = q, h = dt * .5; q[0] += h * (wx * w + wy * z - wz * y); q[1] += h * (wy * w + wz * x - wx * z); q[2] += h * (wz * w + wx * y - wy * x); q[3] += h * (-wx * x - wy * y - wz * z); const l = Math.sqrt(q[0] ** 2 + q[1] ** 2 + q[2] ** 2 + q[3] ** 2); for (let i = 0; i < 4; i++) q[i] /= l; };
+  const put = (q, v) => { const [x, y, z, w] = q, a = 2 * (y * v[2] - z * v[1]), b = 2 * (z * v[0] - x * v[2]), c = 2 * (x * v[1] - y * v[0]); return [v[0] + w * a + y * c - z * b, v[1] + w * b + z * a - x * c, v[2] + w * c + x * b - y * a]; };
+  const rowY = q => [2 * (q[0] * q[1] + q[3] * q[2]), 1 - 2 * (q[0] ** 2 + q[2] ** 2), 2 * (q[1] * q[2] - q[3] * q[0])];      // how much each of its own axes points up
+  const out = [0, 0, 0, 1, 0]; let clack = 0, awake = 0;
+  const born = o => { if (pool.length >= MOST) { let k = pool.findIndex(p => p.item < 0 && p.rest > .5); if (k < 0) k = pool.findIndex(p => p.item < 0); if (k < 0) return null; pool.splice(k, 1); } const m = models[o.kind], p = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, wx: 0, wy: 0, wz: 0, q: [0, 0, 0, 1], s: 1, item: -1, tone: R(), burnt: 0, bared: 0, life: 1e9, rest: 0, age: 0, seed: R(), grip: 0, ...o, m }; p.r = Math.max(.05, m.r * p.s); p.mass = Math.min(60, p.r ** 3 * 40 + .1); pool.push(p); return p; };
+  /** the world's own piece number i comes free */
+  const lift = i => { const j = i * 6, kind = kindOf.get(i), m = models[kind], s = S0[j + 4], a = S0[j + 3], q = [0, Math.sin(a / 2), 0, Math.cos(a / 2)], c = put(q, m.c.map(v => v * s)), p = born({ kind, item: i, s, q, x: S0[j] + c[0], y: S0[j + 1] - m.L.k.sink * s + c[1], z: S0[j + 2] + c[2], tone: S0[j + 5], burnt: things.burnt[i], bared: things.bared[i] }); if (!p) return null; cells.get(key(S0[j], S0[j + 2]))?.delete(i); away.add(i); solids.lift(i); things.move(i, S0[j], -900, S0[j + 2]); return p; };
+  /** it lies far enough away to be handed back to the big lists, standing as near to how it lies as they can show it */
+  const settle = (p, k) => { const f = put(p.q, [0, 0, 1]), a = Math.atan2(f[0], f[2]), q = [0, Math.sin(a / 2), 0, Math.cos(a / 2)], c = put(q, p.m.c.map(v => v * p.s)), x = p.x - c[0], z = p.z - c[2]; things.move(p.item, x, H(p.x, p.z), z, a, p.s); away.delete(p.item); const c2 = key(x, z); (cells.get(c2) ?? cells.set(c2, new Set()).get(c2)).add(p.item); solids.lay(p.item); pool.splice(k, 1); };
+  const S = {
+    pool, get awake() { return awake; }, force: null, struck: null,
+    /** What lies loose here comes free: everything within r that is no bigger than `big` metres through. */
+    wake(x, z, r, big = 1, n = 40) { const got = []; for (let i = Math.floor((x - r) / 4); i <= Math.floor((x + r) / 4); i++) for (let j = Math.floor((z - r) / 4); j <= Math.floor((z + r) / 4); j++) for (const k of [...(cells.get((i + 500) * 1000 + j + 500) ?? [])]) { const o = k * 6; if (got.length >= n) return got; if (len(S0[o] - x, S0[o + 2] - z) > r || models[kindOf.get(k)].r * 2 * S0[o + 4] > big) continue; const p = lift(k); if (p) got.push(p); } for (const p of pool) if (p.rest && len(p.x - x, p.z - z) < r) p.rest = 0; return got; },
+    /** Lumps torn out of the ground. what: 'snow' or 'earth' */
+    chunks(what, x, z, r, n, up, side = 0, size = .16) { for (let i = 0; i < n; i++) { const a = R() * 6.283, d = Math.sqrt(R()) * r, X = x + Math.sin(a) * d, Z = z + Math.cos(a) * d, p = born({ kind: CLOD[i % 3], clod: true, s: size * range(.5, 1.7), x: X, z: Z, y: Math.max(H(X, Z), LEVEL) + .1, vx: Math.sin(a) * side * range(.3, 1) + range(-.5, .5), vz: Math.cos(a) * side * range(.3, 1) + range(-.5, .5), vy: up * range(.5, 1.1), wx: range(-6, 6), wy: range(-6, 6), wz: range(-6, 6), q: [R(), R(), R(), R()], life: range(14, 26), bared: what === 'snow' ? -1 : 1, burnt: what === 'snow' ? 0 : .12 }); if (!p) return; turnQ(p.q, 0, 0, 0, 0); } },
+    /** thrown outward from a place */
+    blast(x, z, r, k, up = 1) { for (const p of pool) { const X = p.x - x, Z = p.z - z, l = len(X, Z); if (l > r) continue; const q = k * (1 - l / r * .7) / (.55 + p.mass * .10), m = l || 1; p.vx += X / m * q * 5; p.vz += Z / m * q * 5; p.vy += q * 4.2 * up; p.wx += range(-7, 7) * q; p.wz += range(-7, 7) * q; p.rest = 0; } },
+    update(dt, eye, dead) {
+      dt = Math.min(dt, .04); awake = 0; clack -= dt; const F = S.force;
+      for (let k = pool.length - 1; k >= 0; k--) {
+        const p = pool[k]; p.age += dt; p.life -= dt; if (p.eaten || p.life < 0) { if (p.item >= 0 && !p.eaten) p.life = 1e9; else { if (p.item >= 0) { away.delete(p.item); S.lost?.(p.item); } pool.splice(k, 1); continue; } }
+        out[0] = out[1] = out[2] = 0; out[3] = 1; out[4] = 0; F?.(p, out); p.grip = out[4]; if (p.rest > 1) { if (Math.abs(out[0]) + Math.abs(out[1]) + Math.abs(out[2]) < 1.5 && out[3] > .5) { if (p.item >= 0 && p.rest > 2 && len(p.x - eye.x, p.z - eye.z) > 34) settle(p, k); else p.rest += dt; continue; } p.rest = 0; }
+        awake++; p.vx += out[0] * dt; p.vz += out[2] * dt; p.vy += (out[1] - 9.8 * out[3]) * dt; const drag = Math.exp(-dt * (p.m.wood ? .30 : .08) - dt * out[4]); p.vx *= drag; p.vy *= drag; p.vz *= drag; const v = len(p.vx, p.vy, p.vz); if (v > 34) { p.vx *= 34 / v; p.vy *= 34 / v; p.vz *= 34 / v; }
+        const x0 = p.x, z0 = p.z; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; turnQ(p.q, p.wx, p.wy, p.wz, dt); const g = H(p.x, p.z), u = rowY(p.q), h = p.m.h, hold = (Math.abs(u[0]) * h[0] + Math.abs(u[1]) * h[1] + Math.abs(u[2]) * h[2]) * p.s * .80;
+        // walls and trunks
+        if (v > .5) { for (const o of solids.near(p.x, p.z)) if (p.y < o.top && o.r > 0) { const X = p.x - o.x, Z = p.z - o.z, d = len(X, Z) || .01; if (d < (o.bole && o.bole < o.r ? o.bole : o.r) * .9 + p.r * .7) { const n = (p.vx * X + p.vz * Z) / d; if (n < 0) { p.vx -= 1.4 * n * X / d; p.vz -= 1.4 * n * Z / d; hitSound(p, -n); } } } for (const b of solids.boxes) if (p.y < b.top - 1) { const U = p.x - b.x, V = p.z - b.z, a = U * b.c + V * b.s, c = V * b.c - U * b.s; if (Math.abs(a) < b.w && Math.abs(c) < b.d) { hitSound(p, v); p.x = x0; p.z = z0; p.vx *= -.35; p.vz *= -.35; } } }
+        const wet = LEVEL - g, floor = g + hold; if (wet > .25 && p.y < LEVEL + hold) { if (p.vy < -2.5 && !p.wet) S.onsplash?.(p.x, p.z, Math.min(1.4, p.r * -p.vy * .35)); p.wet = true; const k = Math.exp(-dt * 2.6); p.vx *= k; p.vz *= k; p.vy *= k; p.wx *= k; p.wy *= k; p.wz *= k; if (p.m.wood) { p.vy += dt * 9.8 * Math.min(2.2, (LEVEL + hold * .4 - p.y) / hold * 1.4 + .6); const f = water.flowAt(p.x, p.z); p.vx += (f[0] * .8 - p.vx) * dt * 2; p.vz += (f[1] * .8 - p.vz) * dt * 2; } else p.vy += dt * 5; } else p.wet = false;
+        if (p.y < floor) {
+          const e = .6, nx = (H(p.x - e, p.z) - H(p.x + e, p.z)) / (2 * e), nz = (H(p.x, p.z - e) - H(p.x, p.z + e)) / (2 * e), l = 1 / Math.sqrt(1 + nx * nx + nz * nz), n = [nx * l, l, nz * l], vn = p.vx * n[0] + p.vy * n[1] + p.vz * n[2]; p.y += (floor - p.y) * Math.min(1, dt * 26 + .25);
+          if (vn < 0) { const back = p.clod ? .12 : .26, j = -(1 + back) * vn; p.vx += j * n[0]; p.vy += j * n[1]; p.vz += j * n[2]; if (vn < -1.6) { hitSound(p, -vn); if (vn < -4 && p.r > .10) { flames.puff(1, p.x, g + .1, p.z, p.vx * .2, 1 + p.r * 2, p.vz * .2, .3 + p.r * 1.8, 1.1 + p.r, .8); S.onland?.(p, -vn); } if (p.clod && vn < -7 && p.life > .6) p.life = .5; } }
+          const f = Math.exp(-dt * (p.grip ? .5 : 4.6)); p.vx *= f; p.vz *= f; const s = 1 / Math.max(hold, .08), a = 1 - Math.exp(-dt * 9); p.wx += (p.vz * s * .8 - p.wx) * a; p.wz += (-p.vx * s * .8 - p.wz) * a; p.wy *= f;
+          const sp = len(p.vx, p.vy, p.vz); if (sp < .8) { // it rocks over onto the side it is nearest to lying on
+            let b = 0; for (let i = 1; i < 3; i++) if (Math.abs(u[i]) / (h[i] + .05) > Math.abs(u[b]) / (h[b] + .05)) b = i; const ax = put(p.q, [b === 0 ? 1 : 0, b === 1 ? 1 : 0, b === 2 ? 1 : 0]), sgn = Math.sign(u[b]) || 1, w = dt * 5; turnQ(p.q, (ax[1] * n[2] - ax[2] * n[1]) * sgn * w / dt, (ax[2] * n[0] - ax[0] * n[2]) * sgn * w / dt, (ax[0] * n[1] - ax[1] * n[0]) * sgn * w / dt, dt); if (sp < .25 && Math.abs(u[b]) > .97 && !p.grip) p.rest += dt; if (p.rest > .8) { p.vx = p.vy = p.vz = p.wx = p.wy = p.wz = 0; p.rest = 1.01; } } else p.rest = 0;
+        } else { const k = Math.exp(-dt * .5); p.wx *= k; p.wy *= k; p.wz *= k; }
+        // what a flying stone does to one of the dead
+        if (v > 5 && !p.grip && p.r > .09) for (const b of dead) { const f = b.fig; if (b.state === 'broken' || (b.struckBy === p && b.t < .6)) continue; if (len(f.x - p.x, f.z - p.z) < .45 + p.r && p.y > b.floor + b.y - .2 && p.y < b.floor + b.y + 1.9) { b.struckBy = p; const k = Math.min(2.4, p.mass * v * .035 + .3); S.struck?.(b, p.vx * .7, p.vz * .7, k, Math.min(.9, .06 + k * .22)); p.vx *= .45; p.vz *= .45; } }
+      }
+      // they do not pass through each other
+      for (let i = 0; i < pool.length; i++) { const a = pool[i]; if (a.rest > 1) continue; for (let j = 0; j < pool.length; j++) { if (i === j) continue; const b = pool[j], X = a.x - b.x, Y = a.y - b.y, Z = a.z - b.z, r = (a.r + b.r) * 1.02, d2 = X * X + Y * Y + Z * Z; if (d2 > r * r || d2 < 1e-6) continue; if (j < i && b.rest <= 1) continue; const d = Math.sqrt(d2), t = b.rest > 1 && !b.grip ? 1 : b.mass / (a.mass + b.mass), k = (r - d) / d * .5, n = ((a.vx - b.vx) * X + (a.vy - b.vy) * Y + (a.vz - b.vz) * Z) / d; a.x += X * k * t; a.y += Y * k * t; a.z += Z * k * t; if (t < 1) { b.x -= X * k * (1 - t); b.y -= Y * k * (1 - t); b.z -= Z * k * (1 - t); } if (n < 0) { const q = -n * 1.15 / d; a.vx += X * q * t; a.vy += Y * q * t; a.vz += Z * q * t; if (t < 1) { b.vx -= X * q * (1 - t); b.vy -= Y * q * (1 - t); b.vz -= Z * q * (1 - t); } if (n < -2.5) { hitSound(a, -n * .7); if (b.rest > 1) b.rest = 0; } } } }
+      S.lay(eye);
+    },
+    /** hands them to the picture */
+    lay(eye) {
+      for (const o of racks.values()) o.n = 0; for (const p of pool) { const o = rack(p.kind, (len(p.x - eye.x, p.y - eye.y, p.z - eye.z) < (p.clod ? 7 : 13) ? 1 : 2) + (p.clod ? 1 : 0)); if (o.n >= 64) continue; const c = put(p.q, p.m.c.map(v => v * p.s)), n = o.n++ * 4, fade = p.life < .5 && p.clod ? p.life * 2 : 1; o.A[0].array.set([p.x - c[0], p.y - c[1], p.z - c[2], H(p.x, p.z)], n); o.A[1].array.set([p.s * fade, p.tone, p.burnt, p.bared], n); o.A[2].array.set(p.q, n); }
+      for (const o of racks.values()) { o.e.instanceCount = o.n; o.show.visible = o.cast.visible = o.n > 0; if (o.n) for (const a of o.A) a.needsUpdate = true; } skins.extra = pool.length;
+    },
+    /** shows one of every shape, so that their first showing in the game does not cost a moment */
+    show(x, z) { let i = 0; for (const k in models) for (const l of [1, 2]) { const o = rack(k, l); } for (const k of CLOD) { rack(k, 2); rack(k, 3); } for (const o of racks.values()) { o.n = 1; o.A[0].array.set([x + Math.sin(i) * 2, H(x, z) + .5, z + Math.cos(i++) * 2, H(x, z)]); o.A[1].array.set([.4, .5, 0, 0]); o.A[2].array.set([0, 0, 0, 1]); o.e.instanceCount = 1; o.show.visible = o.cast.visible = true; for (const a of o.A) a.needsUpdate = true; } skins.extra = 1; },
+    clear() { pool.length = 0; away.clear(); cells.clear(); solids.mend(); for (const [i, k] of kindOf) { const h = things.homeOf(i), q = key(h[0], h[2]); (cells.get(q) ?? cells.set(q, new Set()).get(q)).add(i); } S.lay({ x: 0, y: 0, z: 0 }); },
+  };
+  const hitSound = (p, v) => { if (clack > 0 || v < 1.6) return; clack = .06; S.onclack?.(p, Math.min(1, v * .09 * Math.sqrt(p.r * 3))); };
+  return S;
+}
