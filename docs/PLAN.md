@@ -79,12 +79,14 @@ The night against the owner's night picture:
 ## Night light, speed and three more powers (stage 6)
 
 - **Night light**: lanterns, fires and lit windows are real lights with their own shadows and their own glow in the mist (`src/world/lamps.js`); a moon in the branches, moonlit shafts, soft dark in corners and under things (`src/film.js`), snow that glints, and a film curve with deeper blacks.
-- **Speed**: everything standing still is drawn from one recorded list of orders (`src/world/bundle.js`), so the processor does next to nothing for it; half the passes for the glow; triangles are given out from one budget by how large a thing is on the screen. Only what the phone manages limits the picture now: the governor (`src/governor.js`) goes up to the phone's full 1080 lines as long as it holds 30 frames.
+- **Speed**: everything standing still is drawn from one list of orders, written afresh only when the number of copies of something changes (`src/world/bundle.js`), so the processor does very little for it; half the passes for the glow; triangles are given out from one budget by how large a thing is on the screen. Only what the phone manages limits the picture now: the governor (`src/governor.js`) goes up to the phone's full 1080 lines as long as it holds 30 frames.
 - **Fire, Gravity, Light** (`src/powers/fire.js`, `gravity.js`, `suns.js`) and how all five meet (`meet.js`): see POWERS.md.
 - **A world that keeps marks**: a layer over the valley holds what is melted, wet, burnt, frozen or dug (`src/world/change.js`). The ground is really lower in a pit, water stands in it, grass sinks in, stones roll in. Fire lives on the same layer: things have to dry before they burn, and it spreads with the wind (`blaze.js`). Up to 150 loose stones, branches and clods have weight (`loose.js`).
 - **The dead**: see GAME.md. They answer every power: thrown, lifted, crushed, burnt, swallowed; a small sun keeps them off and burns those who stay.
 - **Sound**: boots in dry snow and fire come from public-domain recordings, everything else is still made by `tools/sound/make.py`. Three quarters as many voices of the dead at night as there used to be by day, almost none by day.
 - **No first-time stutter**: everything the powers can show is drawn once behind the loading screen.
+
+**When the chip stops.** It happened once on the phone (docs/phone-tests/stage6-stop.txt). No indirect draws: many of them in one picture are known to stop this chip's driver. One copy of the game at a time holds the chip. The run and the reason are kept, and the game starts again by itself where he stood.
 
 ## Speed test
 

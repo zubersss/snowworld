@@ -7,7 +7,7 @@ export function createMirror(g, ground, things, LEVEL, u) {      // u: the water
   const rt = new THREE.RenderTarget(8, 8, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, depthBuffer: true, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false });
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(), echo = [], P = new THREE.Vector3(), T = new THREE.Vector3(), U = new THREE.Vector3(); let on = 0, w = 0, h = 0, fresh = true;
   u.map.value = rt.texture; for (const m of ground.mirrored()) scene.add(m);
-  const many = g.gpu ? createEcho(g, scene) : null, twin = o => { const m = new THREE.Mesh(o.geometry, o.material); m.frustumCulled = false; m.matrixAutoUpdate = false; m.userData.fit = o.userData.fit; m.renderOrder = o.renderOrder; if (many && o.parent?.isBundleGroup) { many.group.add(m); return; } scene.add(m); echo.push([m, o]); };
+  const many = g.gpu ? createEcho(g, scene, things.many) : null, twin = o => { const m = new THREE.Mesh(o.geometry, o.material); m.frustumCulled = false; m.matrixAutoUpdate = false; m.userData.fit = o.userData.fit; m.renderOrder = o.renderOrder; if (many && o.parent?.isBundleGroup) { many.group.add(m); return; } scene.add(m); echo.push([m, o]); };
   for (const L of things.lists) if (/^(rock|root|stump|idol|bush)/.test(L.kind)) for (const v of L.level) v.meshes.forEach(twin);
   for (const h of things.houses) h.group.forEach(twin);
   const cards = things.mirrorCards(); scene.add(cards.mesh);

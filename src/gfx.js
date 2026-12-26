@@ -17,6 +17,15 @@ export async function createGfx(canvas, { webgl = false } = {}) {
   const ktx2 = new KTX2Loader().setTranscoderPath(url('lib/')).setWorkerLimit(3).detectSupport(renderer);
   const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 
+  // once a picture is with the chip, the page's own copy of it is of no more use: on a phone both come out of the same memory
+  const none = new Uint8Array(0), spent = t => { for (const m of t.mipmaps) m.data = none; };
+  /** Everything is loaded: the helpers that unpacked the pictures go home. */
+  g0.loaded = () => { ktx2.dispose(); files.clear(); };
+  /** Gives the chip and all its memory back at once. Nothing is drawn after this. */
+  g0.end = () => { if (g0.over) return; g0.over = true; try { gpu ? renderer.backend.device.destroy() : renderer.backend.gl.getExtension('WEBGL_lose_context')?.loseContext(); } catch { /* it is gone already */ } };
+  /** Waits until the chip has done what it was given. */
+  g0.rest = () => gpu ? renderer.backend.device.queue.onSubmittedWorkDone().catch(() => {}) : Promise.resolve();
+
   const files = new Map(); let got = 0, want = 0;
   const g = Object.assign(g0, { renderer, gpu, onprogress: null });
   const track = p => { want++; return p.then(v => { got++; g.onprogress?.(got / want); return v; }); };
@@ -30,7 +39,7 @@ export async function createGfx(canvas, { webgl = false } = {}) {
     if (!files.has(name)) files.set(name, track(read(`assets/tex/${name}.ktx2`).then(b => new Promise((ok, no) => ktx2.parse(b, ok, no))).then(t => {
       t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
       t.wrapS = t.wrapT = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
-      t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = aniso; t.needsUpdate = true; t.name = name; return t;
+      t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = aniso; t.needsUpdate = true; t.name = name; t.onUpdate = spent; return t;
     })));
     return files.get(name);
   };
@@ -42,11 +51,11 @@ export async function createGfx(canvas, { webgl = false } = {}) {
   g.hdr = async name => { // two 32-bit sizes, then one shared-exponent pixel (RGBE) per 4 bytes
     const buf = await g.bin(`assets/sky/${name}.bin`), [w, h] = new Uint32Array(buf, 0, 2), s = new Uint8Array(buf, 8), d = new Uint16Array(w * h * 4), one = THREE.DataUtils.toHalfFloat(1);
     for (let i = 0; i < d.length; i += 4) { const k = 2 ** (s[i + 3] - 128) / 255; for (let c = 0; c < 3; c++) d[i + c] = THREE.DataUtils.toHalfFloat(Math.min(s[i + c] * k, 65504)); d[i + 3] = one; }
-    const t = new THREE.DataTexture(d, w, h, THREE.RGBAFormat, THREE.HalfFloatType); t.colorSpace = THREE.LinearSRGBColorSpace; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
+    const t = new THREE.DataTexture(d, w, h, THREE.RGBAFormat, THREE.HalfFloatType); t.colorSpace = THREE.LinearSRGBColorSpace; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; t.onUpdate = () => { t.image.data = null; }; return t;
   };
   g.stack = async (names, opt) => { // several same-sized textures as the layers of one
     const t = await Promise.all(names.map(n => g.tex(n, opt))), m = t[0].mipmaps.map((l, i) => { const k = l.data.byteLength, d = new Uint8Array(k * t.length); t.forEach((x, j) => { const s = x.mipmaps[i].data; d.set(new Uint8Array(s.buffer, s.byteOffset, s.byteLength), k * j); }); return { data: d, width: l.width, height: l.height }; });
-    const a = new THREE.CompressedArrayTexture(m, t[0].image.width, t[0].image.height, t.length, t[0].format, t[0].type); for (const k of ['colorSpace', 'wrapS', 'wrapT', 'minFilter', 'magFilter', 'anisotropy']) a[k] = t[0][k]; a.needsUpdate = true; names.forEach(n => files.delete(n)); return a;
+    const a = new THREE.CompressedArrayTexture(m, t[0].image.width, t[0].image.height, t.length, t[0].format, t[0].type); for (const k of ['colorSpace', 'wrapS', 'wrapT', 'minFilter', 'magFilter', 'anisotropy']) a[k] = t[0][k]; a.needsUpdate = true; a.onUpdate = spent; names.forEach(n => files.delete(n)); return a;
   };
   g.json = async name => JSON.parse(new TextDecoder().decode(await g.bin(name)));
 

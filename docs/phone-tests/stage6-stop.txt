@@ -1,0 +1,17 @@
+Stage 6 on the target phone (Adreno 7xx, Android 16): the graphics chip stopped in play, 2026-12-26.
+
+What the phone saved: one line, 30 s of play at 29.19 frames a second, picture step 4 (.60 on average), 10.7 ms of processor per picture, 2 dead near, evening, no errors.
+The page was running inside an app's own browser view, 748x290 x3.75, and took 29.8 s to load (2 to 7 s in Chrome before).
+Nothing after that. The reason the chip gave was not written down, so the cause below is the likeliest one, not a proven one.
+
+Looked at and ruled out here: memory that grows (flat over 90 pictures), shaders made during play (none), loops without an end in the shaders (all have a fixed end), a plain reload (no doubling).
+
+Found:
+1. Since stage 6 the things in the valley were drawn by "indirect" draws: about 390 a picture, the chip reading from a table how many of each. The last phone test without trouble was before that.
+   A project on a Galaxy S23+ (Adreno 740, the same chip) reports a lost device from batches of 32 or more such draws, gone when each is ordered directly.
+   Now: no indirect draws at all. 35 to 47 plain ones a picture, written afresh when a count changes (src/world/bundle.js). Same picture, same cost.
+2. Two copies of the game open side by side took twice the memory of the chip (2,423 MB against 1,165 here, where pictures are kept unpacked). Now a new copy makes the old one let go (1,406 at the highest).
+3. The page kept its own copy of every picture after giving it to the chip: about 140 MB, now freed.
+
+If it stops again: the game writes down the reason, what he was doing and the last sixteen events (runs/stop-...), starts again by itself and puts him back where he stood (src/keeper.js).
+After two stops under one version the picture is held two steps lower; after three it offers to start with WebGL2.

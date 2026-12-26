@@ -12,7 +12,7 @@ export function createHours({ sky, light, film }) {
     F.shadow.value.set(...at('shadow')); F.light.value.set(...at('light')); F.sat.value = at('sat'); F.contrast.value = at('contrast'); F.beam.value.set(...at('beam')); F.shafts.value = at('shafts') * Math.min(1, Math.abs(t - .5) * 2.6); F.bloom.value = at('bloom'); F.mistTint.value.set(...at('mist')); F.vignette.value = at('vignette'); H.also?.(t);
   };
   const H = { also: null,
-    get t() { return t; }, get nights() { return clock < START ? 1 : Math.floor((clock - START) / ROUND) + 1; },
+    get t() { return t; }, get clock() { return clock; }, set clock(v) { clock = v; this.update(0); if (held === null) { apply(true); film.cut(); } }, get nights() { return clock < START ? 1 : Math.floor((clock - START) / ROUND) + 1; },
     /** Holds the hour (0 evening, 1 night), or null to let the night come by itself. */
     set(v) { held = v; if (v !== null) { t = v; apply(true); film.cut(); } },
     /** A new run starts in the evening again. */
