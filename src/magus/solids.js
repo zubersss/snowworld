@@ -23,6 +23,11 @@ export function createSolids(things, ground) {
   const free = (x, z) => { for (const o of near(x, z)) if (len(x - o.x, z - o.z) < o.r + BODY) return false; for (const b of boxes) { const u = x - b.x, v = z - b.z; if (Math.abs(u * b.c + v * b.s) < b.w + BODY && Math.abs(v * b.c - u * b.s) < b.d + BODY) return false; } return ground.height(x, z) > WET && Math.abs(x) < 160 && Math.abs(z) < 160; };
   return {
     free, near, boxes,
+    /** How far from x, z in direction dx, dz the first house wall stands, for a look that is at height(d) there; Infinity if none. */
+    house(x, z, dx, dz, height) {
+      let best = Infinity; for (const b of boxes) { const u = x - b.x, v = z - b.z, p = u * b.c + v * b.s, q = v * b.c - u * b.s, e = dx * b.c + dz * b.s, f = dz * b.c - dx * b.s; let t0 = 0, t1 = 1e9; for (const [o, k, w] of [[p, e, b.w], [q, f, b.d]]) { if (Math.abs(k) < 1e-6) { if (Math.abs(o) > w) t1 = -1; continue; } const i = (-w * Math.sign(k) - o) / k, j = (w * Math.sign(k) - o) / k; t0 = Math.max(t0, i); t1 = Math.min(t1, j); } if (t1 > t0 && t0 > 0 && t0 < best && height(t0) < b.top - 2) best = t0; }
+      return best;
+    },
     /** a stone is taken from its place; laid down in another; and all of them put back */
     lift(i) { if (own.has(i)) { drop(i); rest.set(i, true); } }, lay(i) { const o = own.get(i); if (!o) return; const j = i * 6, d = S[j + 3] - o.home[3], c = Math.cos(d), n = Math.sin(d), X = o.x - o.home[0], Z = o.z - o.home[2]; add({ ...o, x: S[j] + X * c + Z * n, z: S[j + 2] + Z * c - X * n, top: S[j + 1] + o.top - o.home[1] }); }, mend() { for (const i of rest.keys()) { drop(i); add({ ...own.get(i) }); } rest.clear(); },
     /** Where a step from x0, z0 to x, z really ends: he slides along what is in the way, and steep ground slows and stops him. */
