@@ -59,7 +59,7 @@ export async function createMagus(g, scene, sky, light, ground, film, LEVEL) {
   })();
 
   // --- meshes: 4 levels each, drawn from the same points --------------------------------------------
-  const shade = p => { const m = new THREE.MeshBasicNodeMaterial({ colorWrite: false, side: THREE.DoubleSide }); m.positionNode = p; return m; }, woolShade = shade(clothAt(false)), fleshShade = shade(bodyAt(false));
+  const shade = p => { const m = new THREE.MeshBasicNodeMaterial({ colorWrite: false, side: THREE.DoubleSide }); m.positionNode = p; return m; }, plain = { wool: clothAt(false), flesh: bodyAt(false) }, woolShade = shade(plain.wool), fleshShade = shade(plain.flesh);
   const levels = [0, 1, 2, 3].map(l => {
     const A = (k, n, norm) => new THREE.BufferAttribute(read(k + ''), n, norm), c = new THREE.BufferGeometry(), b = new THREE.BufferGeometry(); c.setAttribute('position', new THREE.BufferAttribute(new Float32Array(read(`c${l}_tc`).length / 2 * 3), 3));
     c.setAttribute('tc', A(`c${l}_tc`, 2)); c.setAttribute('off', A(`c${l}_off`, 4, true)); c.setAttribute('on', A(`c${l}_on`, 4, true)); c.setAttribute('uvh', A(`c${l}_uvh`, 4)); c.setAttribute('col', A(`c${l}_col`, 4, true)); c.setIndex(A(`c${l}_tri`, 1));
@@ -67,7 +67,7 @@ export async function createMagus(g, scene, sky, light, ground, film, LEVEL) {
     const add = (geo, mat, to, order) => { const o = new THREE.Mesh(geo, mat); o.frustumCulled = false; o.matrixAutoUpdate = false; o.renderOrder = order; o.visible = false; to.add(o); return o; }; return { show: [add(c, wool, scene, -2), add(b, flesh, scene, -1)], cast: [add(c, woolShade, light.own.casters, 0), add(b, fleshShade, light.own.casters, 0)] };
   });
 
-  const C = new THREE.Vector3(), now = new THREE.Matrix4(), M = { u, weave, db, walker, body, cloth, levels, points, height: 1.86, visible: true, air: [1.1, 0, .5], push: [0, 0, 0], gesture: null, aim: null, onstep: null };
+  const C = new THREE.Vector3(), now = new THREE.Matrix4(), M = { u, shapes: plain, weave, db, walker, body, cloth, levels, points, height: 1.86, visible: true, air: [1.1, 0, .5], push: [0, 0, 0], gesture: null, aim: null, onstep: null };
   const place = () => { const { s } = walker; now.makeRotationY(s.yaw); now.setPosition(s.x, M.floor(), s.z); };
   /** the height he stands at: the ground, or in deep water as far under the surface as he hangs in it */
   M.floor = () => { const { s } = walker, y = ground.height(s.x, s.z), O = body.over; return O && O.k * O.float > 0 ? y + (O.level - 1.45 - y) * O.k * O.float : y; };

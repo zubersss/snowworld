@@ -1,8 +1,8 @@
 // What drifts through the air: a few falling leaves, pale motes that catch the sun, smoke from the chimneys.
 import { len } from '../len.js';
 import * as THREE from 'three/webgpu';
-import { Fn, vec2, vec3, vec4, float, attribute, texture, mix, max, positionGeometry, cameraPosition, normalize, smoothstep, clamp, sin, cos, dot, cross, time, varying, hash, instanceIndex, fract, select, uv, length, abs } from 'three/tsl';
-import { uniform } from '../shared.js';
+import { Fn, vec2, vec3, vec4, float, attribute, texture, mix, max, positionGeometry, cameraPosition, normalize, smoothstep, clamp, sin, cos, dot, cross, varying, hash, instanceIndex, fract, select, uv, length, abs } from 'three/tsl';
+import { uniform, time } from '../shared.js';
 
 export function createAir(g, scene, sky, light, things, leafSheet, film, ground, gusts, weather) {
   const u = { leaves: uniform(1), motes: uniform(1), mist: uniform(1), eyes: uniform(1), watch: uniform(0), look: uniform(new THREE.Vector3(0, 0, -1)), centre: uniform(new THREE.Vector3()), flake: uniform(1) };

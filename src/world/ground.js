@@ -1,7 +1,7 @@
 // The ground: lidar hills under the first heavy snow, a trodden path and six scanned surfaces.
 import * as THREE from 'three/webgpu';
-import { Fn, vec2, vec3, vec4, float, int, texture, mix, max, min, positionGeometry, normalGeometry, cameraPosition, normalize, smoothstep, abs, clamp, sin, cos, dot, reflect, exp, time, Loop, If, Break, select, varying, step, dFdx, dFdy } from 'three/tsl';
-import { uniform, uniformArray } from '../shared.js';
+import { Fn, vec2, vec3, vec4, float, int, texture, mix, max, min, positionGeometry, normalGeometry, cameraPosition, normalize, smoothstep, abs, clamp, sin, cos, dot, reflect, exp, Loop, If, Break, select, varying, step, dFdx, dFdy } from 'three/tsl';
+import { uniform, uniformArray, time } from '../shared.js';
 
 import { len } from '../len.js';
 import { SPAN } from '../magus/marks.js';
@@ -98,5 +98,5 @@ export async function createGround(g, scene, sky, light, marks, change) {
     m.colorNode = Fn(() => { const c = k === 'far' ? texture(hills, p.xz.div(3200).add(.5)).rgb : texture(macro, mapUV(p.xz)).rgb, l = k === 'far' ? vec4(flatAir.mul(light.u.ambient), 1) : light.ground(p.xz, k === 'near'), b = normalize(gn); return vec4(mix(c.mul(l.rgb.add(light.u.sun.mul(l.a).mul(max(dot(b, light.u.sunDir), 0)))), varying(sky.colour(pos)), varying(sky.amount(pos))), step(LEVEL, p.y)); })();
     const q = new THREE.Mesh(o.geometry, m); q.frustumCulled = false; q.matrixAutoUpdate = false; return q;
   });
-  return { u, n, H, refine, clouds: hills, heightTex, mapUV, meshes: out, mirrored, grains: N, rime, RIME, hazed, height: (x, z) => lerp2(H, x, z), riverDist: (x, z) => lerp2(R, x, z) };
+  return { u, n, H, refine, clouds: hills, heightTex, mapUV, meshes: out, mirrored, grains: N, rime, RIME, hazed, height: (x, z) => { const y = lerp2(H, x, z); return y < LEVEL + .03 && change?.frozen(x, z) > .5 ? LEVEL + .03 : y; }, bed: (x, z) => lerp2(H, x, z), riverDist: (x, z) => lerp2(R, x, z) };
 }

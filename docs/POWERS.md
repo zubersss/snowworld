@@ -18,17 +18,35 @@ Later still the game became a survival run (see [GAME.md](GAME.md)) and nothing 
 | Out | Flight, teleport, folded land |
 | What the world still lacks | loose things to throw, trees and houses that break, ground that can be burnt, frozen or dug, animals, and people |
 
-How to cast, for all of them: **tap** is quick; **hold** builds it up where he looks, and the ring fills; **hold, then slide** sends it the way the thumb goes and keeps following the thumb. **Tap, then hold** gives the second form of a power. A short hold gives the plain slide, a long one (the mark on the ring) throws everything that was gathered. The round button opens the powers and the size.
+How to cast, for all of them (the owner's later wish: up to three buttons per power, easy to use):
 
-Built so far:
+- The right thumb only looks. Three buttons lie under it, and it may keep looking while it holds one.
+- **The big button** strikes at once, where he looks. Held, it keeps on: more frost, more bolts, a longer pour.
+- **The second** gathers while it is held (the ring round the button fills) and sends when let go.
+- **The third** works all round him, for when they are close.
+- The round button above them opens the twelve powers and the size. Its line shows how much strength he has left.
+- One of the dead near the middle of the view draws the aim to itself. A howl or a blow breaks off what he was gathering.
+- When one of the dead holds him: sweep the thumb or press the first two buttons to struggle; the third throws it off if he has the strength.
+- With a keyboard: 1 2 3, and Q E to change the power.
 
-- **Wind**: tap a gust, hold a whirlwind, short slide a stream that builds to a storm wind, long slide a tornado that walks for 12 seconds and turns into a waterspout over the river.
-- **Water**: tap a burst, hold a falling column that fills hollows and runs downhill, slide a flood wave (wider and longer the more was gathered). Not yet: rain at very large sizes (comes with Storm).
-- **Fire**: tap a flash of flame; hold gathers heat where he looks, which melts, dries, burns and boils; a short slide drives fire along the ground, a long one throws a ball of fire that arcs and bursts. Tap, then hold draws the heat out of a place and puts fires out. Snow melts, wood dries, then burns; grass, bushes, trees and thatch carry the fire with the wind.
-- **Gravity**: tap a slam; hold pulls stones, branches and clods into one mass that falls with a crater, slide throws it. Slide right after a short hold: away lifts everything in the circle, back crushes it, sideways pushes. At the smallest size a black hole, which bends the light, digs and swallows. Aimed at the river or the sky, a hanging ball of water. Tap, then hold lays down a circle of other weight for 30 seconds: away weightless, sideways light or heavy, back crushing.
-- **Light**: tap a small sun, hold a larger one, slide to send and steer it. It lights the place, melts snow, and the dead flee from it or burn. Tap, then hold opens a round of day in the night, or of night in the day. It costs the most strength of all.
-- **How they meet**: wind fans a fire, pushes a sun and blows out small flames; a whirlwind over a fire becomes a pillar of fire; water puts fire out in steam; a hanging ball of water and a ball of fire burst into steam; blasts and slams throw loose things; the black hole pulls in fire, suns, waves, whirlwinds and the dead.
-- **Tiredness**: casting without a pause makes each cast weaker, down to under half its size; about eight quiet seconds bring all of it back. Without it the wind alone would keep the dead off for ever.
+| | Big button | Second | Third |
+|---|---|---|---|
+| Wind | Gust; held, a stream that grows to a storm wind | Whirlwind; let go, it walks where he looks for 12 s | Burst: throws everything round him back |
+| Fire | Flame; held, a lasting jet of fire | Fireball | Ring of fire |
+| Water | Pour: a falling column that fills hollows | Wave | Rain, up to a cloudburst |
+| Ice | Frost: they stiffen, then stand frozen; blows shatter them | Ice ridge that runs along the ground and stays as a wall | Freeze: everything round him, the river too |
+| Storm | Lightning on the tallest thing or on one of them; held, stroke on stroke | Thundercloud that rains, strikes and lives on | Ball lightning that stuns whoever comes near |
+| Mist | Fog that hides him | Mist figure: they go for it instead of him | Veil: they lose him |
+| Gravity | Slam; held, crushing weight | Throw: gathers stones and branches into one mass and throws it | Weightless ground; held long, a black hole |
+| Bloom | Roots that hold them | Thicket: a hedge that shuts a way | Healing: his wounds, burnt trees and grass |
+| Time | Stop: everything stands but him | Rewind: them, fires, broken and thrown things, and him | Slow, all round him |
+| Space | Long ground: ground that takes long to cross | Push away | Ring: no way in for a while |
+| Light | Sunbeam that burns them | Small sun | Round of day in the night (or of night in the day) |
+| Dash Cut | Dash of up to 7 m that cuts what is in the way | Long cut that flies ahead | Whirl cut |
+
+How they meet, because they change the same world: wind fans fire and drives mist and clouds; a whirlwind over fire becomes a pillar of fire; rain and water put fire out in steam, fill pits and wet the dead, and the wet freeze sooner; ice bears him over the river until fire, a sun or a heavy blow breaks it; lightning lights what is dry and runs on through the wet; thickets burn; stopped or slowed ground holds waves, fires, stones and the dead alike; the black hole pulls in fire, suns, waves and whirlwinds.
+
+**Tiredness**: casting without a pause makes each cast weaker, down to under half its size; about eight quiet seconds bring all of it back. Stopping time costs the most. Without it nothing here would be dangerous.
 
 ---
 

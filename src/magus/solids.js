@@ -23,6 +23,8 @@ export function createSolids(things, ground) {
   const free = (x, z) => { for (const o of near(x, z)) if (len(x - o.x, z - o.z) < o.r + BODY) return false; for (const b of boxes) { const u = x - b.x, v = z - b.z; if (Math.abs(u * b.c + v * b.s) < b.w + BODY && Math.abs(v * b.c - u * b.s) < b.d + BODY) return false; } return ground.height(x, z) > WET && Math.abs(x) < 160 && Math.abs(z) < 160; };
   return {
     free, near, boxes,
+    /** something stands here for a while: ice, a thicket. o: x, z, r, top, kind */
+    stand(o) { add(o); }, gone(o) { for (const list of cells.values()) { const k = list.indexOf(o); if (k >= 0) list.splice(k, 1); } },
     /** How far from x, z in direction dx, dz the first house wall stands, for a look that is at height(d) there; Infinity if none. */
     house(x, z, dx, dz, height) {
       let best = Infinity; for (const b of boxes) { const u = x - b.x, v = z - b.z, p = u * b.c + v * b.s, q = v * b.c - u * b.s, e = dx * b.c + dz * b.s, f = dz * b.c - dx * b.s; let t0 = 0, t1 = 1e9; for (const [o, k, w] of [[p, e, b.w], [q, f, b.d]]) { if (Math.abs(k) < 1e-6) { if (Math.abs(o) > w) t1 = -1; continue; } const i = (-w * Math.sign(k) - o) / k, j = (w * Math.sign(k) - o) / k; t0 = Math.max(t0, i); t1 = Math.min(t1, j); } if (t1 > t0 && t0 > 0 && t0 < best && height(t0) < b.top - 2) best = t0; }

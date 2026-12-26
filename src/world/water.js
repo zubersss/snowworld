@@ -3,8 +3,8 @@
 import { len } from '../len.js';
 import * as THREE from 'three/webgpu';
 import { createFlood } from './flood.js';
-import { Fn, vec2, vec3, vec4, float, texture, mix, max, min, positionGeometry, cameraPosition, normalize, smoothstep, abs, clamp, sin, cos, dot, reflect, exp, time, Loop, If, Break, select, varying, length, fract, sqrt, positionLocal } from 'three/tsl';
-import { uniform } from '../shared.js';
+import { Fn, vec2, vec3, vec4, float, texture, mix, max, min, positionGeometry, cameraPosition, normalize, smoothstep, abs, clamp, sin, cos, dot, reflect, exp, Loop, If, Break, select, varying, length, fract, sqrt, positionLocal } from 'three/tsl';
+import { uniform, time } from '../shared.js';
 
 const HALF = 176;
 /** A square of small waves that repeats: slope x, slope z, height, and a finer grain for foam and frost. Worked out once, at the start. */
@@ -60,7 +60,7 @@ export async function createWater(g, scene, sky, light, ground, LEVEL, weather) 
     const lace = smoothstep(.50, .20, abs(w.z.sub(.5)).mul(2.0).add(abs(w.w.sub(.5)).mul(1.1)).add(float(1).sub(broken).mul(.52))), froth = lace.mul(smoothstep(.10, .55, broken)).mul(smoothstep(60, 20, far).mul(.5).add(.5)).toVar();
     const white = vec3(.80, .83, .86).mul(soft.mul(1.05).add(light.u.sun.mul(sun).mul(.62))); col.assign(mix(col, white, froth)); alpha.assign(max(alpha, froth));
     // --- ice at the banks: wide where the stream is slack, cut away where it is fast --------------
-    const big = texture(wave, p.xz.div(23)).level(0).toVar(), fin = texture(wave, p.xz.div(4.1)).level(far.div(12).max(1).log2()).toVar(), shelf = big.z.sub(.5).mul(3.2).add(.95).add(fin.z.sub(.5).mul(.55)).mul(smoothstep(1.0, .30, sp)).mul(u.ice), e = shelf.sub(bank).toVar();      // metres from the ice's edge, inward
+    const big = texture(wave, p.xz.div(23)).level(0).toVar(), fin = texture(wave, p.xz.div(4.1)).level(far.div(12).max(1).log2()).toVar(), shelf = big.z.sub(.5).mul(3.2).add(.95).add(fin.z.sub(.5).mul(.55)).mul(smoothstep(1.0, .30, sp)).mul(u.ice), e = shelf.sub(bank).toVar(), cold = ground.change.at(p.xz).b.mul(2.3).add(fin.z.sub(.5).mul(.5)).sub(1.05).toVar(); e.assign(max(e, min(cold, fin.w.mul(.22).add(.12))));      // metres from the ice's edge, inward
     const icy = smoothstep(-.02, .03, e).mul(smoothstep(-.4, .1, bank.add(.4))).toVar();
     If(icy.greaterThan(.002), () => {
       const cover = smoothstep(.16, .62, e.add(fin.w.sub(.5).mul(.9))), crack = smoothstep(.035, .0, abs(fin.z.sub(.52))).mul(float(1).sub(cover)), rim = smoothstep(.14, .0, e), n2 = normalize(vec3(fin.x.sub(.5).mul(-.35), 1, fin.y.sub(.5).mul(-.35))), nl = max(dot(n2, light.u.sunDir), 0);

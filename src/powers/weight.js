@@ -26,11 +26,11 @@ export function createWeight({ scene, sky, light, ground, film, gusts, camera })
   const waves = []; let L = film.u.lens.value, D = film.u.lensAt.value;
   return {
     rings, balls, tick,
-    wave(x, y, z, r, k) { if (waves.length >= WAVES) waves.shift(); waves.push({ x, z, r, k, t: 0 }); },
+    wave(x, y, z, r, k, inward = false) { if (waves.length >= WAVES) waves.shift(); waves.push({ x, z, r, k, t: 0, inward }); },
     ball() { const b = balls.find(b => !b.used) ?? balls[0]; b.used = true; return { set(x, y, z, r, wob) { b.u.value.set(x, y, z, r); b.wob.value = wob; b.o.visible = r > .02; }, free() { b.used = false; b.o.visible = false; } }; },
     update(dt, fields, hole, mass) {
       tick.value += dt; for (let i = waves.length - 1; i >= 0; i--) if ((waves[i].t += dt) > .75) waves.splice(i, 1);
-      for (let i = 0; i < WAVES; i++) { const w = waves[i], A = at.array[i]; if (!w) { A.w = 0; continue; } const q = w.t / .75, o = 1 - (1 - q) ** 3; A.set(w.x, w.z, .3 + w.r * o, w.k * (1 - q) ** 1.3); how.array[i].set(Math.min(.3 + w.r * o, .5 + w.r * .30 * (1 - q * .5)), .10, -1, 0); }
+      for (let i = 0; i < WAVES; i++) { const w = waves[i], A = at.array[i]; if (!w) { A.w = 0; continue; } const q = w.t / .75, o = w.inward ? (1 - q) ** 1.6 : 1 - (1 - q) ** 3; A.set(w.x, w.z, .3 + w.r * o, w.k * (1 - q) ** 1.3); how.array[i].set(Math.min(.3 + w.r * o, .5 + w.r * .30 * (1 - q * .5)), .10, -1, 0); }
       for (let i = 0; i < FIELDS; i++) { const f = fields[i], A = at.array[WAVES + i]; if (!f) { A.w = 0; continue; } A.set(f.x, f.z, f.r, Math.min(1, f.t * 3, Math.max(0, f.left + .3) / .6)); how.array[WAVES + i].set(Math.min(1.2, f.r), f.kind < 2 ? 1.6 - f.kind * .8 : .5, f.kind, 0); }
       rings.visible = waves.length > 0 || fields.length > 0;
       // the air bends round whatever is heavy enough

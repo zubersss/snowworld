@@ -53,7 +53,7 @@ Darks end in plum `#615763`, half tones in lavender grey `#8d8793`, lights in so
 - **Wind**: one field for everything (`src/world/weather.js`): gust fronts 150 m long cross the valley, about six a minute at any one place, and branches, grass, flakes, cloth, mist, water and sound read the same front. Snow is blown off the crowns and runs along the ground while a gust passes.
 - **Mist**: marched through the air at a quarter of the picture's size and kept as four depths, so edges stay sharp. It breathes over minutes, lies thickest low and near the river, is carried by the wind and torn by blasts. At its thickest a figure is gone at thirty steps.
 - **Hours**: a run starts at the last light, the sun is gone after about two minutes, and after four the night stands under a veiled moon. Two complete light bakes are mixed into one set of pictures, so nothing else has to know the time (`src/world/hours.js`).
-- **Powers**: shared parts in `src/powers`: where a cast lands, how wide it is, the ring that shows both and fills while he gathers, tap / hold / hold and slide, one set of effects, and how loud he is. Wind and Water use them.
+- **Powers**: shared parts in `src/powers`: where a cast lands, how wide it is, the ring that shows both and fills while he gathers, one set of effects, and how loud he is. Wind and Water use them.
 
 The night against the owner's night picture:
 
@@ -85,6 +85,14 @@ The night against the owner's night picture:
 - **The dead**: see GAME.md. They answer every power: thrown, lifted, crushed, burnt, swallowed; a small sun keeps them off and burns those who stay.
 - **Sound**: boots in dry snow and fire come from public-domain recordings, everything else is still made by `tools/sound/make.py`. Three quarters as many voices of the dead at night as there used to be by day, almost none by day.
 - **No first-time stutter**: everything the powers can show is drawn once behind the loading screen.
+
+## All twelve powers, three buttons each (stage 7)
+
+- **Buttons** (`src/powers/pad.js`): see the table in POWERS.md. The right thumb never casts by accident any more.
+- **New powers**: `ice.js`, `storm.js`, `mist.js`, `bloom.js`, `time.js`, `space.js`, `cut.js`; what they share (ice points, wood, bright lines, clouds, rain, seeds) is in `kit.js`; places with their own pace or width are in `zones.js`. The first five were made stronger.
+- **Two clocks**: the world has its own (`shared.js` `time`), he has the real one. That is how time can stand still around him, sound included.
+- **Footsteps**: far quieter (about -39 dB walking), and only a foot that really moved him makes one. Turning, shifting and casting are silent.
+- **Picture size**: judged by the chip's own time per picture, so a short hiccup no longer lowers it.
 
 **When the chip stops.** It happened once on the phone (docs/phone-tests/stage6-stop.txt). No indirect draws: many of them in one picture are known to stop this chip's driver. One copy of the game at a time holds the chip. The run and the reason are kept, and the game starts again by itself where he stood.
 
