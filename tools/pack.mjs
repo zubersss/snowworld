@@ -39,6 +39,7 @@ for (const [name, id] of [['snow', 'snow_02'], ['patchy', 'snow_03'], ['trodden'
   };
 }
 jobs.land = async () => { await ktx('land_kinds', file('land/kinds.png'), { uastc: true }); await ktx('land_normal', file('land/normal.png'), { uastc: true }); await ktx('land_tracks', file('land/tracks.png'), { uastc: true }); };
+jobs.drift = async () => { await ktx('g_drift_n', file('land/drift.png'), { uastc: true }); await ktx('land_ways', file('land/ways.png'), { uastc: true }); };
 jobs.colour = async () => { await ktx('land_colour', file('land/colour.png'), { srgb: true, q: 230 }); await ktx('hills', file('land/hills.png'), { srgb: true, q: 230 }); await ktx('hills_wide', file('land/hills_wide.png'), { srgb: true, q: 210 }); };
 jobs.leaf = () => ktx('leaf', file('leaves/sheet.png'), { srgb: true, uastc: true });
 jobs.lace = () => ktx('lace', file('lace/lace.png'), { srgb: true, uastc: true });

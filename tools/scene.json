@@ -60,6 +60,14 @@
    [100, 40]
   ]
  },
+ "ways": [
+  {"name": "cart road", "kind": "cart", "points": [[90, 46], [70.5, 49], [57, 44], [42, 41.8], [23, 32.6], [4, 25], [-22, 11.5], [-41, 5], [-52, -5], [-73, -13.5]]},
+  {"name": "wood road", "kind": "cart", "points": [[90, 46], [90, 25], [98, 2], [104, -24], [120, -58], [128, -96], [122, -140], [126, -174]]},
+  {"name": "to the water", "kind": "foot", "points": [[90, 46], [112, 44], [120, 56], [124, 63]]},
+  {"name": "lower house", "kind": "foot", "points": [[74, 60], [72, 49]]},
+  {"name": "upper house", "kind": "foot", "points": [[99, 31], [91, 32]]},
+  {"name": "to the bank", "kind": "foot", "points": [[42, 41.8], [22, 38]]}
+ ],
  "hills": {
   "note": "a USGS survey tile (public domain): where its hills stand around the valley",
   "tile": "n43w075",
