@@ -10,7 +10,7 @@ import { createAir } from './world/air.js';
 import { createWeather } from './world/weather.js';
 import { createHours } from './world/hours.js';
 import { createFilm } from './film.js';
-import { createGovernor } from './governor.js';
+import { createGovernor, START } from './governor.js';
 import { createMagus } from './magus/magus.js';
 import { createActs } from './magus/acts.js';
 import { createSkins } from './dead/skins.js';
@@ -36,10 +36,17 @@ let writing = false, queued = null, savedOk = false;
 async function push(r) { if (!db) return; queued = r; if (writing) return; writing = true; while (queued) { const x = JSON.parse(JSON.stringify(queued)); queued = null; try { await db.doc('runs/' + x.id).set(x); savedOk = true; } catch (e) { savedOk = false; note('save: ' + (e?.message ?? e)); } } writing = false; }
 const save = (r, small) => { r.errors = errors; try { localStorage.setItem(KEY, JSON.stringify(r)); } catch { /* full or off */ } if (!small) push(r); };
 
+// how the game itself runs, one line for every half minute of play, kept beside the speed tests
+let day = null; function diary(now, cpu) {
+  if (!day || now - day.last > 5000) day = { r: { v: 1, kind: 'play', id: 'play-' + new Date().toISOString().replace(/[:.]/g, '-'), facts, loadSeconds, bins: [], errors }, from: now, t: now, last: now, n: 0, late: 0, cpu: 0, scale: 0 };
+  if (now - day.last > 45) day.late++; day.last = now; day.n++; day.cpu += cpu; day.scale += film.scale; const s = (now - day.t) / 1000; if (s < 30) return; const x = v => Math.round(v * 100) / 100; if (day.r.bins.length > 60) day.r.bins.splice(20, 1);
+  day.r.bins.push({ t: Math.round((now - day.from) / 1000), fps: x(day.n / s), late: x(day.late / day.n * 100), cpu: x(day.cpu / day.n), scale: x(day.scale / day.n), rung: governor.rung, lag: x(governor.ms), night: x(hours.t), dead: play.horde.shown.length, kt: Math.round((things.many?.tris ?? 0) / 1000) }); Object.assign(day, { t: now, n: 0, late: 0, cpu: 0, scale: 0 }); if (!writing) push(day.r);
+}
+
 let g, scene, camera, sky, light, ground, things, air, film, magus, water, mirror, weather, hours, view, governor, bench, play, gusts, powder, marks, facts, mode = 'load', loadSeconds;
 const sound = createSound(), setView = () => { const [x, z] = view.eye; camera.position.set(x, view.y, z); camera.lookAt(view.at[0], view.atY, view.at[1]); camera.updateMatrixWorld(true); };
 // a wide phone sees what the painting sees; a narrow one keeps the oak, the path and the hamlet
-let lines = +(q.get('lines') ?? 900); const size = () => { const w = innerWidth, h = innerHeight; if (!w || !h) return; g.renderer.setPixelRatio(Math.min(devicePixelRatio * (q.has('ss') ? +q.get('ss') : 1), lines / Math.min(w, h))); g.renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w > h ? view.fov : 58; camera.updateProjectionMatrix(); film.cut(); };
+let lines = +(q.get('lines') ?? 1080); const size = () => { const w = innerWidth, h = innerHeight; if (!w || !h) return; g.renderer.setPixelRatio(Math.min(devicePixelRatio * (q.has('ss') ? +q.get('ss') : 1), lines / Math.min(w, h))); g.renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w > h ? view.fov : 58; camera.updateProjectionMatrix(); film.cut(); };
 const D = new THREE.Vector3(), P = new THREE.Vector3();
 let burned = 0; const him = { r: .26 };
 function draw() {
@@ -63,10 +70,10 @@ async function boot() {
   if (g.gpu) { const d = g.renderer.backend.device; d.lost.then(i => { note('device lost: ' + i.message); $('hud').hidden = false; $('hud').firstElementChild.textContent = 'The graphics chip stopped. Reload the page to go on.'; }); d.addEventListener('uncapturederror', e => note(e.error.message)); }
   sky = await createSky(g, scene); light = await createLight(g, sky); sky.u.sunDir.value = light.dir; marks = createMarks(g); gusts = createGusts(); weather = createWeather(); ground = await createGround(g, scene, sky, light, marks); things = await createThings(g, scene, sky, light, ground, gusts, weather); water = await createWater(g, scene, sky, light, ground, LEVEL, weather); mirror = createMirror(g, ground, things, LEVEL, water.mirror); 
   view = things.place.view; film = createFilm(g, scene, camera, sky, light, ground, gusts, weather); hours = createHours({ sky, light, film }); hours.set(q.has('time') ? +q.get('time') : 0); magus = await createMagus(g, scene, sky, light, ground, film, LEVEL); const acts = await createActs(g, magus, ground, water, LEVEL), skins = await createSkins(g, scene, sky, light, ground, gusts, weather, magus.weave, KINDS), lib = await loadClips(g, 'assets/dead/motion'); powder = createPowder(scene, sky, light, ground, film, gusts); air = createAir(g, scene, sky, light, things, things.texOf.leaf[0], film, ground, gusts, weather); hours.also = t => { things.u.bare.value = .3 + .56 * t; things.u.pale.value = t; air.u.flake.value = 1 + .45 * t; }; hours.also(hours.t); const fx = createEffects({ scene, sky, light, ground, film, gusts, weather }); governor = createGovernor({ g, film, things }); let t; addEventListener('resize', () => { clearTimeout(t); t = setTimeout(size, 120); }); play = createPlay({ root: $('pad'), camera, light, ground, things, magus, solids: light.lamps.solids = createSolids(things, ground), gusts, powder, marks, sound, film, view, weather, water, hours, fx, acts, LEVEL, skins, lib, onend: () => { if (mode === 'view') again(); } }); size(); play.home(); setView();
-  if (q.has('scale')) { film.scale = +q.get('scale'); things.u.lod = +(q.get('lod') ?? 1); governor.step = () => {}; } if (q.has('quick')) g.quickMs = +q.get('quick') || 60;
-  bench = createBench({ g, film, things, governor, camera, draw, play, magus, hours, weather, mirror, canvas: n => { const v = n ?? 900; if (v !== lines && !q.has('lines')) { lines = v; size(); } } }); facts = await g.facts(); draw(); if (!q.has('skip')) await prepare();
+  if (q.has('scale')) { film.scale = +q.get('scale'); things.u.lod = +(q.get('lod') ?? 1); film.outScale = +(q.get('out') ?? 1); governor.step = () => {}; } if (q.has('quick')) g.quickMs = +q.get('quick') || 60;
+  bench = createBench({ g, film, things, governor, camera, draw, play, magus, hours, weather, mirror, canvas: n => { const v = n ?? 1080; if (v !== lines && !q.has('lines')) { lines = v; size(); } } }); facts = await g.facts(); draw(); if (!q.has('skip')) await prepare();
   Object.assign(self, { dbg: { g, scene, camera, sky, light, ground, things, air, film, magus, governor, bench, play, gusts, powder, marks, sound, water, mirror, weather, hours, THREE, errors, frame: draw, setView, asText } }); loadSeconds = (performance.now() - began) / 1000; mode = 'idle'; let was = 0;
-  const tick = now => { requestAnimationFrame(tick); if (self.pause || mode === 'test' || mode === 'load' || !governor.due(now)) return; const dt = Math.min(.05, (now - was) / 1000); was = now; play.update(dt); g.renderer.info.reset(); draw(); governor.sent(); governor.step(); self.drawn = (self.drawn ?? 0) + 1; };
+  const tick = now => { requestAnimationFrame(tick); if (self.pause || mode === 'test' || mode === 'load' || !governor.due(now)) return; const dt = Math.min(.05, (now - was) / 1000); was = now; const a = performance.now(); play.update(dt); g.renderer.info.reset(); draw(); governor.sent(); governor.step(); if (mode === 'view') diary(now, performance.now() - a); self.drawn = (self.drawn ?? 0) + 1; };
   requestAnimationFrame(tick); intro();
 }
 function intro() {
@@ -86,14 +93,14 @@ $('pad').addEventListener('pointerdown', e => { if (mode === 'view') setTimeout(
 const again = () => { if (!q.has('time')) { hours.set(null); hours.restart(); } weather.set(null); play.home(); play.on = true; };
 function openView(night) { $('start').hidden = $('out').hidden = true; full(); awake(true); sound.start(); play.home(); if (!q.has('time')) { hours.set(night === true ? 1 : 0); if (night !== true) { hours.set(null); hours.restart(); } } weather.set(null); play.on = true; mode = 'view'; $('hint').hidden = false; hint.forEach(h => h.classList.remove('gone')); clearTimeout(hinted); hinted = setTimeout(() => { hush(0); hush(1); }, 9000); corner('Menu', () => { $('hint').hidden = true; play.on = false; play.home(); sound.quiet(true); mode = 'idle'; if (!q.has('time')) hours.set(0); awake(false); corner(null); $('start').hidden = false; intro(); }); }
 async function test() {
-  $('start').hidden = $('out').hidden = true; $('hud').hidden = false; hud('Eight minutes. Unplug the charger, leave the page open', 0); full(); mode = 'test'; const kept = await awake(true); await new Promise(r => setTimeout(r, 900)); size(); play.on = false; play.home(); bench.reset();
-  const r = { v: 3, stage: 5, id: new Date().toISOString().replace(/[:.]/g, '-'), facts, loadSeconds, canvas: `${canvas.width}x${canvas.height}`, awake: kept, tests: [], skip: last?.now ? [...(last.skip ?? []), last.now] : [] }; last = null; corner('Stop', () => { bench.halt(); hud('Stopping', 0); });
+  $('start').hidden = $('out').hidden = true; $('hud').hidden = false; hud('Eight minutes. Unplug the charger, leave the page open', 0); full(); mode = 'test'; g.timed(true); const kept = await awake(true); await new Promise(r => setTimeout(r, 900)); size(); play.on = false; play.home(); bench.reset();
+  const r = { v: 3, stage: 6, id: new Date().toISOString().replace(/[:.]/g, '-'), facts, loadSeconds, canvas: `${canvas.width}x${canvas.height}`, awake: kept, tests: [], skip: last?.now ? [...(last.skip ?? []), last.now] : [] }; last = null; corner('Stop', () => { bench.halt(); hud('Stopping', 0); });
   const mm = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`; let shown = 0;
   try {
     await bench.warm(+(q.get('warm') ?? 25), p => hud('Warming the chip up', p)); if (!bench.stopped) await bench.quick(PLAN, r, (n, i, k) => hud(`${n}  ${i + 1} of ${k}`, i / k), save);
     if (!bench.stopped) await bench.steady(+(q.get('min') ?? 5), r, (el, total, s, scale) => { if (performance.now() - shown < 500) return; shown = performance.now(); const b = s.bins.at(-1); hud(`${mm(el)} of ${mm(total)}   ${b ? b.fps.toFixed(1) + ' frames a second   ' : ''}${Math.round(Math.min(lines, 1080) * scale)}p`, el / total); }, save);
   } catch (e) { note(e.stack ?? e.message); }
-  r.now = null; save(r); awake(false); corner(null); $('hud').hidden = true; bench.done(); weather.set(null); governor.set(5); play.home(); mode = 'idle'; self.lastReport = r;
+  r.now = null; save(r); awake(false); corner(null); $('hud').hidden = true; bench.done(); g.timed(false); weather.set(null); governor.set(START); play.home(); mode = 'idle'; self.lastReport = r;
   for (let i = 0; i < 20 && db && (writing || queued); i++) await new Promise(k => setTimeout(k, 150)); show($('out'), r, { saved: savedOk, onWalk: () => openView(), onAgain: test }); $('out').hidden = false;
 }
 $('test').onclick = test; $('open').onclick = () => openView(); $('night').onclick = () => openView(true); for (const [b, f] of [['test2', test], ['open2', openView]]) $(b).onclick = () => { upright = true; $('turn').classList.add('off'); f(); }; addEventListener('hashchange', () => { if (mode === 'idle' && !$('start').hidden) intro(); });

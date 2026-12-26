@@ -1,9 +1,11 @@
 // Holds 30 frames a second and gives everything else the chip can do to the picture. It judges by what is seen: frames that come late.
 // (How long a frame waits in the queue says nothing on a phone: it reads 37 ms while every frame is on time.)
-export const RUNGS = [[.86, 1.25], [.80, 1.2], [.74, 1.1], [.68, 1.05], [.64, 1], [.60, 1], [.56, .95], [.52, .9], [.48, .85], [.44, .75], [.40, .65], [.36, .55]]; // picture size (of 900 lines), detail distance
+// The only limit is the chip: the top step is every pixel of the phone's own screen, and it climbs as high as it can hold.
+// [picture size (of the full 1080 lines), detail distance, size of the finished picture]
+export const RUNGS = [[1, 1.1, 1], [.92, 1.05, 1], [.84, 1, 1], [.77, .95, 1], [.70, .9, 1], [.64, .85, 1], [.58, .8, .9], [.53, .75, .9], [.48, .7, .84], [.44, .65, .78], [.40, .6, .72], [.36, .55, .72], [.32, .5, .66], [.28, .45, .6]], START = 7;
 export function createGovernor({ g, film, things }) {
-  const { renderer } = g, dev = g.gpu ? renderer.backend.device : null; let rung = 5, busy = 0, changed = 0, calm = 0, last = 0, ms = 0, tried = -1, wait = 6000; const gaps = [], lags = [];
-  const set = i => { rung = Math.max(0, Math.min(RUNGS.length - 1, i)); [film.scale, things.u.lod] = RUNGS[rung]; changed = performance.now(); gaps.length = lags.length = 0; calm = 0; };
+  const { renderer } = g, dev = g.gpu ? renderer.backend.device : null; let rung = START, busy = 0, changed = 0, calm = 0, last = 0, ms = 0, tried = -1, wait = 6000; const gaps = [], lags = [];
+  const set = i => { rung = Math.max(0, Math.min(RUNGS.length - 1, i)); [film.scale, things.u.lod, film.outScale] = RUNGS[rung]; things.u.budget = 120e3 + 620e3 * film.scale; changed = performance.now(); gaps.length = lags.length = 0; calm = 0; };
   set(rung);
   const mid = (a, p) => { const s = [...a].sort((x, y) => x - y); return s[Math.floor(p * (s.length - 1))] ?? 0; };
   return {

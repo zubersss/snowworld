@@ -7,8 +7,9 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 const url = p => new URL(p, document.baseURI).href;
 
 export async function createGfx(canvas, { webgl = false } = {}) {
+  const g0 = {};
   const renderer = new THREE.WebGPURenderer({ canvas, antialias: false, trackTimestamp: !webgl, forceWebGL: webgl, powerPreference: 'high-performance' });
-  await renderer.init();
+  await renderer.init(); g0.timed = v => { renderer.backend.trackTimestamp = v && can; }; const can = renderer.backend.trackTimestamp; g0.timed(false);      // timing the chip costs a little itself, so it is done in the speed test only
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.info.autoReset = false;
@@ -17,7 +18,7 @@ export async function createGfx(canvas, { webgl = false } = {}) {
   const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 
   const files = new Map(); let got = 0, want = 0;
-  const g = { renderer, gpu, onprogress: null };
+  const g = Object.assign(g0, { renderer, gpu, onprogress: null });
   const track = p => { want++; return p.then(v => { got++; g.onprogress?.(got / want); return v; }); };
   // Some page hosts refuse .glb, .bin or .ktx2. The build leaves a text copy of each beside it for them.
   const read = async name => {

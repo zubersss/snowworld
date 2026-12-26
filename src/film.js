@@ -4,7 +4,6 @@ import * as THREE from 'three/webgpu';
 import { Fn, vec2, vec3, vec4, float, ivec2, uv, texture, mix, min, max, exp, clamp, dot, smoothstep, normalize, getViewPosition, getScreenPosition, interleavedGradientNoise, screenCoordinate, screenUV, Loop, If, sqrt, select, abs, sin, cos, cross, length, luminance } from 'three/tsl';
 import { uniform, uniformArray } from './shared.js';
 import { SLOTS } from './world/gusts.js';
-import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 
 const halton = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
 export function createFilm(g, scene, camera, sky, light, ground, gusts, weather) {
@@ -80,7 +79,13 @@ export function createFilm(g, scene, camera, sky, light, ground, gusts, weather)
   })());
 
   // --- developing: glow, exposure, filmic curve, the paintings' darks and lights -------------------------
-  const glow = bloom(colour, 1, .7, .85); glow.setResolutionScale(.5);
+  // the glow: what is bright, shrunk four times and spread again. Its size does not follow the picture's, so it never pumps when the picture grows or shrinks
+  const shine = [0, 1, 2, 3, 4].map(() => { const t = rt(false); if (small) t.texture.internalFormat = 'rg11b10ufloat'; return t; }), shineT = shine.map(t => texture(t.texture)), texel = [0, 1, 2, 3].map(() => uniform(new THREE.Vector2())), around4 = [[-1, -1], [1, -1], [-1, 1], [1, 1]];
+  const brightPass = pass(Fn(() => { const p = uv(), sum = vec3(0).toVar(), W = float(0).toVar(); for (const [x, y] of around4) { const c = min(colour.sample(p.add(texel[0].mul(vec2(x * .25, y * .25)))).level(0).rgb, 14).toVar(), l = dot(c, vec3(.3, .59, .11)).toVar(), k = float(1).div(l.add(1)); sum.addAssign(c.mul(smoothstep(.55, 1.5, l)).mul(k)); W.addAssign(k); } return vec4(sum.div(W), 1); })());
+  const lessPass = [0, 1, 2].map(i => pass(Fn(() => { const p = uv(), t = shineT[i], d = texel[i], sum = t.sample(p).level(0).rgb.mul(.2).toVar(); for (const [x, y] of around4) sum.addAssign(t.sample(p.add(d.mul(vec2(x * 1.1, y * 1.1)))).level(0).rgb.mul(.2)); return vec4(sum, 1); })()));
+  const spreadPass = pass(Fn(() => { const p = uv(), sum = shineT[0].sample(p).level(0).rgb.mul(.42).toVar(); [[1, .34], [2, .42], [3, .50]].forEach(([i, k]) => { const d = texel[i]; for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) sum.addAssign(shineT[i].sample(p.add(d.mul(vec2(x * 1.15, y * 1.15)))).level(0).rgb.mul(k * (x ? 1 : 2) * (y ? 1 : 2) / 16)); }); return vec4(sum, 1); })());
+  const glow = { rgb: shineT[4].sample(uv()).rgb };
+  const shineAll = () => { R.setRenderTarget(shine[0]); brightPass.render(R); lessPass.forEach((m, i) => { R.setRenderTarget(shine[i + 1]); m.render(R); }); R.setRenderTarget(shine[4]); spreadPass.render(R); };
   const develop = pass(Fn(() => {
     const p = uv().toVar(), px = vec2(1).div(u.out);
     If(gusts.on.greaterThan(.5), () => { // pressed air bends the light: a ripple runs over the ground with the front of each blast
@@ -102,7 +107,7 @@ export function createFilm(g, scene, camera, sky, light, ground, gusts, weather)
   const whole = p => { const c = u.proj.mul(u.view).mul(vec4(p, 1)).toVar(), n = c.xy.div(c.w); return select(c.z.div(c.w).lessThan(depth.sample(vec2(n.x.mul(.5).add(.5), n.y.mul(-.5).add(.5))).level(0).r), float(1), float(0)); };
 
   const was = new THREE.Matrix4(), inv = new THREE.Matrix4(); let n = 0, scale = .5, outScale = 1, fresh = true, w = 0, h = 0, W = 0, H = 0, age = 0; const size = new THREE.Vector2(), o = { shafts: true, fog: true };
-  const resize = () => { R.getDrawingBufferSize(size); const a = Math.max(2, Math.round(size.x * scale)), b = Math.max(2, Math.round(size.y * scale)), c = Math.max(2, Math.round(size.x * outScale)), d = Math.max(2, Math.round(size.y * outScale)); if (a !== w || b !== h) { w = a; h = b; shot.setSize(w, h); rays.setSize(w >> 1, h >> 1); fogs.setSize(Math.max(2, w >> 2), Math.max(2, h >> 2)); nook.setSize(Math.max(2, w >> 1), Math.max(2, h >> 1)); u.size.value.set(w, h); } if (c !== W || d !== H) { W = c; H = d; past.forEach(t => t.setSize(W, H)); u.out.value.set(W, H); fresh = true; } };
+  const resize = () => { R.getDrawingBufferSize(size); const a = Math.max(2, Math.round(size.x * scale)), b = Math.max(2, Math.round(size.y * scale)), c = Math.max(2, Math.round(size.x * outScale)), d = Math.max(2, Math.round(size.y * outScale)); if (a !== w || b !== h) { w = a; h = b; shot.setSize(w, h); rays.setSize(w >> 1, h >> 1); fogs.setSize(Math.max(2, w >> 2), Math.max(2, h >> 2)); nook.setSize(Math.max(2, w >> 1), Math.max(2, h >> 1)); u.size.value.set(w, h); } if (c !== W || d !== H) { W = c; H = d; past.forEach(t => t.setSize(W, H)); u.out.value.set(W, H); const gw = Math.round(200 * W / H); [200, 100, 50, 25].forEach((q, i) => { const a = Math.max(2, gw >> i); shine[i].setSize(a, q); texel[i].value.set(1 / a, 1 / q); }); shine[4].setSize(gw, 200); fresh = true; } };
   return {
     u, o, overlay, film, inFront, whole, get scale() { return scale; }, set scale(v) { scale = v; }, get outScale() { return outScale; }, set outScale(v) { outScale = v; }, get size() { return [w, h, W, H]; }, cut() { fresh = true; }, now: () => past[1 - (n & 1)], shot, past,
     /** Where he stands now; the picture's memory follows him. */
@@ -118,7 +123,7 @@ export function createFilm(g, scene, camera, sky, light, ground, gusts, weather)
       if (o.fog) { R.setRenderTarget(fogs); fogPass.render(R); } else if (o.fogWas !== o.fog) { R.setRenderTarget(fogs); R.setClearColor(0, 0); R.clear(); } o.fogWas = o.fog;
       if (o.shafts) { R.setRenderTarget(rays); shaftPass.render(R); } else if (o.was !== o.shafts) { R.setRenderTarget(rays); R.setClearColor(0, 1); R.clear(); } o.was = o.shafts;
       old.value = past[n & 1].texture; done.value = past[1 - (n & 1)].texture; R.setRenderTarget(past[1 - (n & 1)]); gather.render(R);
-      R.setRenderTarget(null); develop.render(R); if (overlay.children.length) { R.autoClear = false; R.render(overlay, camera); R.autoClear = true; }
+      shineAll(); R.setRenderTarget(null); develop.render(R); if (overlay.children.length) { R.autoClear = false; R.render(overlay, camera); R.autoClear = true; }
     },
   };
 }

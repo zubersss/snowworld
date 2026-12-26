@@ -4,13 +4,14 @@ import { len } from '../len.js';
 import * as THREE from 'three/webgpu';
 import { Fn, int, vec2, vec3, vec4, float, attribute, texture, mix, max, min, positionGeometry, normalGeometry, uv, cameraPosition, normalize, smoothstep, abs, clamp, sin, cos, dot, cross, time, select, varying, floor, fract, atan, round, sign, dFdx, dFdy, fwidth, Discard, frontFacing, positionWorld, step, length, uniform as own } from 'three/tsl';
 import { uniform } from '../shared.js';
+import { createBundle } from './bundle.js';
 
 const F = Infinity;
 // kind -> [mesh file, name with {p} part and {l} level, texture, sink, level distances, reach in metres, casts a shadow, roomy radius, height]
 const tree = (n, t, r, h) => ({ file: n, name: n + '_{p}{l}', tex: t, sink: .25, steps: [6, 28, 56, 110], cast: true, r, h, parts: ['wood', 'leaf'] });
 const small = (file, name, tex, steps, o) => ({ file, name, tex, sink: .02, steps, cast: false, r: .8, h: 1, parts: [''], ...o });
 const KINDS = {
-  hero: { ...tree('hero', 'hero', 10, 15), steps: [10, 44, 110, F] }, oak: tree('oak', 'oak', 8, 11), ash: tree('ash', 'ash', 8, 16), maple: tree('maple', 'maple', 9, 16), fir: { ...tree('fir', 'fir', 5, 18), steps: [9, 28, 66, 110] }, fir2: { ...tree('fir2', 'fir', 4, 12), steps: [8, 26, 62, 110] },
+  hero: { ...tree('hero', 'hero', 10, 15), steps: [10, 34, 90, F] }, oak: tree('oak', 'oak', 8, 11), ash: tree('ash', 'ash', 8, 16), maple: tree('maple', 'maple', 9, 16), fir: { ...tree('fir', 'fir', 5, 18), steps: [9, 28, 66, 110] }, fir2: { ...tree('fir2', 'fir', 4, 12), steps: [8, 26, 62, 110] },
   ...Object.fromEntries(['a', 'b', 'c'].map(v => ['bush_' + v, { file: 'bush', name: `bush_${v}_{p}{l}`, tex: null, sink: .03, steps: [9, 20, 48, 170], cast: true, r: 1.6, h: 2.4, parts: ['wood', 'leaf'] }])),
   ...Object.fromEntries(['a', 'b'].map(v => ['fern_' + v, small('fern', `fern_${v}{l}`, 'fern', [7, 15, 30, 60], { cast: true, thin: .5 })])),
   ...Object.fromEntries([0, 1, 2].map(v => ['litter' + v, small('litter', `litter${v}_{l}`, 'leaf', [13, 22, 34, 52], { sink: 0, flat: true, thin: .25 })])),
@@ -18,7 +19,7 @@ const KINDS = {
   ...Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map(v => ['rockB' + v, small('stones', `rockB${v}_{l}`, 'rockB', [15, 34, 80, 190], { cast: true, sink: .05, r: 1.6, h: 1.5, stone: true })])),
   ...Object.fromEntries([0, 1, 2].map(v => ['stick' + v, small('deadwood', `stick${v}_{l}`, 'stick', [7, 16, 32, 60], { cast: true, stone: true })])),
   root0: small('deadwood', 'root0_{l}', 'root', [10, 24, 60, 190], { cast: true, stone: true, sink: .05, r: 2 }), root1: small('deadwood', 'root1_{l}', 'root', [10, 24, 60, 190], { cast: true, stone: true, sink: .05, r: 2 }),
-  ...Object.fromEntries([0, 1].map(v => ['shrub' + v, small('shrub', `shrub${v}_{l}`, 'ash', [16, 34, 70, 140], { cast: true, red: true, r: 1.6, h: 2.2 })])),
+  ...Object.fromEntries([0, 1].map(v => ['shrub' + v, small('shrub', `shrub${v}_{l}`, 'ash', [8, 20, 48, 140], { cast: true, red: true, r: 1.6, h: 2.2 })])),
   idol: small('relics', 'idol_{l}', 'idol', [14, 34, 90, F], { cast: true, stone: true, sink: .3, r: .6, h: 2.8 }), raven: small('relics', 'raven_{l}', 'raven', [9, 26, 60, 200], { cast: true, stone: true, bare: true, sink: 0, r: .5, h: .6 }),
   post: small('lamps', 'post_{l}', 'stick', [9, 24, 60, 170], { cast: true, stone: true, sink: 0, r: .8, h: 2.6 }), lantern: small('lamps', 'lantern_{l}', 'lantern', [7, 18, 46, 260], { stone: true, bare: 1, sink: 0, r: .5, h: .6, lamp: 1 }), pit: small('lamps', 'pit_{l}', 'pit', [9, 24, 60, 170], { stone: true, sink: 0, r: 1, h: .5 }), burnt: small('lamps', 'burnt_{l}', 'stick', [8, 20, 50, 120], { stone: true, bare: 1, sink: 0, r: .6, h: .5, lamp: 2 }),
   stump: small('deadwood', 'stump0_{l}', 'stump', [10, 24, 60, 190], { cast: true, stone: true, sink: .05, r: 2 }),
@@ -40,7 +41,7 @@ export async function createThings(g, scene, sky, light, ground, gusts, weather)
   }
   const files = [...new Set(Object.values(KINDS).map(k => k.file).concat('houses'))], M = Object.fromEntries(await Promise.all(files.map(async f => [f, await g.mesh(f)]))), texOf = {};
   await Promise.all([...new Set(Object.values(KINDS).map(k => k.tex).filter(Boolean).concat('leaf', 'house', 'needles', 'lace'))].map(async t => { const n = !['leaf', 'needles', 'lace', 'house', 'tussock', 'tuft', 'fern'].includes(t); texOf[t] = [await g.tex(['leaf', 'needles', 'lace'].includes(t) ? t : t + '_a', { srgb: true }), n ? await g.tex(t + '_n') : null]; }));
-  const u = { wind: uniform(1), lamps: uniform(1), lace: uniform(.15), bare: uniform(.3), pale: uniform(0), hair: uniform(.42), lod: 1, man: uniform(new THREE.Vector4(1e6, 0, 0, .7)) }, stuck = uniform(.62);   // stuck: snow the wind has pressed against the stems
+  const u = { wind: uniform(1), lamps: uniform(1), lace: uniform(.15), bare: uniform(.3), pale: uniform(0), hair: uniform(.42), lod: 1, budget: 600e3, man: uniform(new THREE.Vector4(1e6, 0, 0, .7)) }, stuck = uniform(.62);   // stuck: snow the wind has pressed against the stems
 
   // --- shared vertex work --------------------------------------------------------------------------
   const iA = attribute('spot', 'vec4'), iB = attribute('look', 'vec4');
@@ -96,8 +97,8 @@ export async function createThings(g, scene, sky, light, ground, gusts, weather)
   // --- lists ---------------------------------------------------------------------------------------
   const lists = [], fits = new Map(), fitOf = o => { if (!fits.has(o)) { const e = o.userData.world.elements; fits.set(o, new THREE.Vector4(e[12], e[13], e[14], e[0])); } return fits.get(o); };
   const slot = cap => { const s = { a: new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4), b: new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4), n: 0, meshes: [] }; s.a.setUsage(THREE.DynamicDrawUsage); s.b.setUsage(THREE.DynamicDrawUsage); return s; };
-  const attach = (s, src, mat, to, order) => { const e = new THREE.InstancedBufferGeometry(); e.setIndex(src.geometry.index); for (const n of ['position', 'normal', 'uv', 'color']) if (src.geometry.attributes[n]) e.setAttribute(n, src.geometry.attributes[n]); e.setAttribute('spot', s.a); e.setAttribute('look', s.b); e.instanceCount = 0; const o = new THREE.Mesh(e, mat); o.frustumCulled = false; o.matrixAutoUpdate = false; o.renderOrder = order; o.visible = false; o.userData.fit = fitOf(src); to.add(o); s.meshes.push(o); return o; };
-  let order = 0;
+  const many = g.gpu ? createBundle(g, scene, 420) : null, shades = g.gpu ? createBundle(g, light.shadow.casters, 420) : null;
+  const attach = (s, src, mat, to, order) => { const e = new THREE.InstancedBufferGeometry(); e.setIndex(src.geometry.index); for (const n of ['position', 'normal', 'uv', 'color']) if (src.geometry.attributes[n]) e.setAttribute(n, src.geometry.attributes[n]); e.setAttribute('spot', s.a); e.setAttribute('look', s.b); e.instanceCount = 0; const o = new THREE.Mesh(e, mat); o.frustumCulled = false; o.matrixAutoUpdate = false; o.renderOrder = order; o.visible = false; o.userData.fit = fitOf(src); const b = to === scene ? many : shades; if (b) { s.bundle = b; (s.rows ??= []).push(b.add(o)); } else to.add(o); s.meshes.push(o); return o; };
   for (const [kind, k] of Object.entries(KINDS)) {
     const at = place.items[kind]; if (!at) continue; const [from, n] = at, L = { kind, k, from, n, level: [], shade: [] };
     for (let l = 0; l < 4; l++) {
@@ -156,15 +157,15 @@ export async function createThings(g, scene, sky, light, ground, gusts, weather)
 
   // --- choosing what to draw -------------------------------------------------------------------------
   let hidden = []; const hide = v => { hidden = v; for (const o of [out.leavesInAir, out.motes, out.smoke, out.mist, out.eyes]) if (o) o.visible = !v.includes('air'); };
-  const planes = new THREE.Frustum(), PM = new THREE.Matrix4(), wideCam = new THREE.PerspectiveCamera(), ball = new THREE.Sphere(), lastP = new THREE.Vector3(1e9, 0, 0), lastD = new THREE.Vector3(), D = new THREE.Vector3(); let lastLod = 0;
+  const planes = new THREE.Frustum(), PM = new THREE.Matrix4(), wideCam = new THREE.PerspectiveCamera(), ball = new THREE.Sphere(), lastP = new THREE.Vector3(1e9, 0, 0), lastD = new THREE.Vector3(), D = new THREE.Vector3(); let lastLod = 0, fit1 = 1;      // fit1: how far the detail is drawn in when a view holds more triangles than the chip should be given
   const put = (s, i, sink) => { const j = i * 6, n = s.n++ * 4, a = s.a.array, b = s.b.array; a[n] = S[j]; a[n + 1] = S[j + 1] - sink * S[j + 4]; a[n + 2] = S[j + 2]; a[n + 3] = S[j + 3]; b[n] = S[j + 4]; b[n + 1] = S[j + 5]; };
-  const flush = s => { for (const o of s.meshes) { o.visible = s.n > 0; o.geometry.instanceCount = s.n; } if (s.n) for (const t of [s.a, s.b]) { t.clearUpdateRanges(); t.addUpdateRange(0, s.n * 4); t.needsUpdate = true; } };
+  const flush = s => { if (s.bundle) { for (const i of s.rows) s.bundle.set(i, s.n); s.bundle.fill(s.a, s.n * 4); s.bundle.fill(s.b, s.n * 4); return; } for (const o of s.meshes) { o.visible = s.n > 0; o.geometry.instanceCount = s.n; } if (s.n) for (const t of [s.a, s.b]) { t.clearUpdateRanges(); t.addUpdateRange(0, s.n * 4); t.needsUpdate = true; } };
   function choose(camera, force = false) {
-    camera.getWorldDirection(D); const p = camera.position; if (!force && lastLod === u.lod && p.distanceToSquared(lastP) < .36 && D.dot(lastD) > .9994) return false; lastP.copy(p); lastD.copy(D); lastLod = u.lod;
+    camera.getWorldDirection(D); const p = camera.position; if (!force && lastLod === u.lod && p.distanceToSquared(lastP) < .36 && D.dot(lastD) > .9994) { many?.sync(); return false; } lastP.copy(p); lastD.copy(D); lastLod = u.lod;
     wideCam.copy(camera, false); wideCam.clearViewOffset(); wideCam.fov = camera.fov + 6; wideCam.updateProjectionMatrix(); wideCam.updateMatrixWorld(true); planes.setFromProjectionMatrix(PM.multiplyMatrices(wideCam.projectionMatrix, wideCam.matrixWorldInverse), wideCam.coordinateSystem);
     const s = pics.s; s.n = 0;
     for (const L of lists) {
-      for (const v of L.level) v.n = 0; if (hidden.some(h => L.kind.startsWith(h))) { L.level.forEach(flush); continue; } const { k } = L, z = u.lod, d0 = k.steps.map(x => x * z), isTree = LAYER.indexOf(L.kind), P = isTree >= 0 ? pictures[L.kind] : null;
+      for (const v of L.level) v.n = 0; if (hidden.some(h => L.kind.startsWith(h))) { L.level.forEach(flush); continue; } const { k } = L, z = u.lod * fit1, d0 = k.steps.map(x => x * z), isTree = LAYER.indexOf(L.kind), P = isTree >= 0 ? pictures[L.kind] : null;
       for (let i = L.from; i < L.from + L.n; i++) {
         const j = i * 6, x = S[j], y = S[j + 1], zz = S[j + 2], sc = S[j + 4], d = len(x - p.x, y - p.y, zz - p.z) / (P && sc < 1 ? Math.sqrt(sc) : 1) - (P ? 3 : 0); if (!P && d > d0[3]) continue;
         ball.center.set(x, y + k.h * sc * .5, zz); ball.radius = Math.max(k.r, k.h * .5) * sc * 1.1; if (!planes.intersectsSphere(ball)) continue;
@@ -176,7 +177,7 @@ export async function createThings(g, scene, sky, light, ground, gusts, weather)
     for (let v = 0; v < 4; v++) { const [f, c] = place.items['grove' + v] ?? [0, 0]; for (let i = f; i < f + c; i++) { const j = i * 6, sc = S[j + 4]; ball.center.set(S[j], S[j + 1] + 10, S[j + 2]); ball.radius = 26 * sc; if (!planes.intersectsSphere(ball)) continue; const n = s.n++ * 4, a = s.a.array, b = s.b.array; a[n] = S[j]; a[n + 1] = S[j + 1] - 1; a[n + 2] = S[j + 2]; a[n + 3] = 0; b[n] = 25 * sc; b[n + 1] = 25 * sc; b[n + 2] = (5 + Math.floor(S[j + 5] * 2.999)) * 8 + v * 2; b[n + 3] = S[j + 5]; } }
     if (hidden.includes('pictures')) s.n = 0; flush(s);
     for (const h of houses) { const d = h.at.distanceTo(p), l = d < 30 * u.lod ? 0 : d < 75 * u.lod ? 1 : d < 210 * u.lod ? 2 : 3; h.group.forEach((o, i) => { o.visible = i === l; }); }
-    return true;
+    if (many) { many.sync(); fit1 = Math.min(1, Math.max(.45, fit1 * (1 + .5 * (Math.sqrt(u.budget / Math.max(many.tris, 1)) - 1)))); } return true;
   }
   const V3 = new THREE.Vector3();
   const P0 = L => LAYER.includes(L.kind);
@@ -184,6 +185,7 @@ export async function createThings(g, scene, sky, light, ground, gusts, weather)
     const { cam, half } = light.shadow; for (const L of lists) { if (!L.k.cast) continue; const { k } = L; for (const v of L.shade) v.n = 0;
       for (let i = L.from; i < L.from + L.n; i++) { const j = i * 6, sc = S[j + 4], r = Math.max(k.r, k.h * .5) * sc; V3.set(S[j], S[j + 1] + k.h * sc * .5, S[j + 2]).applyMatrix4(cam.matrixWorldInverse); if (Math.abs(V3.x) > half + r || Math.abs(V3.y) > half + r || V3.z > -90) continue; const d = len(S[j] - p.x, S[j + 2] - p.z), t = k.steps; if (k.h < 1.2 && d > t[2]) continue; put(L.shade[L.kind === 'hero' ? 1 : d < (P0(L) ? 13 : t[0] * 1.2) ? 1 : d < (P0(L) ? 60 : t[1] * 1.8) ? 2 : 3], i, k.sink); }
       L.shade.forEach(flush); }
+    shades?.sync();
   }
-  return Object.assign(out, { u, lists, pics, houses, place, choose, chooseCasters, hide, mirrorCards, crowns, spots: S, texOf });
+  return Object.assign(out, { u, many, shades, lists, pics, houses, place, choose, chooseCasters, hide, mirrorCards, crowns, spots: S, texOf });
 }

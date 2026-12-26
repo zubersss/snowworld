@@ -42,7 +42,7 @@ export function createLamps(noise, gpu) {
     lit(o) { const l = { size: .15, restless: .3, k: 1, always: true, seed: Math.random() * 99, ...o }; l.out = () => live.delete(l); live.add(l); return l; },
     update(dt, eye, night) {
       t += dt; const want = Math.max(0, Math.min(1, (night - .12) / .3)); S.level = want * want * (3 - 2 * want); const L = [];
-      for (const o of fixed) { const k = o.k * (o.always ? 1 : S.level); if (k < .01) continue; const d = len(o.x - eye.x, o.y - eye.y, o.z - eye.z); if (d > 95) continue; L.push([o, k * Math.min(1, (95 - d) / 25), (o.r + o.g + o.b) * o.reach * k / (16 + d * d)]); }
+      for (const o of fixed) { const k = o.k * (o.always ? 1 : S.level); if (k < .01) continue; const d = len(o.x - eye.x, o.y - eye.y, o.z - eye.z); if (d > 240) continue; L.push([o, k * Math.min(1, (240 - d) / 40), (o.r + o.g + o.b) * o.reach * k / (16 + d * d)]); }
       for (const o of live) if (o.k > .005) { const d = len(o.x - eye.x, o.y - eye.y, o.z - eye.z); L.push([o, o.k, (o.r + o.g + o.b) * o.reach * o.k * 3 / (16 + d * d)]); }
       L.sort((a, b) => b[2] - a[2]); const cut = L[LAMPS]?.[2] ?? 0, n = Math.min(L.length, LAMPS); let fresh = false;
       for (let i = 0; i < n; i++) { const [o, k, s] = L[i], w = o.seed, f = o.restless, q = k * Math.min(1, cut ? (s - cut) / cut * 2.5 : 1) * (1 + f * (.16 * Math.sin(t * 11.3 + w) + .12 * Math.sin(t * 17.9 + w * 1.7) + .10 * Math.sin(t * 29 + w * 2.3) - .06)), j = f * .05, X = o.x + j * Math.sin(t * 7.1 + w), Y = o.y + j * Math.sin(t * 9.3 + w * 2), Z = o.z + j * Math.cos(t * 8.2 + w); pos.array[i].set(X, Y, Z, o.reach); col.array[i].set(o.r * q, o.g * q, o.b * q, o.size); if (o.aim) aim.array[i].set(...o.aim); else aim.array[i].w = 0; look(o, i, X, Y, Z); fresh = true; }
