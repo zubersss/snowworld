@@ -10,7 +10,7 @@
 | **Space** (`bend.js`, `world/warp.js`) | Bend: the land ahead is drawn nearer while he holds; he walks it in fewer steps; it lets go once he is through | Stretch: more ground between him and them; *Snap* | Move: takes a tree, a stone or a bush, with its snow, and sets it down elsewhere |
 | **Time** | Stop | Rewind (also puts back what he moved) | Slow; *Borrow* |
 | **Storm** | Lightning | Thundercloud; *Call down* | Ball lightning; *Loose* |
-| **Blade** | Dash | Long cut; *Sheath* | Whirl cut |
+| **Blade** | Dash | Long cut; *Sheath*. Held for more than a third of its time it goes through a trunk, through two when held to the end (`world/felled.js`): the tree falls the way the cut ran, on whoever stands there | Whirl cut |
 
 What follows is the older brief and how it was built. Where the two differ, the table above holds.
 
