@@ -10,7 +10,7 @@ const ss = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); retur
 /** how far a place is drawn along the line, and up or down */
 const drawnTo = Fn(([p]) => {
   const d = p.xz.sub(A.xy), s = dot(d, A.zw).toVar(), q = abs(d.x.mul(A.w).sub(d.y.mul(A.z))), wide = B.w.add(s.max(0).mul(.55)), w = smoothstep(wide.mul(2.1), wide, q).toVar(), t = smoothstep(B.x, B.y, s).toVar(), go = B.z.mul(t).mul(w).toVar();
-  return vec3(A.z.mul(go), t.mul(t.oneMinus()).mul(4).mul(B.z).mul(-.075).mul(w), A.w.mul(go));      // a bend heaves the ground up like a rug pushed together; a stretch lets it sag
+  return vec3(A.z.mul(go), t.mul(t.oneMinus()).mul(4).mul(B.z).mul(-.10).mul(w), A.w.mul(go));      // a bend heaves the ground up like a rug pushed together; a stretch lets it sag
 });
 { const plain = THREE.NodeMaterial.prototype.setupModelViewProjection; THREE.NodeMaterial.prototype.setupModelViewProjection = function (builder) {
   if (this.still || this.isSpriteNodeMaterial) return plain.call(this, builder);
@@ -20,7 +20,7 @@ const drawnTo = Fn(([p]) => {
 /** where something is seen, for whoever asks what stands before it */
 export const bentPlace = p => p.add(Fn(() => { const o = vec3(0).toVar(); If(on.greaterThan(.5), () => { o.assign(drawnTo(p).sub(C.xyz)); }); return o; })());
 
-const at = (x, z, o) => { const a = A.value, b = B.value, X = x - a.x, Z = z - a.y, s = X * a.z + Z * a.w, q = Math.abs(X * a.w - Z * a.z), wide = b.w + Math.max(0, s) * .55, w = 1 - ss(wide, wide * 2.1, q), t = ss(b.x, b.y, s); o[0] = b.z * t * w; o[1] = t * (1 - t) * 4 * b.z * -.075 * w; const u = Math.max(0, Math.min(1, (s - b.x) / (b.y - b.x))); o[2] = 6 * u * (1 - u) / (b.y - b.x) * b.z * w; o[3] = s; return o; }, tmp = [0, 0, 0, 0];
+const at = (x, z, o) => { const a = A.value, b = B.value, X = x - a.x, Z = z - a.y, s = X * a.z + Z * a.w, q = Math.abs(X * a.w - Z * a.z), wide = b.w + Math.max(0, s) * .55, w = 1 - ss(wide, wide * 2.1, q), t = ss(b.x, b.y, s); o[0] = b.z * t * w; o[1] = t * (1 - t) * 4 * b.z * -.10 * w; const u = Math.max(0, Math.min(1, (s - b.x) / (b.y - b.x))); o[2] = 6 * u * (1 - u) / (b.y - b.x) * b.z * w; o[3] = s; return o; }, tmp = [0, 0, 0, 0];
 export const warp = {
   /** the bend that is there now, or null: x, z where it begins; dx, dz; from, to; much (metres; less than nothing draws it nearer); wide */
   now: null,

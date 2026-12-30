@@ -181,7 +181,7 @@ export async function createThings(g, scene, sky, light, ground, gusts, weather)
   // the pictures of far trees are drawn nearest first, so that what they hide costs nothing
   const MOST = pics.s.a.count, BINS = 1024, binOf = new Uint16Array(MOST), bins = new Uint32Array(BINS + 1), copyA = new Float32Array(MOST * 4), copyB = new Float32Array(MOST * 4);
   const inOrder = p => { const { s } = pics, n = s.n, a = s.a.array, b = s.b.array; bins.fill(0); for (let i = 0; i < n; i++) { const d = len(a[i * 4] - p.x, a[i * 4 + 2] - p.z); bins[(binOf[i] = Math.min(BINS - 1, Math.log2(d + 8) * 128 - 384 | 0)) + 1]++; } for (let i = 0; i < BINS; i++) bins[i + 1] += bins[i]; copyA.set(a.subarray(0, n * 4)); copyB.set(b.subarray(0, n * 4)); for (let i = 0; i < n; i++) { const to = bins[binOf[i]]++, k = to * 4, j = i * 4; for (let c = 0; c < 4; c++) { a[k + c] = copyA[j + c]; b[k + c] = copyB[j + c]; } } };
-  let hidden = []; const hide = v => { hidden = v; for (const o of [out.leavesInAir, out.motes, out.smoke, out.mist, out.eyes]) if (o) o.visible = !v.includes('air'); };
+  const wait = [[], [], [], []]; let hidden = []; const hide = v => { hidden = v; for (const o of [out.leavesInAir, out.motes, out.smoke, out.mist, out.eyes]) if (o) o.visible = !v.includes('air'); };
   const planes = new THREE.Frustum(), PM = new THREE.Matrix4(), wideCam = new THREE.PerspectiveCamera(), ball = new THREE.Sphere(), lastP = new THREE.Vector3(1e9, 0, 0), lastD = new THREE.Vector3(), D = new THREE.Vector3(); let lastLod = 0, fit1 = 1;      // fit1: how far the detail is drawn in when a view holds more triangles than the chip should be given
   const put = (s, i, sink) => { const j = i * 6, n = s.n++ * 4, a = s.a.array, b = s.b.array; a[n] = S[j]; a[n + 1] = S[j + 1] - sink * S[j + 4]; a[n + 2] = S[j + 2]; a[n + 3] = S[j + 3]; b[n] = S[j + 4]; b[n + 1] = S[j + 5]; b[n + 2] = burnt[i]; b[n + 3] = bared[i]; };
   const flush = s => { if (s.bundle) { for (const i of s.rows) s.bundle.set(i, s.n); s.bundle.fill(s.a, s.n * 4); s.bundle.fill(s.b, s.n * 4); return; } for (const o of s.meshes) { o.visible = s.n > 0; o.geometry.instanceCount = s.n; } if (s.n) for (const t of [s.a, s.b]) { t.clearUpdateRanges(); t.addUpdateRange(0, s.n * 4); t.needsUpdate = true; } };
@@ -194,10 +194,11 @@ export async function createThings(g, scene, sky, light, ground, gusts, weather)
       for (let i = L.from; i < L.from + L.n; i++) {
         const j = i * 6, x = S[j], y = S[j + 1], zz = S[j + 2], sc = S[j + 4], d = len(x - p.x, y - p.y, zz - p.z) / (P && sc < 1 ? Math.sqrt(sc) : 1) - (P ? 3 : 0); if (!P && d > d0[3]) continue;
         ball.center.set(x, y + k.h * sc * .5, zz); ball.radius = Math.max(k.r, k.h * .5) * sc * 1.1; if (!planes.intersectsSphere(ball)) continue;
-        if (d < d0[3]) put(L.level[d < d0[0] ? 0 : d < d0[1] ? 1 : d < d0[2] ? 2 : 3], i, k.sink);
+        if (d < d0[3]) { const l = d < d0[0] ? 0 : d < d0[1] ? 1 : d < d0[2] ? 2 : 3; if (k.parts.length > 1) { const w = wait[l]; let q = w.length; while (q && w[q - 1].d > d) q--; w.splice(q, 0, { i, d }); } else put(L.level[l], i, k.sink); }
         // before a tree becomes a picture, the picture has already faded in where it stands
         if (P && d > d0[3] * .9) { const n = s.n++ * 4, a = s.a.array, b = s.b.array, h = P.half * sc; a[n] = x; a[n + 1] = y; a[n + 2] = zz; a[n + 3] = S[j + 3]; b[n] = h; b[n + 1] = h * 2; b[n + 2] = isTree * 8 + .9 * Math.min(1, (d / d0[3] - .9) * 10); b[n + 3] = S[j + 5]; }
       }
+      if (k.parts.length > 1) for (let l = 0; l < 4; l++) { for (const w of wait[l]) put(L.level[l], w.i, k.sink); wait[l].length = 0; }      // nearest first: the chip skips the boughs that others already hide
       L.level.forEach(flush);
     }
     for (let v = 0; v < 4; v++) { const [f, c] = place.items['grove' + v] ?? [0, 0]; for (let i = f; i < f + c; i++) { const j = i * 6, sc = S[j + 4]; if ((S[j] - p.x) * D.x + (S[j + 2] - p.z) * D.z < -40) continue; ball.center.set(S[j], S[j + 1] + 10, S[j + 2]); ball.radius = 26 * sc; if (!planes.intersectsSphere(ball)) continue; const n = s.n++ * 4, a = s.a.array, b = s.b.array; a[n] = S[j]; a[n + 1] = S[j + 1] - 2.6; a[n + 2] = S[j + 2]; a[n + 3] = 0; b[n] = 25 * sc; b[n + 1] = 25 * sc; b[n + 2] = (5 + Math.floor(S[j + 5] * 2.999)) * 8 + v * 2; b[n + 3] = S[j + 5]; } }

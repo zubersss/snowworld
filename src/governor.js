@@ -4,7 +4,8 @@
 // (How long a frame waits in the queue says nothing on a phone: it reads 37 ms while every frame is on time.)
 // The only limit is the chip. 30 frames a second is the floor; once the picture is as sharp as the eye can tell, what the chip has left goes into a faster beat, and then into both.
 // [picture size (of the full 1080 lines), detail distance, size of the finished picture, frames a second]. The best comes first.
-const LOW = [[.64, .85, 1, 30], [.58, .8, 1, 30], [.53, .75, 1, 30], [.48, .7, .92, 30], [.44, .65, .86, 30], [.40, .6, .80, 30], [.36, .55, .74, 30], [.32, .5, .68, 30], [.28, .45, .62, 30]];
+// Detail distance stays high all the way down: a tree drawn from too few boughs looks torn at any picture size, and on the phone sixty thousand more triangles cost less than a tenth more picture.
+const LOW = [[.64, .88, 1, 30], [.58, .86, 1, 30], [.53, .84, 1, 30], [.48, .82, 1, 30], [.44, .80, .96, 30], [.40, .77, .92, 30], [.36, .74, .88, 30], [.32, .70, .82, 30], [.28, .64, .76, 30]];
 const TOP = [[1, 1.1, 1, 60], [.84, 1, 1, 60], [.70, .9, 1, 60]];
 /** A beat has to fall on the screen's own: 40 a second fits a screen of 120, not one of 60. There the sizes go on growing at 30 instead. */
 export const ladder = quick => [...TOP, ...(quick ? [[.84, 1, 1, 40], [.77, .95, 1, 40], [.70, .9, 1, 40], [.64, .85, 1, 40], [.58, .8, 1, 40]] : [[1, 1.1, 1, 30], [.92, 1.05, 1, 30], [.84, 1, 1, 30], [.77, .95, 1, 30], [.70, .9, 1, 30]]), ...LOW];
