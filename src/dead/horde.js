@@ -5,13 +5,14 @@ import { len } from '../len.js';
 import { wrap, smooth, between, blend } from '../magus/quat.js';
 import { createRig, createFigure, HANDS } from './poser.js';
 import { ROWS } from './skins.js';
+import { warp } from '../world/warp.js';
 
 const R = Math.random, pick = a => a[Math.floor(R() * a.length)], range = (a, b) => a + R() * (b - a), WALKER = 0, HUSK = 1, WRAITH = 2, RUNNER = 3; 
 export const KINDS = ['walker', 'husk', 'wraith', 'runner'];
 const LIES = new Set(['rise', 'rise2', 'rise_back', 'fall_face', 'fall_back', 'crawl', 'dive']);      // no feet to plant in these
 const BLOWS = { claw_r: { clip: 'claw_r', rate: 1.3, hit: .76, reach: 1.75, hurt: .15, over: .22 }, claw_l: { clip: 'claw_l', rate: 1.3, hit: .70, reach: 1.75, hurt: .15, over: .22 }, slam: { clip: 'slam', rate: 1.1, hit: .76, reach: 1.7, hurt: .25, over: .25 } };
 export function createHorde({ skins, lib, ground, solids, weather, gusts, water, powers, powder, marks, sound, fx, camera, hours, film, light, flames, blaze, loose }) {
-  const rigs = skins.info.map(i => createRig(i.skeleton.bones)), H = ground.height, noise = powers.noise, wind = powers.by.wind, sea = powers.by.water, fire = powers.by.fire, grav = powers.by.gravity, by = powers.by, space = by.space, zones = powers.zones, kit = powers.kit, pull = [0, 0, 0, 1, 0, null, 0, null], LEVEL = .06, free = Array.from({ length: ROWS }, (_, i) => ROWS - 1 - i), all = [], air = [0, 0], lies = [0, 0, 0, 0, 0], waft = [0, 0, 0];
+  const rigs = skins.info.map(i => createRig(i.skeleton.bones)), H = ground.height, noise = powers.noise, wind = powers.by.wind, sea = powers.by.water, fire = powers.by.fire, grav = powers.by.gravity, by = powers.by, space = by.space, zones = powers.zones, kit = powers.kit, pull = [0, 0, 0, 1, 0, null, 0, null], LEVEL = .06, free = Array.from({ length: ROWS }, (_, i) => ROWS - 1 - i), all = [], air = [0, 0], lies = [0, 0, 0, 0, 0], waft = [0, 0, 0], bent = [0, 0];
   const S = { list: all, on: false, alarm: 0, t: 0, most: 10, quiet: 0, tally: 0, fate: null, him: null, day: 0 }; let think = 0, wait = 6, wave = 0;
   const say = (b, what) => { const f = b.fig, dx = f.x - camera.position.x, dz = f.z - camera.position.z, d = len(dx, dz) || 1, m = camera.matrixWorld.elements; sound.dead?.(b.kind, what, (dx * m[0] + dz * m[2]) / d, d, b.fig.seed, inView(b)); };
   /** Can he see it now: before the camera, not too deep in the mist, nothing in between. */
@@ -94,7 +95,7 @@ export function createHorde({ skins, lib, ground, solids, weather, gusts, water,
     const c = sea.falling; if (c && c.k > .4 && b.state !== 'thrown' && len(x - c.x, z - c.z) < Math.max(.9, c.r * 2)) { b.pour = (b.pour ?? 0) + dt; b.wet = Math.min(1, b.wet + dt); if (b.pour > .5) { b.pour = 0; shove(b, range(-1, 1) * 2, range(-1, 1) * 2, 1.1, .16, .5); } }
     const d = deep(x, z); if (d > .35) { b.wet = 1; const v = water.flowAt(x, z); f.x += v[0] * dt * Math.min(1, d) * (b.state === 'thrown' || b.state === 'down' ? .8 : .3); f.z += v[1] * dt * Math.min(1, d) * (b.state === 'thrown' || b.state === 'down' ? .8 : .3); } else b.wet = Math.max(0, b.wet - dt / 14);
   }
-  const step = (b, dx, dz) => { const f = b.fig; if (b.state !== 'thrown') { if (b.root > 0) return .6; const k = zones.room(f.x, f.z); if (k < 1) { dx *= k; dz *= k; } } const [x, z] = solids.block(f.x, f.z, f.x + dx, f.z + dz), m = len(x - f.x, z - f.z), w = len(dx, dz); f.x = x; f.z = z; return w > 1e-5 ? m / w : 1; };
+  const step = (b, dx, dz) => { const f = b.fig; if (b.state !== 'thrown') { if (b.root > 0) return .6; const k = zones.room(f.x, f.z); if (k < 1) { dx *= k; dz *= k; } if (warp.now) [dx, dz] = warp.step(f.x, f.z, dx, dz, bent); } const [x, z] = solids.block(f.x, f.z, f.x + dx, f.z + dz), m = len(x - f.x, z - f.z), w = len(dx, dz); f.x = x; f.z = z; return w > 1e-5 ? m / w : 1; };
   /** turns the body and lets its feet carry it towards a place */
   function go(b, x, z, dt, quick = 1.6) {
     const f = b.fig, p = f.player; let a = Math.atan2(x - f.x, z - f.z); if (b.dodge > 0) { b.dodge -= dt; a += b.side * 1.15; } const d = wrap(a - f.yaw); b.turn += (Math.max(-1, Math.min(1, d * 1.8)) * quick - b.turn) * Math.min(1, dt * 5); f.yaw = wrap(f.yaw + b.turn * dt); const s = Math.sin(f.yaw), c = Math.cos(f.yaw), S1 = f.scale, k = step(b, (s * p.ahead + c * p.side) * S1, (c * p.ahead - s * p.side) * S1); if (k < .45 && p.ahead > .002) { b.stuck += dt; if (b.stuck > .35) { b.stuck = 0; b.dodge = range(.7, 1.8); if (R() < .4) b.side *= -1; } } else b.stuck = Math.max(0, b.stuck - dt); return d;

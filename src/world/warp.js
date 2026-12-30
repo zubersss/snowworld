@@ -2,7 +2,7 @@
 // or drawn out (a stretch), and whatever stands on it goes along: snow, trees, houses, the dead. Who walks there covers more or less ground with each step by exactly as much, so his eyes and his feet agree.
 // Every material of the valley is put on the screen by the same last step, so it is said once, here.
 import * as THREE from 'three/webgpu';
-import { Fn, vec2, vec3, vec4, If, dot, smoothstep, abs, length, positionLocal, modelWorldMatrix, cameraProjectionMatrix, cameraViewMatrix, positionView } from 'three/tsl';
+import { Fn, vec3, vec4, If, dot, smoothstep, abs, positionLocal, modelWorldMatrix, cameraProjectionMatrix, cameraViewMatrix, positionView } from 'three/tsl';
 import { uniform } from '../shared.js';
 
 const A = uniform(new THREE.Vector4(0, 0, 0, 1)), B = uniform(new THREE.Vector4(0, 1, 0, 6)), C = uniform(new THREE.Vector4(0, 0, 0, 0)), on = uniform(0);      // A: where it begins, which way. B: from, to (metres along it), how far it is drawn, how wide. C: how far he himself is drawn (x, y, z)
@@ -16,6 +16,9 @@ const drawnTo = Fn(([p]) => {
   if (this.still || this.isSpriteNodeMaterial) return plain.call(this, builder);
   return Fn(() => { const at = positionView.toVar(); If(on.greaterThan(.5), () => { const p = modelWorldMatrix.mul(positionLocal).xyz.toVar(); at.addAssign(cameraViewMatrix.mul(vec4(drawnTo(p).sub(C.xyz), 0)).xyz); }); return cameraProjectionMatrix.mul(vec4(at, 1)); })();
 }; }
+
+/** where something is seen, for whoever asks what stands before it */
+export const bentPlace = p => p.add(Fn(() => { const o = vec3(0).toVar(); If(on.greaterThan(.5), () => { o.assign(drawnTo(p).sub(C.xyz)); }); return o; })());
 
 const at = (x, z, o) => { const a = A.value, b = B.value, X = x - a.x, Z = z - a.y, s = X * a.z + Z * a.w, q = Math.abs(X * a.w - Z * a.z), wide = b.w + Math.max(0, s) * .55, w = 1 - ss(wide, wide * 2.1, q), t = ss(b.x, b.y, s); o[0] = b.z * t * w; o[1] = t * (1 - t) * 4 * b.z * -.075 * w; const u = Math.max(0, Math.min(1, (s - b.x) / (b.y - b.x))); o[2] = 6 * u * (1 - u) / (b.y - b.x) * b.z * w; o[3] = s; return o; }, tmp = [0, 0, 0, 0];
 export const warp = {
