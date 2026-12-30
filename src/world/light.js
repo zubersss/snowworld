@@ -1,6 +1,6 @@
 // The valley's light: one live sun with soft shadows close by, and Blender's baked light everywhere else.
 import * as THREE from 'three/webgpu';
-import { Fn, vec2, vec3, vec4, uv, float, int, texture, texture3D, mix, max, min, abs, dot, clamp, sqrt, smoothstep, normalize, sin, cos, select, exp, If } from 'three/tsl';
+import { Fn, vec2, vec3, vec4, uv, float, int, texture, texture3D, mix, max, min, abs, dot, clamp, sqrt, smoothstep, normalize, sin, cos, select, exp, If, step, ivec2 } from 'three/tsl';
 import { uniform, uniformArray, time } from '../shared.js';
 import { createLamps } from './lamps.js';
 
@@ -40,8 +40,10 @@ export async function createLight(g, sky, names = ['sunset', 'night']) {
   const live = Fn(([p, nl]) => {
     const c = u.shadowMat.mul(vec4(p.add(u.sunDir.mul(.02)), 1)).xyz.toVar(); c.z.subAssign(float(.00022).add(float(.0009).mul(float(1).sub(nl))));
     c.xy.addAssign(vec2(sin(time.mul(1.3).add(p.x.mul(.9)).add(p.z.mul(.4))), cos(time.mul(1.1).add(p.z.mul(.8)))).mul(.00016).mul(u.sway));          // sun flecks tremble with the leaves
-    const q = c.xy.mul(SIZE).toVar(), b = q.add(.5).floor().toVar(), f = q.add(.5).sub(b).toVar(), k = [f.mul(-2).add(3), f.mul(2).add(1)].map(x => x.toVar()), o = [f.negate().add(2).div(k[0]).sub(1.5), f.div(k[1]).add(.5)].map(x => x.toVar());
-    let sum = float(0); for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) sum = sum.add(look(vec3(b.add(vec2(o[i].x, o[j].y)).div(SIZE), c.z)).mul(k[i].x.mul(k[j].y))); return sum.div(16);
+    // On a phone the chip's own smooth look into a shadow picture is not to be had (three.js takes one hard point for it), and every edge came out as a stair of bars. So the points
+    // are read as they are and weighed here: three by three of them, sliding over four by four
+    const q = c.xy.mul(SIZE).sub(.5).toVar(), b = q.floor().toVar(), f = q.sub(b).toVar(), wx = [f.x.oneMinus(), 1, 1, f.x], wy = [f.y.oneMinus(), 1, 1, f.y], sum = float(0).toVar(), t = texture(depth);
+    for (let j = 0; j < 4; j++) { const row = float(0).toVar(); for (let i = 0; i < 4; i++) row.addAssign(step(c.z, t.load(ivec2(b.add(vec2(i - 1, j - 1)))).r).mul(wx[i])); sum.addAssign(row.mul(wy[j])); } return smoothstep(.04, .96, sum.div(9));
   });
   const inside = p => { const c = u.shadowMat.mul(vec4(p, 1)).xy.sub(.5).abs(); return float(1).sub(smoothstep(.43, .49, max(c.x, c.y))); };
   // --- a second, small and fine shadow picture that travels with the magus and is drawn every frame --------
