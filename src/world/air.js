@@ -36,7 +36,7 @@ export function createAir(g, scene, sky, light, things, leafSheet, film, ground,
     m.colorNode = Fn(() => {
       const q = uv().sub(.5).mul(2), s = vec2(uv().x.mul(wide).div(70).add(sd.mul(9)), uv().y.mul(.09).add(sd)), n = texture(ground.clouds, s.add(vec2(time.mul(.0022), 0))).level(4).g.add(texture(ground.clouds, s.mul(2.3).sub(vec2(time.mul(.0035), sd))).level(3).g).mul(2.2);
       const a = smoothstep(1, .1, abs(q.x)).mul(smoothstep(.95, -.6, q.y.add(n.sub(1).mul(.5)))).mul(smoothstep(.95, -.5, q.y.negate())).mul(smoothstep(.45, 1.25, n.sub(q.y.negate().mul(.45)))).mul(k);
-      return vec4(mix(sky.colour(p).mul(1.12), vec3(.62, .60, .70).mul(light.u.level.mul(light.u.level)), .35), a.mul(.55).mul(u.mist));
+      return vec4(mix(sky.colour(p).mul(1.12), vec3(.54, .63, .80).mul(light.u.level.mul(light.u.level)), .72), a.mul(.42).mul(u.mist));
     })();
     const o = new THREE.Mesh(e, m); o.frustumCulled = false; o.renderOrder = 93; scene.add(o); things.mist = o; }
   { // eyes: far back between the trunks, now and then, never when looked at for long
