@@ -26,7 +26,7 @@ export function createWaterPower(P) {
         up(c, a) { if (!gather) return 0; gather = null; const m = much(); sound.pour(0); hand(1, H); fx.splash(a.x + a.dx * 1.4, a.z + a.dz * 1.4, 1 + c, .5 + c); last = null; wave(a.x + a.dx * 1.6, a.z + a.dz * 1.6, a.dx, a.dz, a.size * (1 + c * .35), (.7 + c * 1.9) * m); use(.12 + .30 * c); buzz([40, 30, 90]); shake(.35 + c * .3); return 1 + c; }, off() { gather = null; sound.pour(0); } },
       { name: 'Rain', icon: 'rain', round: true, cost: .10, drain: .04, then: () => rain && rain.left > 1 && rain.t > .7 ? deluge : null, wide: (a, c) => 8 + a.size * (.4 + .6 * c), down(a) { rain = { x: a.x, z: a.z, r: 8 + a.size * .4, left: 8, k: 0, want: .55, t: 0, beat: 0 }; for (let i = 0; i < 26; i++) { const q = R() * 6.283; drop(a.x + Math.sin(q) * .5, floor(a.x, a.z) + 1.2, a.z + Math.cos(q) * .5, Math.sin(q) * 2, 9 + R() * 6, Math.cos(q) * 2, .03, 1); } sound.gulp(.3); noise.add(.3, a.x, a.z); return .8; }, hold(dt, c, a) { if (rain) { rain.r = 8 + a.size * (.4 + .6 * c); rain.left = 8 + c * 14; rain.want = .55 + .45 * c; } }, up() { return 0; } },
     ],
-    get waves() { return waves; }, bursts, get falling() { return fall; }, get rain() { return rain; }, get store() { return store; }, stop() { this.keys[0].up(); },
+    get waves() { return waves; }, bursts, get falling() { return fall; }, get rain() { return rain; }, get store() { return store; }, use, fill(v) { store = Math.min(1, store + v); }, drop, stop() { this.keys[0].up(); },
     gauge() { return { fill: store }; },
     /** what he has of it goes round him; it is taken from whatever is near */
     wear(on, dt, a) {
