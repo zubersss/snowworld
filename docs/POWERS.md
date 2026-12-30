@@ -1,5 +1,19 @@
 # The powers
 
+**As they are now** (the owner's wish of December 30: start the powers over with those of Verdigris, made weaker and fitted to this game). Seven are on the wheel. Fire, ice, mist, bloom and light are still in the code, because others lean on them, but not on the wheel.
+
+| | First button | Second | Third |
+|---|---|---|---|
+| **Wind** | Gust, or a road through the air | Whirlwind; *Scatter* | Burst |
+| **Water** (`river.js`, `wyrm.js`) | Dragon: called out of the river, or out of the snow round about, which really goes. It goes where he looks while the button is held, grows by what it drinks, strikes when he lets go and is gone within two seconds | Geyser | Undertow: a slow whirlpool; *Close* freezes it over them |
+| **Gravity** | Lift, and what falls falls hard | Throw | Weight: a round place whose weight he sets by looking up (nothing) or down (crushing); *Crush* |
+| **Space** (`bend.js`, `world/warp.js`) | Bend: the land ahead is drawn nearer while he holds; he walks it in fewer steps; it lets go once he is through | Stretch: more ground between him and them; *Snap* | Move: takes a tree, a stone or a bush, with its snow, and sets it down elsewhere |
+| **Time** | Stop | Rewind (also puts back what he moved) | Slow; *Borrow* |
+| **Storm** | Lightning | Thundercloud; *Call down* | Ball lightning; *Loose* |
+| **Blade** | Dash | Long cut; *Sheath* | Whirl cut |
+
+What follows is the older brief and how it was built. Where the two differ, the table above holds.
+
 The owner's brief for the powers, kept word for word. It replaces the earlier list of powers in the plan.
 The owner later dropped the powers numbered 13 to 23 (the other sword strikes and the combat spells) and kept flight, so what is below is what gets built.
 Later still the game became a survival run (see [GAME.md](GAME.md)) and nothing may carry him over the danger. That takes out, or cuts down:

@@ -1,6 +1,6 @@
 // What must not be lost when the graphics chip stops, a new version takes this one's place, or the phone closes the page: the run he is on, and the reason why it stopped.
 // It also sees to it that only one copy of the game holds the chip. Two at once take twice the memory, and on a phone the chip then stops for both.
-const NOW = 'magus-now', CAP = 'magus-cap', PLAIN = 'magus-plain', FRESH = 20 * 60e3;
+const NOW = 'magus-now', CAP = 'magus-cap', PLAIN = 'magus-plain', PACE = 'magus-pace', FRESH = 20 * 60e3;
 const get = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, put = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch { /* full or off */ } };
 
 /** build: which version this is. state(): the run as plain numbers, or null. yields(): another copy has started, let go of the chip. */
@@ -24,6 +24,8 @@ export function createKeeper({ build, state, yields }) {
     forget() { K.run = me.run = null; },
     /** How far the picture may climb: only a chip that stopped twice under the same version is held lower. */
     get top() { const c = get(CAP); return c?.build === build && c.n > 1 ? c.top : 0; }, fell(rung, last) { const c = get(CAP), n = c?.build === build ? c.n + 1 : 1; put(CAP, { build, n, top: Math.min(last, Math.max(rung + 2, c?.build === build ? c.top : 0)) }); },
+    /** The step of the picture's ladder this phone settled on when it was last played: the next time starts right there, not with a minute of late frames on the way down. */
+    get pace() { const v = get(PACE); return Number.isInteger(v) ? v : null; }, set pace(v) { put(PACE, v); },
     /** Waits until any other copy has let go of the chip. */
     async alone() {
       if (!self.BroadcastChannel) return; const ch = new BroadcastChannel('magus-valley'); let going = 0, gone = 0, done;

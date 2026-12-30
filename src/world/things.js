@@ -8,10 +8,10 @@ import { createBundle } from './bundle.js';
 
 const F = Infinity;
 // kind -> [mesh file, name with {p} part and {l} level, texture, sink, level distances, reach in metres, casts a shadow, roomy radius, height]
-const tree = (n, t, r, h) => ({ file: n, name: n + '_{p}{l}', tex: t, sink: .25, steps: [6, 28, 56, 110], cast: true, r, h, parts: ['wood', 'leaf'] });
+const tree = (n, t, r, h) => ({ file: n, name: n + '_{p}{l}', tex: t, sink: .25, steps: [7, 30, 60, 80], cast: true, r, h, parts: ['wood', 'leaf'] });
 const small = (file, name, tex, steps, o) => ({ file, name, tex, sink: .02, steps, cast: false, r: .8, h: 1, parts: [''], ...o });
 const KINDS = {
-  hero: { ...tree('hero', 'hero', 10, 15), steps: [10, 34, 90, F] }, oak: tree('oak', 'oak', 8, 11), ash: tree('ash', 'ash', 8, 16), maple: tree('maple', 'maple', 9, 16), fir: { ...tree('fir', 'fir', 5, 18), steps: [9, 28, 66, 110] }, fir2: { ...tree('fir2', 'fir', 4, 12), steps: [8, 26, 62, 110] },
+  hero: { ...tree('hero', 'hero', 10, 15), steps: [10, 34, 90, F] }, oak: tree('oak', 'oak', 8, 11), ash: tree('ash', 'ash', 8, 16), maple: tree('maple', 'maple', 9, 16), fir: { ...tree('fir', 'fir', 5, 18), steps: [10, 32, 60, 70] }, fir2: { ...tree('fir2', 'fir', 4, 12), steps: [9, 29, 56, 66] },
   ...Object.fromEntries(['a', 'b', 'c'].map(v => ['bush_' + v, { file: 'bush', name: `bush_${v}_{p}{l}`, tex: null, sink: .03, steps: [9, 20, 48, 170], cast: true, r: 1.6, h: 2.4, parts: ['wood', 'leaf'] }])),
   ...Object.fromEntries(['a', 'b'].map(v => ['fern_' + v, small('fern', `fern_${v}{l}`, 'fern', [7, 15, 30, 60], { cast: true, thin: .5 })])),
   ...Object.fromEntries([0, 1, 2].map(v => ['litter' + v, small('litter', `litter${v}_{l}`, 'leaf', [13, 22, 34, 52], { sink: 0, flat: true, thin: .25 })])),
