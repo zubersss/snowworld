@@ -16,6 +16,7 @@ import { createBend } from './bend.js';
 import { warp } from '../world/warp.js';
 import { createLight } from './suns.js';
 import { createCut } from './cut.js';
+import { createFelled } from '../world/felled.js';
 import { createKit } from './kit.js';
 import { createMeetings } from './meet.js';
 import { createNoise } from './noise.js';
@@ -29,7 +30,7 @@ const LATE = .26, either = (key, other) => { let begun = false; return { name: o
   down() { begun = false; return .2; }, hold(dt, c, a, t) { if (t < LATE) return; if (!begun) { begun = true; key.down?.(a); } key.hold?.(dt, c, a, t - LATE + .01); }, up(c, a, t) { if (!begun) return other.down(a) ?? 1; begun = false; return key.up?.(c, a, t) ?? 0; }, off(a) { if (begun) key.off ? key.off(a) : key.up?.(0, a, 0); begun = false; } }; };
 const FULL = 1.5, SMALL = 4, LARGE = 36, START = 12;       // seconds to gather everything; metres across
 export function createPowers(o) {
-  const { root, camera, ground, gusts, weather, sound, fx, water, marks, buzz, shake, light, sigils, strands, emblems } = o, noise = createNoise(weather, ground), zones = createZones(), flood = water.flood, world = { pace: 1, own: 1, goal: 1 }, kit = createKit({ ...o, LEVEL }), S = { ...o, flood, noise, zones, kit, world, LEVEL, THREE, tire: v => tire(v), wall: (x0, y, z0, x1, z1) => o.solids.clear(x0, y, z0, x1, y, z1) < .5 }, by = S.by = {}; S.either = either; S.crowdOf = () => S.crowd;
+  const { root, camera, ground, gusts, weather, sound, fx, water, marks, buzz, shake, light, sigils, strands, emblems } = o, noise = createNoise(weather, ground), zones = createZones(), flood = water.flood, world = { pace: 1, own: 1, goal: 1 }, kit = createKit({ ...o, LEVEL }), S = { ...o, flood, noise, zones, kit, world, LEVEL, THREE, tire: v => tire(v), wall: (x0, y, z0, x1, z1) => o.solids.clear(x0, y, z0, x1, y, z1) < .5 }, by = S.by = {}; S.felled = createFelled({ ...o, noise, buzz, shake, LEVEL }); S.either = either; S.crowdOf = () => S.crowd;
   const all = [createWind, createFire, createRiver, createIce, createStorm, createMist, createGravity, createBloom, createTime, createBend, createLight, createCut].map(f => { const p = f(S); return by[p.id] = p; }), list = ['wind', 'water', 'gravity', 'space', 'time', 'storm', 'cut'].map(id => by[id])      /* the powers that came over from Verdigris. The older ones (fire, ice, mist, bloom, light) are not on the wheel any more, but the valley still asks them things */, meet = createMeetings(S); light.made.day = by.light.day;
   let tired = 0, rest = 0, menu = 1, now = list[0], size = START, charge = 0, held = null, preview = 0, chosen = null; const a = { x: 0, z: 0, ax: 0, az: 0, dx: 0, dz: 1, far: 0, up: 0, size, target: null };
   /** The place on the ground he looks at, near enough to matter. One of the dead close to the middle of the view draws the aim to itself. */
@@ -52,7 +53,7 @@ export function createPowers(o) {
   pick('wind'); setSize(START);
 
   return {
-    noise, zones, kit, world, list, by, a, pad, meet, strands, blade: o.blade, aim, set fate(f) { S.fate = f; }, set onpick(f) { chosen = f; }, set ondown(f) { S.ondown = f; }, set crowd(h) { S.crowd = h; }, pick, setSize, get size() { return size; }, get power() { return now; }, get charge() { return charge; }, sigils, get key() { return held?.key; }, get faces() { return faces; }, get held() { return held ? held.n + 1 : 0; }, get open() { return pad.open; }, close() { if (pad.open) pad.setOpen(false); },
+    noise, zones, kit, world, list, by, a, pad, felled: S.felled, meet, strands, blade: o.blade, aim, set fate(f) { S.fate = f; }, set onpick(f) { chosen = f; }, set ondown(f) { S.ondown = f; }, set crowd(h) { S.crowd = h; }, pick, setSize, get size() { return size; }, get power() { return now; }, get charge() { return charge; }, sigils, get key() { return held?.key; }, get faces() { return faces; }, get held() { return held ? held.n + 1 : 0; }, get open() { return pad.open; }, close() { if (pad.open) pad.setOpen(false); },
     show(v) { pad.show(v); },
     /** the power before or after this one */
     next(d) { const i = list.indexOf(now); pick(list[(i + d + list.length) % list.length].id); sound.take(now.id); chosen?.(now.id); },
