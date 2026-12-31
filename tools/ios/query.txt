@@ -1,1 +1,1 @@
-quick=60&tiny=64&scale=.25&out=.5&tour
+tiny=64&scale=.25&out=.5&skip&blind&tour

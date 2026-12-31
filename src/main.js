@@ -88,7 +88,9 @@ let lines = +(q.get('lines') ?? 1080); const size = () => { const w = innerWidth
 const D = new THREE.Vector3(), P = new THREE.Vector3();
 let burned = 0; const him = { r: .26 };
 /** first: everything there is gets drawn, seen or not, so that the chip learns it now and not in the middle of a fight */
+const blind = q.has('blind');      // for the builder: everything but the picture
 function draw(first = false) {
+  if (blind) return;
   change.draw(); const hidden = [];
   { const now = performance.now(), L = light.lamps, w = play.magusAt, B = L.bodies; B.length = 0; him.x = w.x; him.z = w.z; him.top = ground.height(w.x, w.z) + 1.75; B.push(him); for (const b of play.horde.shown) B.push(b); L.update(Math.min(.05, (now - burned) / 1000) * play.powers.world.pace, camera.position, hours.t); things.u.lamps.value = .45 + .55 * L.level; burned = now; }
   camera.getWorldDirection(D); D.y = 0; D.normalize(); const { x, z } = camera.position, fresh = light.shadow.follow(P.set(x, ground.height(x, z), z), D);
@@ -119,7 +121,7 @@ async function boot() {
   rounds = createRounds({ things, ground, solids: play.solids, satchel, sound, buzz, fate: play.fate, horde: play.horde, hours }); rounds.event = told; play.horde.refuge = rounds.refuge; play.horde.homeAt = rounds.homeAt; lessons = createLessons({ hud, play, target: () => rounds.target }); deeds = createDeeds({ play, rounds, hours, felled: play.powers.felled });
   governor.choose(kept.set.picture, keeper.pace(kept.set.picture)); governor.limit(phone.heat(), phone.saver());
   if (q.has('scale')) { film.scale = +q.get('scale'); things.u.lod = +(q.get('lod') ?? 1); film.outScale = +(q.get('out') ?? 1); governor.step = () => {}; }
-  facts = await g.facts(); film.follow(film.overlay); keeper.step('first picture'); apply('all'); draw(); if (!q.has('skip')) await prepare();
+  facts = await g.facts(); film.follow(film.overlay); keeper.step('first picture'); apply('all'); draw(); if (!q.has('skip') && !blind) await prepare();
   loadSeconds = (performance.now() - began) / 1000; g.loaded(); if (__TOOLS__) await tools(); rounds.rest(); ready = true; keeper.step('ready'); requestAnimationFrame(tick); mode = 'home';
   if (keeper.straight) { goOn(kept.run); halt(); } else menu.home(); shop.refresh(); $('still').classList.add('gone'); setTimeout(() => { if ($('still').classList.contains('gone')) $('still').hidden = true; }, 1400);
 }
@@ -207,6 +209,6 @@ document.addEventListener('visibilitychange', () => { keeper.note(document.hidde
 let turned; addEventListener('resize', () => { clearTimeout(turned); turned = setTimeout(() => { if (ready && !g.over) { size(); if (mode === 'halt') draw(); } }, 120); }); addEventListener('contextmenu', e => e.preventDefault()); document.addEventListener('gesturestart', e => e.preventDefault());
 
 let answers = null; if (__TOOLS__) import('./test/probe.js').then(p => { answers = p.answers; p.probe(); });
-let tourAt = null; if (__TOOLS__ && q.has('tour')) import('./test/tour.js').then(async t => { tourAt = t.at; while (!self.dbg || mode !== 'home') await wait(500); t.tour({ d: self.dbg }).catch(e => note('tour: ' + e.message)); });
+let tourAt = null; if (__TOOLS__ && q.has('tour')) import('./test/tour.js').then(async t => { tourAt = t.at; while (!self.dbg || mode !== 'home') await wait(500); t.tour({ d: self.dbg, posters: blind }).catch(e => note('tour: ' + e.message)); });
 if (__TOOLS__ && phone.app) setInterval(() => phone.report({ tour: tourAt?.name, late: g?.made?.filter(x => x.startsWith('late')).slice(-12), answers, open: [...g?.open ?? []].slice(0, 20), screen: menu.shown, mode, dead: play?.horde.list.length, errors, facts, loadSeconds, step: keeper.me.step, loaded: loadedOf, fps: beats.now, gpu: !!navigator.gpu, secure: isSecureContext, rung: governor?.rung, picture: governor?.mode, sound: sound.state, at: play && [play.magusAt.x, play.magusAt.z], crumbs: keeper.me.crumbs, view: [innerWidth, innerHeight, devicePixelRatio] }), 2000);
 boot().catch(e => { note(e.stack ?? e.message); console.error(e); if (!g?.over) stopped('The valley could not be opened.', 'Try again', phone.again); });

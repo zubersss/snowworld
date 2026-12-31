@@ -1,9 +1,12 @@
 // For the builder only: walks through every screen by itself, so that a pretended iPhone can be photographed on each. ?tour
 export const at = { name: null, n: 0 };
-export async function tour({ d, seconds = 9 }) {
-  const wait = s => new Promise(r => setTimeout(r, s * 1000)), press = q => document.querySelector(q)?.dispatchEvent(new MouseEvent('click', { bubbles: true })) ?? null, stop = async (name, act, s = seconds) => { act?.(); await wait(1.5); at.name = name; at.n++; await wait(s); };
-  await stop('home'); await stop('ways', () => press('[data-do=ways]')); press('[data-do=home]'); await stop('coat', () => press('[data-do=coat]')); press('[data-do=home3]');
+/** posters: pictures the game drew on another machine, put behind the menus here, because the build machine's pretended chip cannot draw the valley itself */
+export async function tour({ d, seconds = 9, posters = false }) {
+  const wait = s => new Promise(r => setTimeout(r, s * 1000)), press = q => document.querySelector(q)?.dispatchEvent(new MouseEvent('click', { bubbles: true })) ?? null, poster = n => { const c = document.getElementById('view'); c.style.opacity = n ? 0 : 1; document.body.style.background = n ? `#0c0a0e url(assets/poster/${n}.jpg) center/cover` : ''; }, stop = async (name, act, s = seconds) => { act?.(); await wait(1.5); at.name = name; at.n++; await wait(s); };
+  const show = n => posters && poster(n); show('home');
+  await stop('home'); await stop('ways', () => press('[data-do=ways]')); press('[data-do=home]'); show('coat'); await stop('coat', () => press('[data-do=coat]')); press('[data-do=home3]'); show('home');
   await stop('records', () => press('[data-do=records]')); for (const t of ['deeds', 'settings', 'premium', 'privacy', 'credits']) await stop(t, () => press(`[data-tab=${t}]`)); press('[data-do=close]');
-  await stop('play', () => d.go('road')); d.play.fate.safe = true; await stop('fight', () => { d.play.horde.ring(d.play.magusAt.x, d.play.magusAt.z, d.play.cam.a, [6, 7, 8, 9, 10, 11]); d.play.powers.pick('storm'); });
-  await stop('halt', () => d.halt()); d.unhalt(); await wait(1); const F = d.play.fate; F.safe = false; F.grace = 0; F.from = d.play.horde.list[0] ?? null; F.hurt(9, 1, 0, 'slam'); await wait(5); await stop('end'); at.name = 'over';
+  show('play'); await stop('play', () => d.go('road')); d.play.fate.safe = true; d.kept.learnt = Object.fromEntries(['walk', 'look', 'cast', 'send', 'pick', 'noise', 'door'].map(k => [k, 1])); d.lessons.clear(); d.hud.say('', .1);
+  for (const [n, id] of [['storm', 'storm'], ['fire', 'fire'], ['gravity', 'gravity'], ['water', 'water']]) { show(n); await stop(n, () => { d.hours.set(1); d.play.powers.pick(id); }); }
+  await stop('wheel', () => d.play.powers.pad.setOpen(true)); d.play.powers.pad.setOpen(false); await stop('halt', () => d.halt()); d.unhalt(); await wait(1); const F = d.play.fate; F.safe = false; F.grace = 0; F.shield = 0; F.from = d.play.horde.list[0] ?? null; F.hurt(9, 1, 0, 'slam'); await wait(6); await stop('end'); at.name = 'over';
 }
