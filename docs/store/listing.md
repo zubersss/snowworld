@@ -51,7 +51,7 @@ The valley opens.
 | Price | USD 2.99 (Apple sets the matching price elsewhere) |
 | Display name | Magus Valley Premium (20 of 35) |
 | Description | No ads, one instant rise a run, robes, magic looks (50 of 55) |
-| Review picture | the Premium page of the game: `docs/store/screenshots/premium.png` |
+| Review picture | a screenshot of the Premium page with its price, taken on your iPhone from the TestFlight build |
 | Family Sharing | off (can be turned on later, never off again) |
 
 ## Age rating questions
