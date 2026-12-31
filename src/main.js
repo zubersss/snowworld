@@ -39,8 +39,9 @@ import { createBlade } from './powers/blade.js';
 import { createSound } from './sound.js';
 import { createBench, PLAN } from './test/bench.js';
 import { show, asText } from './test/report.js';
+import * as phone from './app/phone.js';
 
-const $ = id => document.getElementById(id), q = new URLSearchParams(location.search), canvas = document.querySelector('canvas'), errors = [], began = performance.now();
+const $ = id => document.getElementById(id), q = new URLSearchParams(location.search || phone.facts.arguments), canvas = document.querySelector('canvas'), errors = [], began = performance.now();
 const note = m => { m = String(m).slice(0, 300); if (errors.length < 12 && !errors.includes(m)) errors.push(m); };
 addEventListener('error', e => note(e.message)); addEventListener('unhandledrejection', e => note(e.reason?.message ?? e.reason));
 
@@ -60,6 +61,7 @@ let day = null, timedAt = 0; function diary(now, cpu) {
 
 // the run and the reason, should the game be stopped from outside
 const wait = ms => new Promise(r => setTimeout(r, ms)), message = (say, button, fn) => { $('hud').hidden = $('hint').hidden = $('out').hidden = $('load').hidden = $('go').hidden = $('credit').hidden = true; corner(null); $('say').textContent = say; $('start').hidden = false; $('wide').textContent = say; $('upright').hidden = true; if (!button) return; const b = $('again'); b.hidden = false; b.textContent = button; b.onclick = fn; };
+if (phone.app) setInterval(() => phone.report({ mode, errors, facts, loadSeconds, step: keeper.me.step, gpu: !!navigator.gpu, secure: isSecureContext, rung: governor?.rung, fps: self.drawn, sound: sound.state?.(), crumbs: keeper.me.crumbs }), 3000);
 const reload = () => location.reload(), keeper = createKeeper({
   build: /index-([\w-]+)\.js/.exec(import.meta.url)?.[1] ?? 'dev',
   state: () => mode !== 'view' || !play ? undefined : play.fate.over ? null : { x: play.magusAt.x, z: play.magusAt.z, yaw: play.cam.a, clock: hours.clock, night: nightly, life: play.fate.life, cap: play.fate.cap, time: play.fate.time, power: play.powers.power.id, size: play.powers.size },

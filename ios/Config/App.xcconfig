@@ -1,0 +1,4 @@
+// The three things you may want to change. The app's identifier can never be changed again once the app is in App Store Connect.
+PRODUCT_BUNDLE_IDENTIFIER = com.zubersss.magusvalley
+MARKETING_VERSION = 1.0
+CURRENT_PROJECT_VERSION = 1

@@ -7,7 +7,8 @@
     "dev": "vite --host",
     "build": "vite build",
     "textcopies": "node tools/textcopies.mjs",
-    "preview": "vite preview --host"
+    "preview": "vite preview --host",
+    "build:ios": "vite build --mode ios && node tools/ios/pack.mjs"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",

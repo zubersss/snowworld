@@ -1,0 +1,48 @@
+# Builds the iPhone app and opens it in Apple's simulator on every push to the release branch. It signs nothing and holds no secrets.
+name: iPhone app
+on:
+  push:
+    branches: ['claude/magus-valley-ios-release-*', 'release/**']
+    paths-ignore: ['docs/**', '**.md']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  simulator:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run build:ios
+      - name: Which Xcode and which phones
+        run: |
+          ls -d /Applications/Xcode*.app; xcodebuild -version
+          xcrun simctl list runtimes; xcrun simctl list devices available | grep iPhone | head -40
+          system_profiler SPDisplaysDataType | head -20
+      - name: Build and play
+        run: |
+          DEVICE=$(xcrun simctl list devices available | grep -oE 'iPhone (15|16|17)( Pro| Pro Max|e)? \(' | sort -u | head -1 | sed 's/ ($//')
+          echo "Phone: $DEVICE"
+          set -o pipefail
+          xcodebuild test -project ios/MagusValley.xcodeproj -scheme MagusValley -destination "platform=iOS Simulator,name=$DEVICE" \
+            -resultBundlePath ios/build/result.xcresult -derivedDataPath ios/build/derived CODE_SIGNING_ALLOWED=NO | tee ios/build-log.txt | grep -E 'error|warning: |Test |BUILD|\*\*' 
+      - name: Pictures and report
+        if: always()
+        run: |
+          mkdir -p out && xcrun xcresulttool export attachments --path ios/build/result.xcresult --output-path out/pictures || true
+          for d in ~/Library/Developer/CoreSimulator/Devices/*/data/Containers/Data/Application/*/Documents/report.json; do [ -f "$d" ] && cp "$d" "out/report-$(basename $(dirname $(dirname $d))).json"; done; true
+          cp ios/build-log.txt out/ || true
+          find ~/Library/Logs/DiagnosticReports -name '*.ips' -newer package.json -exec cp {} out/ \; || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: simulator, path: out }
+      - name: The release build compiles for a real iPhone
+        run: |
+          xcodebuild build -project ios/MagusValley.xcodeproj -scheme MagusValley -configuration Release -destination 'generic/platform=iOS' -derivedDataPath ios/build/device CODE_SIGNING_ALLOWED=NO | grep -E 'error|warning: |BUILD|\*\*'
+          du -sh ios/build/device/Build/Products/Release-iphoneos/MagusValley.app

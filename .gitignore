@@ -6,3 +6,12 @@ assets/work/
 # Motion-capture source clips (licence allows use in a game, not re-sharing the raw files).
 assets/mocap/
 __pycache__/
+# The game's files as the iPhone app carries them: made by `npm run build:ios`, never committed.
+ios/www/
+ios/build/
+# Signing never lives in this repository.
+*.p8
+*.p12
+*.cer
+*.mobileprovision
+*.certSigningRequest
