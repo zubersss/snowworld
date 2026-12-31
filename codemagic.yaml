@@ -1,0 +1,54 @@
+# Builds Magus Valley on Codemagic's Macs, so that nobody needs a Mac of their own. docs/release/STEPS.md says what to press.
+# Nothing here starts by itself, and nothing here ever hands the game to Apple's review: that is a button in App Store Connect.
+definitions:
+  base: &base
+    instance_type: mac_mini_m2
+    max_build_duration: 45
+    integrations:
+      app_store_connect: magus_valley              # the name you give your key in Codemagic, under Team integrations
+  environment: &environment
+    node: 22
+    xcode: latest
+    ios_signing:
+      distribution_type: app_store
+      bundle_identifier: com.zubersss.magusvalley
+  sign_and_build: &sign_and_build
+    name: Sign and build
+    script: |
+      xcode-project use-profiles --project ios/MagusValley.xcodeproj
+      xcode-project build-ipa --project ios/MagusValley.xcodeproj --scheme MagusValley
+  artifacts: &artifacts
+    - build/ios/ipa/*.ipa
+    - /tmp/xcodebuild_logs/*.log
+workflows:
+  testflight:
+    name: 1. Test build for your iPhone (TestFlight)
+    <<: *base
+    environment: *environment
+    scripts:
+      - { name: Get the tools, script: npm ci }
+      - { name: Test settings, script: tools/ios/settings.sh testflight }
+      # with the speed test in the menu, and with Google's test ads
+      - { name: Build the game, script: VALLEY_TOOLS=1 npm run build:ios }
+      - *sign_and_build
+    artifacts: *artifacts
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: false                # your own iPhone gets it as an internal tester without any review
+  release:
+    name: 2. The build for the App Store
+    <<: *base
+    environment:
+      <<: *environment
+      groups: [magus_release]                      # ADMOB_APP_ID, ADMOB_REWARDED_UNIT, SUPPORT_PAGE, PRIVACY_PAGE
+    scripts:
+      - { name: Get the tools, script: npm ci }
+      - { name: Real settings, script: tools/ios/settings.sh release }
+      - { name: Build the game, script: npm run build:ios }
+      - *sign_and_build
+    artifacts: *artifacts
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_app_store: false                 # it only arrives in App Store Connect. Sending it to review is yours to do

@@ -14,13 +14,15 @@ export async function createGfx(canvas, { webgl = false } = {}) {
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.info.autoReset = false;
   const gpu = renderer.backend.isWebGPUBackend === true;
+  // for the builder's tests: which orders the chip had to learn, and when. After the loading screen there should be none, each would be a hitch
+  if (__TOOLS__ && gpu) { const U = renderer.backend.pipelineUtils, make = U.createRenderPipeline; g0.made = []; U.createRenderPipeline = function (o, ...a) { g0.made.push(`${g0.ready ? 'late' : 'load'} ${o.context.id}:${o.material.name || o.object.name || Object.keys(o.geometry.attributes).join('+')}:${o.geometry.index?.count}`); return make.call(this, o, ...a); }; }
   const ktx2 = new KTX2Loader().setTranscoderPath(url('lib/')).setWorkerLimit(3).detectSupport(renderer);
   const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 
   // once a picture is with the chip, the page's own copy of it is of no more use: on a phone both come out of the same memory
   const none = new Uint8Array(0), spent = t => { for (const m of t.mipmaps) m.data = none; };
   /** Everything is loaded: the helpers that unpacked the pictures go home. */
-  g0.loaded = () => { ktx2.dispose(); files.clear(); radiance = null; };
+  g0.loaded = () => { g0.ready = true; ktx2.dispose(); files.clear(); radiance = null; };
   /** Gives the chip and all its memory back at once. Nothing is drawn after this. */
   g0.end = () => { if (g0.over) return; g0.over = true; try { gpu ? renderer.backend.device.destroy() : renderer.backend.gl.getExtension('WEBGL_lose_context')?.loseContext(); } catch { /* it is gone already */ } };
   /** Waits until the chip has done what it was given. */

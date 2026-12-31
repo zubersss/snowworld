@@ -14,3 +14,6 @@ ADMOB_REWARDED_UNIT = ca-app-pub-3940256099942544$(SLASH)1712485313
 // The pages outside the app, once they exist. $(SLASH) stands for / because two of them in a row begin a remark here: https:$(SLASH)$(SLASH)example.com/privacy
 SUPPORT_PAGE =
 PRIVACY_PAGE =
+
+// What the build machine fills in for one build (real ad numbers, build number). Never committed.
+#include? "Machine.xcconfig"

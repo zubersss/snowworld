@@ -18,3 +18,4 @@ ios/build/
 *.mobileprovision
 *.certSigningRequest
 dist-ios/
+ios/Config/Machine.xcconfig
