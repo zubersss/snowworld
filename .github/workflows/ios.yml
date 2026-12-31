@@ -6,7 +6,7 @@ on:
     paths-ignore: ['docs/**', '**.md']
   workflow_dispatch:
     inputs:
-      seconds: { description: 'How long the game is watched', default: '420' }
+      seconds: { description: 'How long the game is watched', default: '900' }
 permissions:
   contents: read
   checks: write          # the pictures of the run are kept with it
@@ -16,7 +16,7 @@ concurrency:
 jobs:
   simulator:
     runs-on: macos-26
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -37,9 +37,9 @@ jobs:
           UDID=$(python3 tools/ios/phone.py)
           rm -rf out; mkdir out
           xcodebuild build -project ios/MagusValley.xcodeproj -scheme MagusValley -configuration Debug -destination "id=$UDID" -derivedDataPath ios/build/derived CODE_SIGNING_ALLOWED=NO > debug-log.txt 2>&1 || { grep error: debug-log.txt | sort -u > e.txt; python3 tools/ios/say.py error debug e.txt; exit 1; }
-          QUERY="$(cat tools/ios/query.txt 2>/dev/null)" bash tools/ios/watch.sh $UDID ios/build/derived/Build/Products/Debug-iphonesimulator/MagusValley.app ${{ inputs.seconds || 420 }}
+          QUERY="$(cat tools/ios/query.txt 2>/dev/null)" bash tools/ios/watch.sh $UDID ios/build/derived/Build/Products/Debug-iphonesimulator/MagusValley.app ${{ inputs.seconds || 900 }}
           python3 tools/ios/say.py notice watch out/watch.txt 6000; python3 tools/ios/say.py notice webkit out/webkit.txt 6000; [ -f out/report.json ] && python3 tools/ios/say.py notice report out/report.json 6000
-          for f in out/*.png; do sips -r 270 -s format jpeg -s formatOptions 40 --resampleWidth 1000 "$f" --out "${f%.png}.jpg" > /dev/null; done; GH_TOKEN=${{ github.token }} python3 tools/ios/pictures.py out/*.jpg; true
+          for f in $(ls out/*.png | grep -v -- -ui-); do sips -r 270 -s format jpeg -s formatOptions 40 --resampleWidth 1000 "$f" --out "${f%.png}.jpg" > /dev/null; done; GH_TOKEN=${{ github.token }} python3 tools/ios/pictures.py out/*.jpg $(ls out/*-ui-*.png); true
       - name: The shop and the ad, against test stores
         continue-on-error: true
         run: |

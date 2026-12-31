@@ -22,7 +22,7 @@ export const causeOf = c => {
   return ({ crush: 'Crushed by ', slam: 'Struck down by ', bite: 'Held and bitten by ', maul: 'Pinned to the ground by ', fall: 'Thrown down by ', leg: 'Dragged down by ' }[how] ?? 'Clawed down by ') + who;
 };
 export const CREDITS = `
-<h2>Magus Valley</h2><p>A game by its maker, made with three.js.</p>
+<h2>Magus Valley</h2><p>An independent game, made with three.js.</p>
 <h3>Movement</h3><p>The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217. (Carnegie Mellon University Graphics Lab)</p>
 <h3>Land</h3><p>The valley stands on laser scans of the Kickapoo River in Wisconsin and survey data of the hills of New York, U.S. Geological Survey 3D Elevation Program. Public domain.</p>
 <h3>Scans and textures</h3><p>Trees, plants, stones, the sword, cloth, ground and skies: Poly Haven. Leaves: ambientCG. The houses, the stone idol and most of the birds: Virtual Museums of Małopolska. The deer: The Hunt Museum. A bunting: disc3d. The bodies under the clothes: MakeHuman. All given to the public domain (CC0).</p>

@@ -3,8 +3,8 @@ import { kept } from './store.js';
 import { clock } from './menu.js';
 export function createHud({ root, onpause }) {
   const el = document.createElement('div'); el.id = 'over'; el.hidden = true;
-  el.innerHTML = '<div id="way"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l6 16-6-4-6 4z"/></svg><span></span><i class="pips"></i><b><u></u></b></div><p id="word" role="status"></p><button id="stop" aria-label="Pause"><i></i><i></i></button><output id="rate" hidden></output><output id="tally"><b></b><span></span></output>'; root.append(el);
-  const way = el.firstChild, arrow = way.querySelector('svg'), text = way.querySelector('span'), pips = way.querySelector('.pips'), bar = way.querySelector('b'), fill = bar.firstChild, word = el.querySelector('#word'), rate = el.querySelector('#rate'), tally = el.querySelector('#tally'), lived = tally.firstChild, felled = tally.lastChild;
+  el.innerHTML = '<div id="way"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l6 16-6-4-6 4z"/></svg><span></span><i class="doses"></i><b><u></u></b></div><p id="word" role="status"></p><button id="stop" aria-label="Pause"><i></i><i></i></button><output id="rate" hidden></output><output id="tally"><b></b><span></span></output>'; root.append(el);
+  const way = el.firstChild, arrow = way.querySelector('svg'), text = way.querySelector('span'), pips = way.querySelector('.doses'), bar = way.querySelector('b'), fill = bar.firstChild, word = el.querySelector('#word'), rate = el.querySelector('#rate'), tally = el.querySelector('#tally'), lived = tally.firstChild, felled = tally.lastChild;
   el.querySelector('#stop').addEventListener('click', () => onpause()); let line = '', turn = 99, doses = -1, part = -1, until = 0, seen = 0, said = 0, n = 0, from = 0, k = -1, hold = null, second = -1, count = -1; const queue = [];
   const speak = (t, s) => { word.textContent = t; word.classList.add('on'); until = said + s; };
   return {

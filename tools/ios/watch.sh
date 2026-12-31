@@ -5,7 +5,7 @@ xcrun simctl boot $U 2>/dev/null; xcrun simctl bootstatus $U -b > /dev/null; xcr
 SIMCTL_CHILD_VALLEY_QUERY="$QUERY" xcrun simctl launch $U $ID; T0=$(date +%s); LAST=''; N=0; SEEN=''; : > out/watch.txt
 shot() { xcrun simctl io $U screenshot --type=png out/$1.png > shot.txt 2>&1 || echo "$EL s: no picture: $(tail -1 shot.txt)" >> out/watch.txt; }
 while [ $(( $(date +%s) - T0 )) -lt $LONG ]; do
-  sleep 2; R="$(xcrun simctl get_app_container $U $ID data)/Documents/report.json"; EL=$(( $(date +%s) - T0 ))
+  sleep 1; R="$(xcrun simctl get_app_container $U $ID data)/Documents/report.json"; EL=$(( $(date +%s) - T0 ))
   NOW=$(python3 -c "import json,sys; r=json.load(open(sys.argv[1])); print(r.get('mode'), r.get('step'), r.get('loaded'), 'screen', r.get('screen'), 'fps', r.get('fps'), 'rung', r.get('rung'), 'dead', r.get('dead'), r.get('errors'), 'late', len(r.get('late') or []))" "$R" 2>/dev/null)
   TOUR=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1])).get('tour') or '')" "$R" 2>/dev/null)
   [ "$NOW" != "$LAST" ] && echo "$EL s: $NOW" >> out/watch.txt; LAST="$NOW"
