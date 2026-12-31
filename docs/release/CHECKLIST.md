@@ -44,6 +44,7 @@ Four kinds of lines. **Checked** says how it was checked. **Built, not proven** 
 9. Ring switch off: no sound. Your own music goes on.
 
 ## Known flaws
+- The store pictures were put together: the valley as this game drew it on another machine at full detail, with the buttons photographed on the simulated iPhone. Apple wants pictures that match the app, so compare them with your own iPhone before you hand them in, and take new ones there if it looks simpler.
 - Bushes right in front of the camera show their leaves as flat pieces.
 - He can walk through the trunk of a tree that lies on the ground.
 - Apple's simulator on GitHub cannot draw the valley, so the real picture inside the app was never seen on Apple hardware by anyone. The first TestFlight build is the first true look.
