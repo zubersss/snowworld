@@ -1,6 +1,6 @@
 # The powers
 
-**As they are now** (the owner's wish of December 30: start the powers over with those of Verdigris, made weaker and fitted to this game). Seven are on the wheel. Fire, ice, mist, bloom and light are still in the code, because others lean on them, but not on the wheel.
+**As they are now** (the owner's wish of December 31, 2026: every power back, stronger against a crowd). All twelve are on the wheel: wind, fire, water, ice, storm, mist, gravity, bloom, time, space, light and the blade. They reach further than before (sizes up to 54 m, starting at 14 m), throw bodies into one another, and are held in check by one thing only: he tires. When five fall within a moment the world holds its breath for less than a second, and some of his strength comes back. The table below holds the seven that were remade; the five others are as their own chapters say, tuned up.
 
 | | First button | Second | Third |
 |---|---|---|---|

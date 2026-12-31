@@ -11,7 +11,7 @@ export function createDirector({ S, make, hear, spotNear, dry, tree, ground, wat
   const H = ground.height, D = { mood: 'lull', owed: 0, felt: 0, stay: 0, last: [], count: {}, met: {}, now: null, log: [], hush: 0, packs: [], still: 0, seenAt: [0, 0], hurtAt: -99, life: 1, calls: 0 }, due = [];
   const put = (wait, f) => due.push([S.t + wait, f]);
   /** how many he can be given at this hour, all together */
-  const strength = c => { const m = c.m, v = 4.5 + m * 1.35 + Math.max(0, m - 10) * .6 + (c.nights - 1) * 4; return v * (.55 + .5 * c.night) * (.55 + .45 * c.life) * S.hard; };
+  const strength = c => { const m = c.m, v = 6 + m * 1.5 + Math.max(0, m - 10) * .6 + (c.nights - 1) * 4; return v * (.55 + .5 * c.night) * (.55 + .45 * c.life) * S.hard; };
   const look = s => { const m = S.t / 60, night = hours.t; let woods = 0; for (let i = 0; i < 6; i++) { const a = i * 1.047; if (tree(s.x + Math.sin(a) * 11, s.z + Math.cos(a) * 11)) woods++; }
     return { m, night, day: S.day > .08, nights: hours.nights ?? 1, mist: weather.u.mist.value, storm: weather.u.strength.value, river: ground.riverDist(s.x, s.z), woods: woods / 6, life: S.fate?.life ?? 1, loud: Math.min(1, noise.level), still: D.still, home: S.homeAt?.(s.x, s.z) ?? 99, room: S.room() - S.list.length }; };
   const ahead = s => len(s.vx, s.vz) > .4 ? Math.atan2(s.vx, s.vz) : (() => { const m = camera.matrixWorld.elements; return Math.atan2(-m[8], -m[10]); })();
@@ -53,7 +53,7 @@ export function createDirector({ S, make, hear, spotNear, dry, tree, ground, wat
     const L = Object.entries(E).filter(([k, e]) => (D.count[k] ?? -1e9) + e.rest < S.t && e.when(c)).map(([k, e]) => [k, e, e.much(c) * (D.last[0] === k ? .15 : D.last[1] === k ? .5 : 1) * (D.met[k] ? 1 : 1.6)]); let sum = L.reduce((a, q) => a + q[2], 0);
     for (let tries = 0; tries < 4 && L.length; tries++) { let r = R() * sum, i = 0; while (i < L.length - 1 && (r -= L[i][2]) > 0) i++; const [k, e, w] = L[i]; if (begin(k, c, s)) return k; sum -= w; L.splice(i, 1); } return null;
   };
-  const begin = (k, c, s) => { const n = Math.max(1, Math.min(c.room, Math.round(strength(c) * range(.75, 1.2)))); D.now = { k, id: ++id, t: S.t, n: 0 }; const got = E[k].run(c, s, n); if (!got) { D.now = null; return false; } D.now.n = got; D.met[k] = (D.met[k] ?? 0) + 1; D.count[k] = S.t; D.last = [k, ...D.last].slice(0, 3); D.mood = 'press'; D.stay = 0; D.owed = 0; D.log.push([Math.round(S.t), k, got]); if (D.log.length > 60) D.log.shift(); return true; };
+  const begin = (k, c, s) => { const n = Math.max(1, Math.min(c.room, Math.round(strength(c) * range(.75, 1.2)))); D.now = { k, id: ++id, t: S.t, n: 0 }; const got = E[k].run(c, s, n); if (!got) { D.now = null; return false; } D.now.n = got; D.met[k] = (D.met[k] ?? 0) + 1; D.count[k] = S.t; D.last = [k, ...D.last].slice(0, 3); D.mood = 'press'; D.stay = 0; D.idle = 0; D.owed = 0; D.log.push([Math.round(S.t), k, got]); if (D.log.length > 60) D.log.shift(); return true; };
 
   return Object.assign(D, {
     names: Object.keys(E), look, strength,
@@ -61,15 +61,15 @@ export function createDirector({ S, make, hear, spotNear, dry, tree, ground, wat
     force(k, s) { return begin(k, { ...look(s), room: S.room() - S.list.length }, s); },
     /** every picture: whoever is due arrives */
     step() { for (let i = 0, n = 0; i < due.length && n < 2; i++) if (due[i][0] <= S.t) { const f = due.splice(i--, 1)[0][1]; n++; f(); } },
-    clear() { due.length = 0; Object.assign(D, { mood: 'lull', owed: .2, felt: 0, stay: 0, last: [], count: {}, now: null, log: [], still: 0, packs: [], met: {}, hush: 0 }); },
+    clear() { due.length = 0; Object.assign(D, { mood: 'lull', owed: .5, idle: 0, felt: 0, stay: 0, last: [], count: {}, now: null, log: [], still: 0, packs: [], met: {}, hush: 0 }); },
     /** twice a second */
     think(s, dt = .5) {
       const c = look(s), F = S.fate, life = c.life; if (life < D.life - .02) D.hurtAt = S.t; D.life = life; if (len(s.x - D.seenAt[0], s.z - D.seenAt[1]) > 9) { D.seenAt = [s.x, s.z]; D.still = 0; } else D.still += dt;
       let press = 0, left = 0; for (const b of S.list) { if (b.state === 'broken' || b.state === 'buried') continue; const hot = ['hunt', 'blow', 'grab', 'hold', 'leap', 'crouch', 'maul', 'notice'].includes(b.state); if (hot) press += Math.max(0, 1 - b.near / 28) * (b.trait === 'ice' ? 2.5 : b.kind === RUNNER ? 1.5 : 1); if (D.now && b.enc === D.now.id && b.near < 60) left++; }
-      const want = clamp(press / (4 + c.m * .35)) * .7 + (1 - life) * .35 + (S.t - D.hurtAt < 6 ? .25 : 0) + (F?.holder ? .3 : 0); D.felt += (Math.min(1, want) - D.felt) * (want > D.felt ? .35 : .06); D.stay += dt;
+      const want = clamp(press / (4 + c.m * .35)) * .7 + (1 - life) * .35 + (S.t - D.hurtAt < 6 ? .25 : 0) + (F?.holder ? .3 : 0); D.idle = press < .06 ? D.idle + dt : 0; D.felt += (Math.min(1, want) - D.felt) * (want > D.felt ? .35 : .06); D.stay += dt;
       for (let i = D.packs.length - 1; i >= 0; i--) { const p = D.packs[i]; p.x += p.dx * p.v * dt; p.z += p.dz * p.v * dt; p.left -= p.v * dt; if (p.left < 0 || !S.list.some(b => b.pack === p)) { D.packs.splice(i, 1); for (const b of S.list) if (b.pack === p) b.pack = null; } }
       const few = c.day ? 2 : 1 + Math.round(1.2 * c.night + Math.min(3, c.m * .15)), up = S.list.filter(b => b.state !== 'broken' && b.state !== 'buried' && b.state !== 'wet').length; D.hush -= dt;
-      if (D.mood === 'press') { const over = !due.length && (left < Math.max(1, D.now.n * .25) || D.stay > (D.now.k === 'march' || D.now.k === 'sleepers' ? 70 : 110)); if (over) { D.mood = 'ease'; D.stay = 0; D.long = (D.now.k === 'tide' ? 55 : 22) + 26 * D.felt + 30 * (1 - life); S.onease?.(D.now.k); D.now = null; } }
+      if (D.mood === 'press') { const over = !due.length && (left < Math.max(1, D.now.n * .25) || D.stay > (D.now.k === 'march' || D.now.k === 'sleepers' ? 70 : 110) || (D.idle > 14 && D.stay > 26 && !['march', 'sleepers', 'watchers'].includes(D.now.k))); if (over) { D.mood = 'ease'; D.stay = 0; D.long = (D.now.k === 'tide' ? 50 : 15) + 24 * D.felt + 28 * (1 - life); S.onease?.(D.now.k); D.now = null; } }
       else if (D.mood === 'ease') { if (D.stay > D.long && D.felt < .45) { D.mood = 'lull'; D.stay = 0; D.owed = Math.max(D.owed, 0); } }
       else if (S.quiet <= 0) { D.owed += dt * (.020 + .0013 * Math.min(20, c.m) + .012 * c.night + .030 * c.loud + .02 * S.alarm + .0006 * Math.min(40, D.still)) * (1 - .8 * D.felt) * (.45 + .55 * life) * (c.day ? .6 : 1) * S.hard; if (D.owed >= 1 && c.room > 2) { if (!choose(c, s)) D.owed = .7; } }
       if (D.hush < 0 && D.mood !== 'ease' && up < few && c.room > 4) { D.hush = range(5, 11); stray(c, s); }

@@ -49,3 +49,19 @@ Two more were added at the owner's wish, both bare, neither with any sex to it: 
 The owner's words. All of it is in the game now: every body is solid, most are plain grey frozen people, they hear far better than they see, most are slow, the whole bare ones run, and many are found asleep, hunched or waiting:
 
 > Get rid of the opaque of the wraith like one these are all physical monsters and your over detailing the monsters sometimes just a gray frozen body looks scary lean more towards realstic zombies like the refernce photos and the naked ones and the skinny ones you can keep them all just make them look more real and mlre like the refernce scary things in the dark in the mist vibes walking towards you they detect you based on noise and sight but mostly noise and most of them should be kinda slow not slow but kinda besides the fit not withered ones which should be able to run and make sure that some are just sleeping before u get to them or waiting or hunching rare ones dig out of the ground but most just lurk in the mists or shadows
+
+## Version 1.0 for the App Store (December 31, 2026)
+
+The owner's words lead: "prioritize survival gameplay, zombie intelligence and performance before integrating monetization. The biggest selling point should be how incredible it feels to fight a zombie apocalypse with godlike magical powers."
+
+**One aim: survive as long as possible.** Every fall ends in a page with the time, the dead defeated, the nights, the record and what killed him.
+
+**Who comes, and when** (`src/dead/director.js`). No waves and no clock. The valley feels how hard he is pressed; while he has it easy, something is owed. Then it looks at where he stands and picks one of ten: sleepers in a wood, a march that has not seen him, a treeline, graves, the drowned, watchers in the mist, a pack of runners, crawlers, the giant with ice for bark, and a tide from all sides. Afterwards it lets go for a while.
+
+**How they think** (`src/dead/horde.js`, `paths.js`). They hear better than they see, go to where the sound was, search round the last place they saw him, pass the word on, and share out the sides so that they surround him. One map of the way serves them all, worked out a little in every picture. Up to 34 bodies; those far away think and move less often, and a hot or slow phone gets fewer.
+
+**Safety** (`src/rounds.js`). Four houses wait for medicine. A lit door holds the dead back until its lamps burn down.
+
+**Falling** (`src/main.js`). Once in a run he may stand up again: after one ad watched to its end, or at once with Premium. He stands with 60 % health, a ring of force throws the crowd back, and nothing touches him for five seconds. The hour, the crowd and the danger stay as they were. The second fall ends the run.
+
+**What stays** (`src/app`). Records for each of four ways to begin, twenty deeds, nine robes and six colors of magic, three of each only with Premium. None of it makes him stronger.
