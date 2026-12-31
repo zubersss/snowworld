@@ -39,7 +39,9 @@ final class PlayTests: XCTestCase {
             guard i > 7 else { continue }
             if i == 9 { picture("3adlate") }
             let ways = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'close' OR label CONTAINS[c] 'dismiss' OR identifier CONTAINS[c] 'close'"))
-            for n in 0..<min(4, ways.count) where ways.element(boundBy: n).isHittable { ways.element(boundBy: n).tap(); break }
+            if i % 2 == 0, let way = (0..<min(4, ways.count)).map({ ways.element(boundBy: $0) }).first(where: { $0.isHittable }) { way.tap() }
+            // Some ads draw their cross without a name: it is at the top right, behind the words "Reward granted".
+            else { app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.061)).tap() }
         }
         sleep(2)
         picture("4after")
