@@ -53,6 +53,7 @@ import { ROBES, AURAS, lookOf, has } from './app/looks.js';
 import { shop } from './app/shop.js';
 
 const $ = id => document.getElementById(id), q = new URLSearchParams(__TOOLS__ ? location.search || phone.facts.arguments : ''), canvas = document.querySelector('canvas'), errors = [], began = performance.now(), wait = ms => new Promise(r => setTimeout(r, ms));
+const blind = q.has('blind');      // for the builder: everything but the picture
 const note = m => { m = String(m).slice(0, 300); if (errors.length < 12 && !errors.includes(m)) errors.push(m); };
 addEventListener('error', e => note(e.message)); addEventListener('unhandledrejection', e => note(e.reason?.message ?? e.reason));
 
@@ -88,7 +89,6 @@ let lines = +(q.get('lines') ?? 1080); const size = () => { const w = innerWidth
 const D = new THREE.Vector3(), P = new THREE.Vector3();
 let burned = 0; const him = { r: .26 };
 /** first: everything there is gets drawn, seen or not, so that the chip learns it now and not in the middle of a fight */
-const blind = q.has('blind');      // for the builder: everything but the picture
 function draw(first = false) {
   if (blind) return;
   change.draw(); const hidden = [];
@@ -112,7 +112,7 @@ async function prepare() {
 }
 async function boot() {
   menu.loading(0, 'Snow is settling.'); await keeper.alone(); keeper.step('chip');
-  try { g = await createGfx(canvas, { webgl: q.has('webgl') || keeper.plain, tiny: +(q.get('tiny') ?? 0) }); } catch (e) { note(e.message); return stopped(phone.app ? 'The valley needs an iPhone with iOS 26 or later.' : 'This browser could not start its 3D graphics.'); }
+  try { g = await createGfx(canvas, { webgl: q.has('webgl') || keeper.plain || blind, context: __TOOLS__ && blind ? (await import('./test/blind.js')).noChip(canvas) : null, tiny: +(q.get('tiny') ?? 0) }); } catch (e) { note(e.message); return stopped(phone.app ? 'The valley needs an iPhone with iOS 26 or later.' : 'This browser could not start its 3D graphics.'); }
   g.onprogress = v => { loadedOf = Math.round(v * 100) / 100; menu.loading(v * .8); };
   scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(40, 1, .12, 18000);
   if (g.gpu) { const d = g.renderer.backend.device; d.lost.then(fallen); d.addEventListener('uncapturederror', e => note(e.error.message)); } else canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); fallen({ reason: 'context lost' }); });
@@ -143,7 +143,7 @@ const tick = now => {
 function step(dt) {
   play.update(dt); if (mode !== 'view') { rounds.update(0, play.magusAt); return; }
   const w = dt * play.powers.world.pace, s = play.magusAt; rounds.update(w, { x: s.x, z: s.z, speed: s.speed }); deeds.update(w); lessons.update(dt, s.speed);
-  hud.update(dt, { target: play.fate.over ? null : rounds.target, doses: rounds.doses, part: rounds.part, yaw: play.cam.a, him: s, fighting: play.fate.busy });
+  hud.update(dt, { target: play.fate.over ? null : rounds.target, doses: rounds.doses, part: rounds.part, yaw: play.cam.a, him: s, fighting: play.fate.busy, time: play.fate.time, dead: play.horde.tally });
 }
 /** what happened on his round, in one line */
 const NUMBER = ['No doses', 'One dose', 'Two doses', 'Three doses'];

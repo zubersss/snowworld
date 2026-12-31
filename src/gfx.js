@@ -6,9 +6,9 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 const url = p => new URL(p, document.baseURI).href;
 
-export async function createGfx(canvas, { webgl = false, tiny = 0 } = {}) {
+export async function createGfx(canvas, { webgl = false, tiny = 0, context = null } = {}) {
   const g0 = {};
-  const renderer = new THREE.WebGPURenderer({ canvas, antialias: false, trackTimestamp: !webgl, forceWebGL: webgl, powerPreference: 'high-performance' });
+  const renderer = new THREE.WebGPURenderer({ canvas, antialias: false, trackTimestamp: !webgl, forceWebGL: webgl, ...(context ? { context } : {}), powerPreference: 'high-performance' });
   await renderer.init(); g0.timed = v => { renderer.backend.trackTimestamp = v && can; }; const can = renderer.backend.trackTimestamp; g0.timed(false);      // timing the chip costs a little itself, so it is done in the speed test only
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;

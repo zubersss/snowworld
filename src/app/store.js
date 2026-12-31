@@ -5,7 +5,7 @@ import * as phone from './phone.js';
 const KEY = 'magus-valley', V = 1;
 const FRESH = () => ({
   v: V,
-  set: { picture: 'auto', sound: 1, feel: true, turn: 1, flip: false, left: false, shake: 1, buttons: 1, way: 'always', rate: false, bright: 1, robe: 'valley', aura: 'own' },
+  set: { picture: 'auto', sound: 1, feel: true, turn: 1, flip: false, left: false, shake: 1, buttons: 1, way: 'always', rate: false, tally: true, bright: 1, robe: 'valley', aura: 'own' },
   best: {},                                        // by the way he walks: { time, doses, nights, dead }
   total: { time: 0, dead: 0, nights: 0, risen: 0 }, used: {},      // over all runs; used: how often each power was cast
   runs: 0, given: 0, feats: {}, learnt: {}, run: null, phone: {},

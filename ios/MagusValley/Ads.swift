@@ -100,7 +100,11 @@ final class Ads: NSObject {
             if fresh == nil {
                 let trouble = await askAgain()
                 guard waiting(token) else { return }
-                if ConsentInformation.shared.consentStatus == .required { try? await ConsentForm.loadAndPresentIfRequired(from: controller) }
+                if ConsentInformation.shared.consentStatus == .required {
+                    // He may take his time to read it, so the game stops counting.
+                    onEnd?(token, "begun")
+                    try? await ConsentForm.loadAndPresentIfRequired(from: controller)
+                }
                 guard waiting(token) else { return }
                 guard ConsentInformation.shared.canRequestAds else { return end(token, trouble.map(Self.offline) == true ? .offline : .declined) }
             }

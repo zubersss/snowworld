@@ -1,0 +1,13 @@
+// For the builder only: a graphics chip that says yes to everything and draws nothing. A build machine's pretended iPhone has no chip strong enough for the valley;
+// with this the whole game runs there all the same (menus, thumbs, the dead, saving, buying, the ad), only without its picture.
+export function noChip(canvas) {
+  const C = self.WebGL2RenderingContext ?? {}, num = {}; let n = 90000; const value = k => typeof C[k] === 'number' ? C[k] : num[k] ??= n++;
+  const say = {
+    canvas, drawingBufferWidth: canvas.width, drawingBufferHeight: canvas.height, drawingBufferColorSpace: 'srgb', unpackColorSpace: 'srgb',
+    getParameter: p => { for (const [k, v] of [['MAX_TEXTURE_SIZE', 8192], ['MAX_CUBE_MAP_TEXTURE_SIZE', 8192], ['MAX_3D_TEXTURE_SIZE', 2048], ['MAX_ARRAY_TEXTURE_LAYERS', 2048], ['MAX_TEXTURE_IMAGE_UNITS', 16], ['MAX_VERTEX_TEXTURE_IMAGE_UNITS', 16], ['MAX_COMBINED_TEXTURE_IMAGE_UNITS', 32], ['MAX_VERTEX_ATTRIBS', 16], ['MAX_UNIFORM_BLOCK_SIZE', 65536], ['MAX_UNIFORM_BUFFER_BINDINGS', 72], ['MAX_SAMPLES', 4], ['MAX_DRAW_BUFFERS', 8], ['MAX_COLOR_ATTACHMENTS', 8], ['UNIFORM_BUFFER_OFFSET_ALIGNMENT', 256]]) if (p === value(k)) return v; if (p === value('SCISSOR_BOX') || p === value('VIEWPORT')) return new Int32Array([0, 0, canvas.width, canvas.height]); if (p === value('VERSION')) return 'WebGL 2.0'; if (p === value('SHADING_LANGUAGE_VERSION')) return 'WebGL GLSL ES 3.00'; return 0; },
+    getExtension: k => /astc/.test(k) ? { getSupportedProfiles: () => ['ldr'], COMPRESSED_RGBA_ASTC_4x4_KHR: 0x93b0 } : /aniso|multi_draw|color_buffer|linear|clip/.test(k) ? {} : null, getSupportedExtensions: () => [], getContextAttributes: () => ({ alpha: true, antialias: false, depth: true, stencil: false }), isContextLost: () => false, getError: () => 0,
+    getShaderPrecisionFormat: () => ({ rangeMin: 127, rangeMax: 127, precision: 23 }), getShaderParameter: () => true, getProgramParameter: (p, k) => k === value('LINK_STATUS') || k === value('COMPLETION_STATUS_KHR') ? true : 0, getProgramInfoLog: () => '', getShaderInfoLog: () => '', getShaderSource: () => '',
+    checkFramebufferStatus: () => value('FRAMEBUFFER_COMPLETE'), getUniformLocation: () => ({}), getAttribLocation: () => 0, getUniformBlockIndex: () => 0, getActiveUniform: () => null, getActiveAttrib: () => null, clientWaitSync: () => value('CONDITION_SATISFIED'), getSyncParameter: () => value('SIGNALED'), fenceSync: () => ({}), getQueryParameter: () => 1,
+  };
+  return new Proxy(say, { get: (o, k) => k in o ? o[k] : typeof k !== 'string' ? undefined : /^[A-Z][A-Z0-9_]*$/.test(k) ? value(k) : k.startsWith('create') ? () => ({}) : o[k] = () => undefined, set: (o, k, v) => { o[k] = v; return true; } });
+}

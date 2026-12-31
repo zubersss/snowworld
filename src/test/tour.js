@@ -7,6 +7,6 @@ export async function tour({ d, seconds = 9, posters = false }) {
   await stop('home'); await stop('ways', () => press('[data-do=ways]')); press('[data-do=home]'); show('coat'); await stop('coat', () => press('[data-do=coat]')); press('[data-do=home3]'); show('home');
   await stop('records', () => press('[data-do=records]')); for (const t of ['deeds', 'settings', 'premium', 'privacy', 'credits']) await stop(t, () => press(`[data-tab=${t}]`)); press('[data-do=close]');
   show('play'); await stop('play', () => d.go('road')); d.play.fate.safe = true; d.kept.learnt = Object.fromEntries(['walk', 'look', 'cast', 'send', 'pick', 'noise', 'door'].map(k => [k, 1])); d.lessons.clear(); d.hud.say('', .1);
-  for (const [n, id] of [['storm', 'storm'], ['fire', 'fire'], ['gravity', 'gravity'], ['water', 'water']]) { show(n); await stop(n, () => { d.hours.set(1); d.play.powers.pick(id); }); }
+  for (const [n, id] of [['storm', 'storm'], ['fire', 'fire'], ['light', 'light'], ['water', 'water']]) { show(n); await stop(n, () => { d.hours.set(1); d.play.powers.pick(id); }); }
   await stop('wheel', () => d.play.powers.pad.setOpen(true)); d.play.powers.pad.setOpen(false); await stop('halt', () => d.halt()); d.unhalt(); await wait(1); const F = d.play.fate; F.safe = false; F.grace = 0; F.shield = 0; F.from = d.play.horde.list[0] ?? null; F.hurt(9, 1, 0, 'slam'); await wait(6); await stop('end'); at.name = 'over';
 }

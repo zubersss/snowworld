@@ -14,7 +14,7 @@ export function createFilm(g, scene, camera, sky, light, ground, gusts, weather)
   const R = g.renderer; R.outputColorSpace = THREE.LinearSRGBColorSpace; R.toneMapping = THREE.NoToneMapping;
   const small = g.gpu && R.backend.device.features.has('rg11b10ufloat-renderable');
   // four bytes a point in place of eight, wherever a picture is read again and again: ten bits of the root of each colour
-  const packed = !!g.gpu, tight = t => { t.type = THREE.UnsignedInt2101010RevType ?? THREE.UnsignedByteType; t.internalFormat = 'rgb10a2unorm'; };
+  const packed = !!g.gpu, tight = t => { t.type = THREE.UnsignedByteType; t.internalFormat = 'rgb10a2unorm'; };
   const rt = (depth, type = THREE.HalfFloatType, format = THREE.RGBAFormat) => { const t = new THREE.RenderTarget(4, 4, { type, format, depthBuffer: depth, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false }); if (depth) { t.depthTexture = new THREE.DepthTexture(4, 4, THREE.FloatType); } return t; };
   // the shot itself: colour, and how far whatever moves by itself has come since the last one
   const shot = new THREE.RenderTarget(4, 4, { count: 2, type: THREE.HalfFloatType, depthBuffer: true, minFilter: THREE.NearestFilter, magFilter: THREE.LinearFilter, generateMipmaps: false }); shot.depthTexture = new THREE.DepthTexture(4, 4, THREE.FloatType);

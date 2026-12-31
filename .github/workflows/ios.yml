@@ -31,6 +31,15 @@ jobs:
           xcodebuild build -project ios/MagusValley.xcodeproj -scheme MagusValley -configuration Release -destination 'generic/platform=iOS' \
             -derivedDataPath ios/build/device CODE_SIGNING_ALLOWED=NO > release-log.txt 2>&1 || { grep -E 'error:|warning:' release-log.txt | sort -u > e.txt; tail -20 release-log.txt >> e.txt; python3 tools/ios/say.py error release e.txt; exit 1; }
           { grep -E 'warning:' release-log.txt | sort -u; du -sh ios/build/device/Build/Products/Release-iphoneos/MagusValley.app; } > e.txt; python3 tools/ios/say.py notice release e.txt
+      - name: Open it in the simulator
+        run: |
+          VALLEY_TOOLS=1 npm run build:ios > /dev/null
+          UDID=$(python3 tools/ios/phone.py)
+          rm -rf out; mkdir out
+          xcodebuild build -project ios/MagusValley.xcodeproj -scheme MagusValley -configuration Debug -destination "id=$UDID" -derivedDataPath ios/build/derived CODE_SIGNING_ALLOWED=NO > debug-log.txt 2>&1 || { grep error: debug-log.txt | sort -u > e.txt; python3 tools/ios/say.py error debug e.txt; exit 1; }
+          QUERY="$(cat tools/ios/query.txt 2>/dev/null)" bash tools/ios/watch.sh $UDID ios/build/derived/Build/Products/Debug-iphonesimulator/MagusValley.app ${{ inputs.seconds || 420 }}
+          python3 tools/ios/say.py notice watch out/watch.txt 6000; python3 tools/ios/say.py notice webkit out/webkit.txt 6000; [ -f out/report.json ] && python3 tools/ios/say.py notice report out/report.json 6000
+          for f in out/*.png; do sips -r 270 -s format jpeg -s formatOptions 55 --resampleWidth 1100 "$f" --out "${f%.png}.jpg" > /dev/null; done; GH_TOKEN=${{ github.token }} python3 tools/ios/pictures.py out/*.jpg; true
       - name: The shop and the ad, against test stores
         continue-on-error: true
         run: |
@@ -39,14 +48,6 @@ jobs:
           xcodebuild test -project ios/MagusValley.xcodeproj -scheme MagusValley -only-testing:ShopTests -destination "id=$UDID" -derivedDataPath ios/build/derived > unit-log.txt 2>&1 && OK=0 || OK=1
           { grep -E "error:|Test Case .*(passed|failed)|Executed" unit-log.txt | sed 's/.*ShopTests\.//' | sort -u | cut -c1-300; [ $OK = 0 ] || tail -5 unit-log.txt; } > e.txt; python3 tools/ios/say.py notice shop e.txt 6000 || true
           python3 tools/ios/say.py notice packages ios/MagusValley.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved 3000; exit $OK
-      - name: Open it in the simulator
-        run: |
-          VALLEY_TOOLS=1 npm run build:ios > /dev/null
-          UDID=$(python3 tools/ios/phone.py)
-          xcodebuild build -project ios/MagusValley.xcodeproj -scheme MagusValley -configuration Debug -destination "id=$UDID" -derivedDataPath ios/build/derived CODE_SIGNING_ALLOWED=NO > debug-log.txt 2>&1 || { grep error: debug-log.txt | sort -u > e.txt; python3 tools/ios/say.py error debug e.txt; exit 1; }
-          QUERY="$(cat tools/ios/query.txt 2>/dev/null)" bash tools/ios/watch.sh $UDID ios/build/derived/Build/Products/Debug-iphonesimulator/MagusValley.app ${{ inputs.seconds || 420 }}
-          python3 tools/ios/say.py notice watch out/watch.txt 6000; python3 tools/ios/say.py notice webkit out/webkit.txt 6000; [ -f out/report.json ] && python3 tools/ios/say.py notice report out/report.json 6000
-          for f in out/*.png; do sips -r 270 -s format jpeg -s formatOptions 55 --resampleWidth 1100 "$f" --out "${f%.png}.jpg" > /dev/null; done; GH_TOKEN=${{ github.token }} python3 tools/ios/pictures.py out/*.jpg; true
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: simulator, path: out }
