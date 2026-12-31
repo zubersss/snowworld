@@ -31,7 +31,7 @@ export async function createGfx(canvas, { webgl = false } = {}) {
 
   const files = new Map(); let got = 0, want = 0;
   const g = Object.assign(g0, { renderer, gpu, onprogress: null });
-  const track = p => { want++; return p.then(v => { got++; g.onprogress?.(got / want); return v; }); };
+  const open = g.open = new Set(), track = (p, name) => { want++; open.add(name); return p.then(v => { got++; open.delete(name); g.onprogress?.(got / want); return v; }); };
   // Some page hosts refuse .glb, .bin or .ktx2. The build leaves a text copy of each beside it for them.
   const read = async name => {
     const r = await fetch(url(name)).catch(() => null); if (r?.ok) return r.arrayBuffer();
@@ -43,14 +43,14 @@ export async function createGfx(canvas, { webgl = false } = {}) {
       t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
       t.wrapS = t.wrapT = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
       t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = aniso; t.needsUpdate = true; t.name = name; t.onUpdate = spent; return t;
-    })));
+    }), name));
     return files.get(name);
   };
   g.mesh = async name => {
-    const s = (await track(read(`assets/mesh/${name}.glb`).then(b => gltf.parseAsync(b, '')))).scene; s.updateMatrixWorld(true); const out = {};
+    const s = (await track(read(`assets/mesh/${name}.glb`).then(b => gltf.parseAsync(b, '')), name)).scene; s.updateMatrixWorld(true); const out = {};
     s.traverse(o => { if (o.isMesh) { const k = o.name || o.parent.name; o.userData.world = o.matrixWorld.clone(); out[k] = o; } }); return out;
   };
-  g.bin = name => track(read(name));
+  g.bin = name => track(read(name), name);
   // An RGBE channel and its exponent are both bytes. Convert the possible
   // pairs once, with exactly the same rounding as the texture upload.
   let radiance;
