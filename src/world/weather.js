@@ -27,12 +27,15 @@ export function createWeather() {
     airAt(x, z, out) { const g = gustAt(x, z), k = u.strength.value * (.32 + 1.25 * g); out[0] = u.dir.value.x * k; out[1] = u.dir.value.y * k; return g; },
     /** A caster leans on the wind: for a while it blows his way, and harder. */
     push(dx, dz, k) { w.ex = dx; w.ez = dz; w.extra = Math.max(w.extra, k); w.pushed = .25; },
+    /** For a while it goes another way than it would have by itself: mist and strength are added, left: seconds */
+    brew(o) { w.brewing = { mist: 0, strength: 0, left: 60, ...o }; },
     /** Fixes the weather (pictures and tests), or null to let it change by itself. */
     set(o) { w.hold = o; if (o) { u.strength.value = o.strength ?? u.strength.value; u.mist.value = o.mist ?? u.mist.value; } },
     update(dt) {
       w.t += dt; w.here += ((w.near ?? 0) - w.here) * (1 - Math.exp(-dt * 2.5)); const t = w.t, slow = (a, b) => .5 + .5 * Math.sin(t * a + b) * Math.cos(t * a * .37 + b * 2.1);
       // it breathes over minutes: mist gathers when the wind drops and is torn when it rises
       if (!w.hold) { const x = slow(.021, .6), y = slow(.0085, 2.2); w.goal.strength = .30 + .75 * x * x + .5 * Math.max(0, y - .62); w.goal.mist = Math.max(0, Math.min(1, .20 + .36 * w.gloom + .85 * y * (1.15 - .75 * x))); }
+      if (w.brewing) { const b = w.brewing; b.left -= dt; if (b.left < 0 || w.hold) w.brewing = null; else { w.goal.mist = Math.max(0, Math.min(1, w.goal.mist + b.mist)); w.goal.strength = Math.max(.1, w.goal.strength + b.strength); } }
       const G = w.hold ?? w.goal, k = 1 - Math.exp(-dt * .35); { const s = u.strength.value - (w.was ?? 0); u.strength.value += ((G.strength ?? s) - s) * k; } u.mist.value += ((G.mist ?? u.mist.value) - u.mist.value) * k * .5;
       const a = .37 + .22 * Math.sin(t * .013) + .10 * Math.sin(t * .041 + 1), D = u.dir.value; w.pushed = Math.max(0, (w.pushed ?? 0) - dt); if (!w.pushed) w.extra *= Math.exp(-dt * .5); const e = Math.min(1, w.extra), wx = Math.cos(a) * (1 - e) + w.ex * e, wz = Math.sin(a) * (1 - e) + w.ez * e, turn = Math.min(1, dt * 1.6); D.x += (wx - D.x) * turn; D.y += (wz - D.y) * turn; const len = dist3(D.x, D.y) || 1; D.x /= len; D.y /= len; u.strength.value += (w.extra * 1.3 - (w.was ?? 0)); w.was = w.extra * 1.3; w.speed = 3 + 7.5 * u.strength.value; u.run.value = (u.run.value + w.speed * dt) % LONG; const q = u.strength.value * (1.1 + 3.0 * w.here) + .25; const b = u.blow.value; b.x += D.x * q * dt; b.z += D.y * q * dt; b.y -= dt * (.42 + .1 * u.strength.value);
     },

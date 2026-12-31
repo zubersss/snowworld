@@ -1,4 +1,4 @@
-// The buttons at the right thumb: three for the power in his hands, and a small one that opens the wheel of all seven and the size.
+// The buttons at the right thumb: three for the power in his hands, and a small one that opens the wheel of all twelve and the size.
 // One rule for every power: the big button strikes at once and goes on while it is held; the second gathers while it is held and sends it where he looks
 // when it is let go; the third is for what stands round him. The thumb that holds a button also turns the view, so he aims with the button down.
 // Each power brings its own frame (its sign, drawn by tools/sigils.py) and its own gauge. And when something of a button is still out there,

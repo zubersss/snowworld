@@ -110,6 +110,8 @@ export function createSound() {
       if (idle) { if (talk > 0) return; if (day) { if (seen) talk = A2(7, 13); else { talk = A2(28, 60); v = .16; low = 480; } } else { if (dist > 16 && R() < .3) return; talk = dist < 16 ? A2(2.8, 5.6) : A2(5, 11); } } else { if (cry > 0) return; cry = what === 'attack' ? 1.7 : 1.1; talk = Math.max(talk, 2.5); }
       play(q[0], q[1] * v, { ...o, rate: q[2] * (.90 + .2 * seed), wet: .12 + Math.min(.7, dist * .03), ...(low ? { dull: low } : {}) }); if (what === 'notice' && dist < 16 && seen) play('bowed', .3 * (1 - dist / 24), { rate: 1.7, pan: pan * .5, wet: .3 });
     },
+    /** something out there, at a place, that tells him where they will come from */
+    omen(name, v, x, z, o = {}) { const [d, s] = side(x, z); play(name, v, { far: d * .75, pan: s, wet: .55, rate: A2(.9, 1.08), ...o }); },
     /** him */
     hurt(how, life) { play('hit', .9); if (how !== 'bite' || R() < .6) play('grunt', .8 + .3 * (1 - life), { at: .03 }); }, strain() { if (R() < .55) play('strain', .75); }, die() { play('dying', 1); play('bowed', 1, { rate: .6, wet: .6 }); },
     heart(k, dt) { if (k < .06) { beat = 0; return; } beat -= dt * (1 + .9 * k); if (beat < 0) { beat = 1.05; play('heart', .14 + .36 * k, { rate: .95 }); } },

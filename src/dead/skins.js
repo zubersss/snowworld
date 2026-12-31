@@ -5,7 +5,7 @@ import { Fn, If, vec2, vec3, vec4, float, int, ivec2, attribute, texture, textur
 import { uniform, time, before, moved, trail, speck } from '../shared.js';
 
 const KIND = { float32: Float32Array, int16: Int16Array, int8: Int8Array, uint8: Uint8Array, uint16: Uint16Array, uint32: Uint32Array };
-export const ROWS = 14;                                     // at most this many bodies at once
+export const ROWS = 40;                                     // at most this many bodies at once
 export async function createSkins(g, scene, sky, light, ground, gusts, weather, weave, kinds) {
   const AROUND = light.others.around, files = await Promise.all(kinds.map(k => Promise.all([g.json(`assets/dead/${k}.json`), g.bin(`assets/dead/${k}.bin`)]))), bones = files[0][0].skeleton.bones.length, wide = bones * 3 + 2, HALF = wide * ROWS * 4, data = new Float32Array(HALF * 2), shown = new Float32Array(HALF), tex = new THREE.DataTexture(data, wide, ROWS * 2, THREE.RGBAFormat, THREE.FloatType); tex.minFilter = tex.magFilter = THREE.NearestFilter; tex.needsUpdate = true;
   const u = { eyes: uniform(1), dark: uniform(1), wisp: uniform(1), centre: light.others.u.centre };
@@ -50,21 +50,21 @@ export async function createSkins(g, scene, sky, light, ground, gusts, weather, 
     const make = (mat, to, order) => { const e = new THREE.InstancedBufferGeometry(), r = new THREE.InstancedBufferAttribute(new Float32Array(ROWS), 1); for (const k in base) e.setAttribute(k, base[k]); e.setIndex(index); e.setAttribute('row', r); e.instanceCount = 0; const o = new THREE.Mesh(e, mat); o.frustumCulled = false; o.matrixAutoUpdate = false; o.renderOrder = order; o.visible = false; to.add(o); return { o, e, r, n: 0 }; };
     return { show: make(l < 2 ? mats[i].near : mats[i].far, scene, -1), cast: l === 2 ? make(mats[i].flat, dark, 0) : null, tris: index.count / 3 };
   }));
-  const all = levels.flat().flatMap(l => [l.show, l.cast]).filter(Boolean); let on = false;
+  const all = levels.flat().flatMap(l => [l.show, l.cast]).filter(Boolean), had = [0, 0, 0, 0], SPOTS = (ROWS - 1) * 3; let on = false;
   const S = {
-    dark, extra: 0, more: 0, trunks: 0, alive: 0,
+    dark, extra: 0, more: 0, trunks: 0, alive: 0, most: [3, 7, 16, 99],      // in a crowd only the nearest are drawn with everything they have
     /** The same soft shadow for anything else that moves: pos where it is, floor the ground under it. */
     flatOf(pos, floor) { const m = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide, depthTest: false, depthWrite: false, transparent: true, fog: false, blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor }), h = pos.y.sub(floor), L = light.u.sunDir, run = min(h.max(0).div(max(L.y, .10)), 9); m.vertexNode = vec4(pos.x.sub(L.x.mul(run)).sub(u.centre.x).div(AROUND).mul(2), pos.z.sub(L.z.mul(run)).sub(u.centre.y).div(AROUND).mul(-2), .5, 1); m.colorNode = vec4(smoothstep(-.1, 2, h).mul(.62).oneMinus().toVarying(), 0, 0, 1); return m; },
     u, data, tex, wide, bones, levels, mats, wall, info: files.map(f => f[0]),
     /** list: bodies to draw, each with row, kind, near (distance), P and touch */
     draw(list, x, z) {
       data.set(shown, HALF); shown.set(data.subarray(0, HALF));
-      for (const a of all) a.n = 0; let s = 0; const spot = spots[1].array, put = (a, r) => {
+      for (const a of all) a.n = 0; let s = 0; had.fill(0); const spot = spots[1].array, put = (a, r) => {
         // Body slots persist across frames even while the pose changes.
         const i = a.n++;
         if (a.r.array[i] !== r) { a.r.array[i] = r; sendInstances(a.r, 1, i); }
       };
-      for (const b of list) { const L = levels[b.kind], d = b.eye ?? b.near, l = b.level = d < 6.5 ? 0 : d < 15 ? 1 : d < 36 ? 2 : 3; put(L[l].show, b.row); if (d < 30 && b.gone < .5) { put(L[2].cast, b.row); for (const [i, r, k] of b.touch) { const P = b.fig.P, y = P[i * 3 + 1] - b.floor; spot.set([P[i * 3], P[i * 3 + 2], r, k * Math.max(0, 1 - y / .9)], s++ * 4); } } }
+      for (const b of list) { const L = levels[b.kind], d = b.eye ?? b.near, m = S.most; let l = d < 6.5 ? 0 : d < 15 ? 1 : d < 36 ? 2 : 3; while (l < 3 && had[l] >= m[l]) l++; b.level = l; if (!b.behind) { had[l]++; put(L[l].show, b.row); } if (d < 30 && b.gone < .5 && s < SPOTS) { put(L[2].cast, b.row); for (const [i, r, k] of b.touch) { const P = b.fig.P, y = P[i * 3 + 1] - b.floor; spot.set([P[i * 3], P[i * 3 + 2], r, k * Math.max(0, 1 - y / .9)], s++ * 4); } } }
       for (const a of all) { a.o.visible = a.n > 0; a.e.instanceCount = a.n; } spots[0].instanceCount = s; sendInstances(spots[1], s); if (list.length) tex.needsUpdate = true;
       const any = s > 0 || S.extra > 0 || S.more > 0 || S.trunks > 0 || S.alive > 0 || levels.some(L => L[2].cast.n); if (any || on) { const R = g.renderer, rt = R.getRenderTarget(), al = R.getClearAlpha(); R.getClearColor(was); u.centre.value.set(x, z); R.setClearColor(0, 1); R.setRenderTarget(wall); R.render(dark, cam); R.setRenderTarget(rt); R.setClearColor(was, al); } on = any; light.others.u.on.value = any ? 1 : 0;
     },

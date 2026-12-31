@@ -36,10 +36,10 @@ export function createSolids(things, ground) {
     /** a stone is taken from its place; laid down in another; and all of them put back */
     lift(i) { if (own.has(i)) { drop(i); rest.set(i, true); } }, lay(i) { const o = own.get(i); if (!o) return; const j = i * 6, d = S[j + 3] - o.home[3], c = Math.cos(d), n = Math.sin(d), X = o.x - o.home[0], Z = o.z - o.home[2]; add({ ...o, x: S[j] + X * c + Z * n, z: S[j + 2] + Z * c - X * n, top: S[j + 1] + o.top - o.home[1] }); }, mend() { for (const i of rest.keys()) { drop(i); add({ ...own.get(i) }); } rest.clear(); },
     /** Where a step from x0, z0 to x, z really ends: he slides along what is in the way, and steep ground slows and stops him. */
-    block(x0, z0, x, z) {
+    block(x0, z0, x, z, least = 0) { // least: how much of a step is left on the steepest ground (the dead go up it on their hands)
       for (let n = 0; n < 3; n++) for (const o of near(x, z)) { const dx = x - o.x, dz = z - o.z, d = len(dx, dz) || 1e-3, r = o.r + BODY; if (d < r) { x = o.x + dx / d * r; z = o.z + dz / d * r; } }
       for (const b of boxes) { const u = x - b.x, v = z - b.z, p = u * b.c + v * b.s, q = v * b.c - u * b.s, ex = b.w + BODY - Math.abs(p), ez = b.d + BODY - Math.abs(q); if (ex > 0 && ez > 0) { const P = ex < ez ? Math.sign(p) * (b.w + BODY) : p, Q = ex < ez ? q : Math.sign(q) * (b.d + BODY); x = b.x + P * b.c - Q * b.s; z = b.z + P * b.s + Q * b.c; } }
-      const h0 = ground.height(x0, z0), h = ground.height(x, z), d = len(x - x0, z - z0); if (d > 1e-5) { const up = (h - h0) / d, k = up > .55 ? Math.max(0, 1 - (up - .55) * 2.2) : 1; if (Math.abs(x) > 160 || Math.abs(z) > 160) return [x0, z0]; if (k < 1) { x = x0 + (x - x0) * k; z = z0 + (z - z0) * k; } } return [x, z];
+      const h0 = ground.height(x0, z0), h = ground.height(x, z), d = len(x - x0, z - z0); if (d > 1e-5) { const up = (h - h0) / d, k = up > .55 ? Math.max(least, 1 - (up - .55) * 2.2) : 1; if (Math.abs(x) > 160 || Math.abs(z) > 160) return [x0, z0]; if (k < 1) { x = x0 + (x - x0) * k; z = z0 + (z - z0) * k; } } return [x, z];
     },
     /** How far a line can run from a to b before something stands in it (0..1). */
     clear(ax, ay, az, bx, by, bz) {
