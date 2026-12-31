@@ -12,3 +12,5 @@ export async function tour({ d, seconds = 15, posters = false }) {
   for (const [n, id] of [['storm', 'storm'], ['fire', 'fire'], ['light', 'light'], ['water', 'water']]) { show(n); await stop(n, () => { d.hours.set(1); d.play.powers.pick(id); }); await cut(n, n); }
   await stop('wheel', () => d.play.powers.pad.setOpen(true)); d.play.powers.pad.setOpen(false); await stop('halt', () => d.halt()); d.unhalt(); await wait(1); const F = d.play.fate; F.safe = false; F.grace = 0; F.shield = 0; F.from = d.play.horde.list[0] ?? null; F.hurt(9, 1, 0, 'slam'); await wait(6); await stop('end'); await cut('end', 'play'); at.name = 'over';
 }
+/** ?fall : sets out and falls, and leaves the rest to whoever holds the phone */
+export async function fall({ d }) { const wait = s => new Promise(r => setTimeout(r, s * 1000)); d.go('road'); await wait(4); const F = d.play.fate; F.grace = 0; F.hurt(9, 1, 0, 'slam'); }

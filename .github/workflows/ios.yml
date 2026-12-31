@@ -48,6 +48,22 @@ jobs:
           xcodebuild test -project ios/MagusValley.xcodeproj -scheme MagusValley -only-testing:ShopTests -destination "id=$UDID" -derivedDataPath ios/build/derived > unit-log.txt 2>&1 && OK=0 || OK=1
           { grep -E "error:|Test Case .*(passed|failed)|Executed" unit-log.txt | sed 's/.*ShopTests\.//' | sort -u | cut -c1-300; [ $OK = 0 ] || tail -5 unit-log.txt; } > e.txt; python3 tools/ios/say.py notice shop e.txt 6000 || true
           python3 tools/ios/say.py notice packages ios/MagusValley.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved 3000; exit $OK
+      - name: Fall, watch Google's test ad to its end, and stand up again
+        continue-on-error: true
+        run: |
+          UDID=$(python3 tools/ios/phone.py); xcrun simctl boot $UDID 2> /dev/null || true; xcrun simctl bootstatus $UDID -b > /dev/null
+          xcodebuild test -project ios/MagusValley.xcodeproj -scheme MagusValley -only-testing:PlayTests -destination "id=$UDID" -derivedDataPath ios/build/derived -resultBundlePath out/play.xcresult > play-log.txt 2>&1 && OK=0 || OK=1
+          { grep -E "error:|Test Case .*(passed|failed)|SEEN" play-log.txt | sort -u | cut -c1-600; [ $OK = 0 ] || tail -4 play-log.txt; } > e.txt; python3 tools/ios/say.py notice play e.txt 6000 || true
+          mkdir -p out/play; xcrun xcresulttool export attachments --path out/play.xcresult --output-path out/play > /dev/null 2>&1 || true
+          python3 - <<'P'
+          import json, pathlib, subprocess
+          d = pathlib.Path('out/play'); m = d / 'manifest.json'
+          for t in json.loads(m.read_text()) if m.exists() else []:
+              for a in t['attachments']:
+                  n = a.get('suggestedHumanReadableName', a['exportedFileName']).split('_')[0]
+                  subprocess.run(['sips', '-s', 'format', 'jpeg', '-s', 'formatOptions', '40', '--resampleWidth', '1000', str(d / a['exportedFileName']), '--out', f'out/play-{n}.jpg'], capture_output=True)
+          P
+          GH_TOKEN=${{ github.token }} python3 tools/ios/pictures.py $(ls out/play-*.jpg); exit $OK
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: simulator, path: out }

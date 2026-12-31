@@ -8,10 +8,14 @@ Four kinds of lines. **Checked** says how it was checked. **Built, not proven** 
 |---|---|
 | The app builds for a real iPhone | Xcode 26.6 on GitHub's Mac, Release, unsigned, on every push |
 | The game loads out of the app itself, with no internet address in it | iPhone 17 simulator, iOS 26.2; `tools/ios/pack.mjs` stops a build that names an outside address |
+| Every screen, a run, a pause, a fall and the page after it work in Apple's own web view, with no error | the same simulator walks through them by itself and is photographed. That Mac has no graphics chip strong enough, so the valley's picture was left out there; the picture itself was drawn and looked at on another machine |
 | Price, buying, buying twice, restoring, nothing to restore, refund, waiting for a parent, failed payment, no App Store | 9 tests against Apple's StoreKit test store, on GitHub's Mac |
 | Google's test ad arrives over the real network; Premium never asks for one | 2 tests, same place |
 | Revive: once in a run, not by a double tap, a late or a foreign answer, a reload or a closed app; 60 % health; five seconds of shelter; hour, crowd and danger unchanged; every kind of ad failure leaves a way on; second fall ends the run | 32 checks in the running game |
 | All 36 casts and all ten encounters run without an error | played by script |
+| 36 minutes of fighting without a pause: no error, memory as high at the end as at the start | played by script, all powers, up to 34 bodies |
+| The game's own thinking takes about 5 thousandths of a second for each picture with a full crowd (99 of 100 under 15) | measured on a cloud computer, not on a phone |
+| How hard it is | a practice player that never misses lived 30 minutes and came down to a third of its health twice. People will fall earlier |
 | After the loading screen the chip has nothing new to learn, day or night (that is where hitches in a first fight come from) | counted in every cast, 0 found |
 | Sounds, scans, fonts and movements may be used in a sold game | `docs/ASSETS.md`: public domain, CC0, OFL, and CMU's motion data with its credit; full licenses are in the app |
 | No keys, no real ad numbers in the repository | `git log -p` searched; the release build refuses test numbers |
