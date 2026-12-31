@@ -41,3 +41,19 @@ Four kinds of lines. **Checked** says how it was checked. **Built, not proven** 
 7. Premium: buy (free in TestFlight), delete the app, install again, Restore purchases.
 8. A call or an alarm while you fight: the game stands still and waits.
 9. Ring switch off: no sound. Your own music goes on.
+
+## Known flaws
+- Bushes right in front of the camera show their leaves as flat pieces.
+- He can walk through the trunk of a tree that lies on the ground.
+- Apple's simulator on GitHub cannot draw the valley, so the real picture inside the app was never seen on Apple hardware by anyone. The first TestFlight build is the first true look.
+- The chip cost of four of the twelve powers beside each other (time, space, light, cut) was not measured. The speed test on the phone covers them.
+
+## Needs you
+| What | Where it is described |
+|---|---|
+| Apple's developer program, USD 99 a year, agreements, tax and bank | `STEPS.md` 1 |
+| Codemagic account and Apple's upload key, typed in by you | `STEPS.md` 3 |
+| AdMob account, the real ad numbers, the message for Europe | `STEPS.md` 5 |
+| Your yes to the privacy policy and the support page, and a support address, before they go online | `STEPS.md` 6 |
+| Whether the repository stays public. It is public now: anybody can read and copy the code and the pictures | GitHub, the repository's Settings, at the bottom |
+| Pressing Add for Review, and later Release | `STEPS.md` 7 |

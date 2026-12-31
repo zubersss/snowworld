@@ -65,6 +65,7 @@ h1,h2{font-family:Alegreya,Georgia,serif;margin:0;text-wrap:balance}
 #keys,#power{zoom:var(--big)}
 /* these come last, or what stands above would win over them */
 @media(max-aspect-ratio:1/1){#upright{display:grid}}
-@media(max-height:400px){.items button{min-height:39px;padding:4px 14px 4px 0;font-size:20px}#home h1{font-size:46px}.side .lead{margin:4px 0 6px}}
+@media(max-height:430px){.items button{min-height:40px;padding:4px 14px 4px 0;font-size:21px}#home h1{font-size:50px}#home .lead{margin:4px 0 6px;max-width:none}#home .line{min-height:40px}}
+@media(max-height:400px){#home .line{min-height:36px}.side{padding-top:12px;padding-bottom:max(12px,var(--bb))}.items button{min-height:38px;padding:4px 14px 4px 0;font-size:20px}#home h1{font-size:46px}.side .lead{margin:4px 0 6px}}
 @media(max-height:370px){.items button{min-height:42px;font-size:20px}.lead{margin:5px 0 8px}#home h1{font-size:42px}.facts{font-size:15.500px;gap:3px 18px}}
 @media(prefers-reduced-motion:reduce){#end{animation:none}}
