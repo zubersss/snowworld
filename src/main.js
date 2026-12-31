@@ -170,7 +170,7 @@ function dress() { const S = kept.set, r = lookOf(ROBES, S.robe), a = lookOf(AUR
 function wear(on) { if (mode !== 'home') return; if (on) { hours.set(.72); play.on = false; play.place(61.6, 43.2, 1.9); play.cam.a = 1.9 + Math.PI + .5; play.cam.pose = { side: -1.45, far: 3.1 }; } else { play.cam.pose = null; play.home(); hours.set(0); setView(); } governor.quiet(); }
 /** a new run. id: the way he chose, or null for the one he walked last */
 function setOut(id) {
-  way = wayOf(id ?? kept.lastWay); kept.lastWay = way.id; kept.run = null; kept.runs++; run = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), risen: false, told: [0, 0, 0] }; for (const k in play.powers.used) delete play.powers.used[k]; play.home(); rules(); hours.set(null); hours.restart(way.night ? 245 : 48); rounds.start(); rounds.on = true; deeds.start(); begin();
+  way = wayOf(id ?? kept.lastWay); kept.lastWay = way.id; kept.run = null; kept.runs++; run = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), risen: false, told: [0, 0, 0] }; for (const k in play.powers.used) delete play.powers.used[k]; play.home(); rules(); hours.set(null); hours.restart(way.night ? 245 : 104); rounds.start(); rounds.on = true; deeds.start(); begin();
   if (kept.runs < 4) hud.say('Survive as long as you can. The lit doors of the valley hold them off for a while.', 7);
 }
 /** the run he left. One in which he fell opens where he lies, and he can still choose */
