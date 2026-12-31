@@ -7,9 +7,9 @@ export function createLessons({ hud, play, target }) {
     ['look', () => `Look round with your ${right()} thumb`, () => looked > 260],
     ['cast', () => 'Tap the big button. A gust goes where you look', () => cast === 0],
     ['send', () => 'Hold the button beside it, aim, and let go', () => sent],
-    ['pick', () => 'The round button above opens the wheel. Choose another power', () => picked],
-    ['noise', () => 'Every cast is heard, and so is running. The louder you are, the more of them come', () => t > 7],
-    ['door', () => 'The mark above shows the nearest door that waits. Stand there quietly, and it will open', () => t > 8 || !target()],
+    ['pick', () => 'The round button above opens the wheel. Twelve powers wait on it', () => picked],
+    ['noise', () => 'Every cast is heard, and so is running. When many fall at once, your breath comes back', () => t > 7],
+    ['door', () => 'Survive as long as you can. A lit door keeps them off for a while: the mark above shows the nearest', () => t > 8 || !target()],
   ];
   play.onlook = v => { looked += v; }; play.oncast = n => { cast = n; }; play.powers.onpick = () => { picked = true; };
   return {

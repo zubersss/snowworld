@@ -16,6 +16,14 @@ export const keep = text => send({ what: 'keep', text });
 export const awake = on => send({ what: 'awake', on });
 /** beats: [start s, length s (0 is a tap), strength, sharpness] */
 export const feel = beats => send({ what: 'feel', beats });
+/** what: buy, restore, ask */
+export const shop = what => send({ what: 'shop', do: what });
+/** what: load, show, stop */
+export const ad = (what, token = '') => send({ what: 'ad', do: what, token });
+/** what the app keeps so that a revival that was earned is not lost when the phone closes the game at that very moment */
+export const earned = () => told.earned ?? null, spent = token => { if (told.earned === token) told.earned = null; send({ what: 'spent', token }); };
+/** opens one of the game's own pages in Safari: help, privacy */
+export const open = page => { if (host) send({ what: 'open', page }); };
 /** opens the page afresh */
 export const again = () => { if (host) send({ what: 'again' }); else location.reload(); };
 /** for the tests only: what the game knows of itself, for the builder to read */

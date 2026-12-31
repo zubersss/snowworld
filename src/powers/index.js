@@ -32,7 +32,7 @@ const FULL = 1.5, SMALL = 4, LARGE = 54, START = 14;       // seconds to gather 
 export function createPowers(o) {
   const { root, camera, ground, gusts, weather, sound, fx, water, marks, buzz, shake, light, sigils, strands, emblems } = o, noise = createNoise(weather, ground), zones = createZones(), flood = water.flood, world = { pace: 1, own: 1, goal: 1 }, kit = createKit({ ...o, LEVEL }), S = { ...o, flood, noise, zones, kit, world, LEVEL, THREE, tire: v => tire(v), wall: (x0, y, z0, x1, z1) => o.solids.clear(x0, y, z0, x1, y, z1) < .5 }, by = S.by = {}; S.felled = createFelled({ ...o, noise, buzz, shake, LEVEL }); S.either = either; S.crowdOf = () => S.crowd;
   const all = [createWind, createFire, createRiver, createIce, createStorm, createMist, createGravity, createBloom, createTime, createBend, createLight, createCut].map(f => { const p = f(S); return by[p.id] = p; }), list = ['wind', 'fire', 'water', 'ice', 'storm', 'mist', 'gravity', 'bloom', 'time', 'space', 'light', 'cut'].map(id => by[id]), meet = createMeetings(S); light.made.day = by.light.day;
-  let tired = 0, rest = 0, menu = 1, now = list[0], size = START, charge = 0, held = null, preview = 0, chosen = null; const a = { x: 0, z: 0, ax: 0, az: 0, dx: 0, dz: 1, far: 0, up: 0, size, target: null };
+  const used = {}, tintOf = () => aura ? aura.to ? aura.tint.map((v, i) => v + (aura.to[i] - v) * (.5 + .5 * Math.sin(T * 1.1))) : aura.tint : now.tint; let T = 0, aura = null, awe = 0, slowly = 1, tired = 0, rest = 0, menu = 1, now = list[0], size = START, charge = 0, held = null, preview = 0, chosen = null; const a = { x: 0, z: 0, ax: 0, az: 0, dx: 0, dz: 1, far: 0, up: 0, size, target: null };
   /** The place on the ground he looks at, near enough to matter. One of the dead close to the middle of the view draws the aim to itself. */
   const aim = (s, yaw) => {
     const m = camera.matrixWorld.elements, fx = -m[8], fy = -m[9], fz = -m[10], l = len(fx, fz) || 1, p = camera.position, reach = 30 + size * .4, back = len(p.x - s.x, p.z - s.z); let d = 4; for (; d < reach + 5; d += .5) { const k = d / l; if (p.y + fy * k < ground.height(p.x + fx * k, p.z + fz * k)) break; }
@@ -58,20 +58,26 @@ export function createPowers(o) {
     /** the power before or after this one */
     next(d) { const i = list.indexOf(now); pick(list[(i + d + list.length) % list.length].id); sound.take(now.id); chosen?.(now.id); },
     /** Button n (0, 1, 2) goes down. Gives back how hard it struck, 0 if it only begins to gather. */
-    press(n, s, yaw) { noise.casts = (noise.casts ?? 0) + 1; if (held) cancel(); aim(s, yaw); const key = look()[n]; held = { n, key, t: 0, yaw }; charge = 0; const p = key.down?.(a) ?? 0; tire(key.cost ?? .07); return p; },
+    press(n, s, yaw) { noise.casts = (noise.casts ?? 0) + 1; used[now.id] = (used[now.id] ?? 0) + 1; if (held) cancel(); aim(s, yaw); const key = look()[n]; held = { n, key, t: 0, yaw }; charge = 0; const p = key.down?.(a) ?? 0; tire(key.cost ?? .07); if (aura) { const c = tintOf(); for (let i = 0; i < 14; i++) { const q = i / 14 * 6.283, v = 2.2 + Math.random(); kit.mote(s.x + Math.sin(q) * .5, ground.height(s.x, s.z) + .9 + Math.random() * .5, s.z + Math.cos(q) * .5, Math.sin(q) * v, .4, Math.cos(q) * v, .028, .8, c[0] * 1.6, c[1] * 1.6, c[2] * 1.6); } } return p; },
     /** it is let go: what was gathered is sent */
-    let() { if (!held) return 0; const { key, t, yaw } = held, c = charge; held = null; charge = 0; if (!key.bare && (key.up || t < .3)) { const g = put(key, c, yaw); sigils.put(now.id, { ...g, tint: now.tint, c: 1, k: .9 }).out(key.stay ?? 3.2); sigils.aim.k = sigils.aim.want = 0; } if (key.up) tire((key.send ?? .06) * c); const p = key.up?.(c, a, t) ?? 0; return p; },
+    let() { if (!held) return 0; const { key, t, yaw } = held, c = charge; held = null; charge = 0; if (!key.bare && (key.up || t < .3)) { const g = put(key, c, yaw); sigils.put(now.id, { ...g, tint: tintOf(), c: 1, k: .9 }).out(key.stay ?? 3.2); sigils.aim.k = sigils.aim.want = 0; } if (key.up) tire((key.send ?? .06) * c); const p = key.up?.(c, a, t) ?? 0; return p; },
     /** casting without a pause wears him out: each cast is smaller, until he has caught his breath */
-    get tired() { return tired; }, tire,
-    cancel, clear() { cancel(); tired = 0; for (const p of all) p.clear(); kit.clear(); meet.clear(); zones.clear(); world.pace = world.own = world.goal = menu = 1; flood.clear(); noise.level = 0; sigils.clear(); strands.clear(); },
+    get tired() { return tired; }, tire, used,
+    /** what falls to him gives him breath back: whoever strikes many at once can go on striking */
+    breath(v) { tired = Math.max(0, tired - v); },
+    /** the colour his signs and his hands have, whatever the power; null: each its own */
+    set aura(v) { aura = v; }, get tint() { return tintOf(); },
+    /** for a moment everything but him goes slowly: so many fell at once */
+    awe(s) { awe = s; },
+    cancel, clear() { cancel(); tired = awe = 0; slowly = 1; for (const p of all) p.clear(); kit.clear(); meet.clear(); zones.clear(); world.pace = world.own = world.goal = menu = 1; flood.clear(); noise.level = 0; sigils.clear(); strands.clear(); },
     /** dt: his own time. What is loose in the world runs on the world's, which he can hold still. */
     update(dt, t, s, yaw) {
       // while he chooses, the world goes on at a crawl
-      menu += ((S.browsing ? .12 : 1) - menu) * Math.min(1, dt * 12); world.pace = world.own * menu; const w = dt * world.pace;
-      rest += dt; if (rest > .8) tired = Math.max(0, tired - dt * .22); aim(s, yaw); zones.update(w);
+      menu += ((S.browsing ? .12 : 1) - menu) * Math.min(1, dt * 12); if (awe > 0) awe -= dt; slowly += ((awe > 0 ? .22 : 1) - slowly) * Math.min(1, dt * (awe > 0 ? 22 : 3.2)); world.pace = world.own * menu * (slowly > .985 ? 1 : slowly); const w = dt * world.pace;
+      T += dt; rest += dt; if (rest > .8) tired = Math.max(0, tired - dt * .22); aim(s, yaw); zones.update(w);
       if (held) { const k = held.key; held.t += dt; const was = charge; charge = Math.min(1, held.t / (k.full ?? FULL)); tire(dt * (k.drain ?? .045)); k.hold?.(dt, charge, a, held.t); if (held && was < 1 && charge >= 1) buzz(20); if (held && tired >= 1 && k.tires) cancel(); }
       if (preview > 0) preview -= dt; for (const p of all) { p.update(w, t, a, dt); p.wear?.(p === now, w, a); } if (w > 0) meet.update(w); noise.update(w, s.x, s.z, s.speed); kit.update(dt, w);
-      { const G = sigils.aim, key = held?.key ?? (preview > 0 ? now.keys[1] : null), on = key && !key.bare; G.want = on ? 1 : 0; G.quick = on ? 16 : 9; if (on) { const fresh = G.k < .05, q = fresh ? 1 : Math.min(1, dt * 14), g = put(key, charge, yaw); G.name = now.id; G.kind = SIGNS.indexOf(now.id); G.tint = now.tint; G.x += (g.x - G.x) * q; G.z += (g.z - G.z) * q; G.r += (g.r - G.r) * q; G.yaw = g.yaw; if (held) held.yaw = yaw; G.c = held ? charge : .35; } sigils.update(dt); }
+      { const G = sigils.aim, key = held?.key ?? (preview > 0 ? now.keys[1] : null), on = key && !key.bare; G.want = on ? 1 : 0; G.quick = on ? 16 : 9; if (on) { const fresh = G.k < .05, q = fresh ? 1 : Math.min(1, dt * 14), g = put(key, charge, yaw); G.name = now.id; G.kind = SIGNS.indexOf(now.id); G.tint = tintOf(); G.x += (g.x - G.x) * q; G.z += (g.z - G.z) * q; G.r += (g.r - G.r) * q; G.yaw = g.yaw; if (held) held.yaw = yaw; G.c = held ? charge : .35; } sigils.update(dt); }
       fx.update(w); strands.update(w); pad.state(held ? held.n : -1, charge, 1 - tired, held ? faces : look(), now.gauge?.(a, yaw));
     },
   };

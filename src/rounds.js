@@ -10,12 +10,12 @@ const PATIENCE = [900, 660, 540, 450, 390], NEAR = 2.6, STAY = 2.2;      // seco
 export function createRounds({ things, ground, solids, satchel, sound, buzz, fate, horde, hours }) {
   // the way to each door: a place before the middle of the house's lit side where he can stand
   const doors = HOMES.map((home, i) => { const h = things.place.houses[i], a = -h.turn * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), at = d => { const X = 1.4 * h.scale[0], Z = 4.6 * h.scale[2] + d; return [h.at[0] + X * c + Z * s, h.at[1] + Z * c - X * s]; }; let d = 1.0; while (d < 4 && !solids.free(...at(d))) d += .2; const [x, z] = at(d); return { ...home, i, x, z, wait: 0, glow: 1 }; });
-  const N = doors.length, S = { doses: N, round: 1, given: 0, lost: 0, phase: 'carry', site: -1, part: 0, on: false, event: null, target: null };
+  const N = doors.length, SAFE = 7.5, S = { doses: N, round: 1, given: 0, lost: 0, phase: 'carry', site: -1, part: 0, on: false, event: null, target: null };
   const all = () => doors.every(d => d.state !== 'waits'), tell = (what, d) => S.event?.(what, d);
   const seek = him => { const far = LOST.map((p, i) => [i, len(p[0] - him.x, p[1] - him.z)]).filter(([i, d]) => i !== S.site && d > 55), near = far.filter(([, d]) => d < 90 + 50 * S.round), L = near.length ? near : far; S.site = L[Math.floor(Math.random() * L.length)][0]; S.phase = 'seek'; lay(); };
   const lay = () => { let [x, z] = LOST[S.site]; for (let k = 0; k < 24 && !solids.free(x, z); k++) { const a = k * 2.4, r = .4 + k * .12; x = LOST[S.site][0] + Math.sin(a) * r; z = LOST[S.site][1] + Math.cos(a) * r; } satchel.put(x, z, S.site * 1.7); };
   const glow = (d, v) => { d.glow = v; const h = things.homes[d.i]; h.lit.value = v; for (const l of h.lamps ?? []) l.k = v; };
-  const start = () => { for (const d of doors) Object.assign(d, { state: 'waits', wait: 0 }); Object.assign(S, { doses: N, round: 1, given: 0, lost: 0, phase: 'carry', site: -1, part: 0, target: null }); satchel.away(); for (const d of doors) glow(d, .06); };
+  const start = () => { for (const d of doors) Object.assign(d, { state: 'waits', wait: 0, hold: 1, out: false, told: false }); Object.assign(S, { doses: N, round: 1, given: 0, lost: 0, phase: 'carry', site: -1, part: 0, target: null }); satchel.away(); for (const d of doors) glow(d, .06); };
   return Object.assign(S, {
     doors, start,
     /** the run as plain numbers, and back */
@@ -24,8 +24,11 @@ export function createRounds({ things, ground, solids, satchel, sound, buzz, fat
     /** everybody's lamps burn: how the valley looks behind the menu */
     rest() { S.on = false; satchel.away(); for (const d of doors) glow(d, 1); },
     get sites() { return LOST; },
+    /** how safe a place is from the dead, 0 to 1; how far the nearest lit door is */
+    refuge(x, z) { if (!S.on) return 0; for (const d of doors) if (d.state === 'well' && !d.out && len(d.x - x, d.z - z) < SAFE) return d.hold; return 0; }, homeAt(x, z) { let q = 99; for (const d of doors) q = Math.min(q, len(d.x - x, d.z - z)); return q; },
     update(dt, him) {
-      for (const d of doors) { const want = d.state === 'well' ? 1 : d.state === 'silent' ? 0 : .06; if (S.on && d.glow !== want) glow(d, Math.abs(want - d.glow) < .01 ? want : d.glow + (want - d.glow) * Math.min(1, dt * 1.4)); }
+      // a lit door keeps the dead off, but not for ever: its lamps burn down while they press against the light, and need a while to come back
+      for (const d of doors) { d.hold ??= 1; if (S.on && dt > 0) { const r = len(d.x - him.x, d.z - him.z); let n = 0; if (r < SAFE + 3) for (const b of horde.list) if (b.state === 'balk' && len(b.fig.x - d.x, b.fig.z - d.z) < SAFE + 6) n++; if (n) { d.hold = Math.max(0, d.hold - dt / 26 * Math.min(2, .5 + n * .15)); if (d.hold < .35 && !d.told) { d.told = true; tell('burns', d); } } else d.hold = Math.min(1, d.hold + dt / 90); if (d.hold <= 0) d.out = true; if (d.hold > .5) d.out = d.told = false; } const want = d.state === 'well' ? (d.out ? .12 : .35 + .65 * d.hold) : d.state === 'silent' ? 0 : .06; if (S.on && d.glow !== want) glow(d, Math.abs(want - d.glow) < .01 ? want : d.glow + (want - d.glow) * Math.min(1, dt * 1.4)); }
       if (!S.on || fate.over) return; S.target = null;
       if (S.phase === 'carry') {
         const patience = PATIENCE[Math.min(PATIENCE.length, S.round) - 1]; let best = 1e9, at = null;

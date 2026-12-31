@@ -49,6 +49,8 @@ import { createLessons } from './app/lessons.js';
 import { createDeeds } from './app/deeds.js';
 import { buzz } from './app/feel.js';
 import { wayOf } from './app/texts.js';
+import { ROBES, AURAS, lookOf, has } from './app/looks.js';
+import { shop } from './app/shop.js';
 
 const $ = id => document.getElementById(id), q = new URLSearchParams(__TOOLS__ ? location.search || phone.facts.arguments : ''), canvas = document.querySelector('canvas'), errors = [], began = performance.now(), wait = ms => new Promise(r => setTimeout(r, ms));
 const note = m => { m = String(m).slice(0, 300); if (errors.length < 12 && !errors.includes(m)) errors.push(m); };
@@ -56,14 +58,16 @@ addEventListener('error', e => note(e.message)); addEventListener('unhandledreje
 
 // mode: load, home (the menu over the painting), view (he is out there), halt (time stands still), end (the run is over), test, away (nothing is drawn any more)
 let mode = 'load', way = wayOf('road'), g, scene, camera, sky, light, ground, things, air, film, magus, water, mirror, weather, hours, view, governor, bench, play, gusts, powder, marks, change, flames, blaze, loose, gravityFx, discs, beasts, satchel, rounds, lessons, deeds, facts, loadSeconds, ready = false;
+// what belongs to this run and to no other: id, whether he has stood up again, and what of it is already written into the records
+let run = { id: '', risen: false, told: [0, 0, 0] };
 let loadedOf = 0; const beats = { n: 0, at: 0, now: 0 };
 const sound = createSound(), hud = createHud({ root: document.body, onpause: () => halt() });
-const menu = createMenu({ root: document.body, tick: () => { sound.start(); sound.click(); buzz(6); }, on: { go: id => setOut(id), resume: run => goOn(run), unpause: () => unhalt(), leave: over => leave(over), changed: k => apply(k), test: () => self.valleyTest?.() } });
+const menu = createMenu({ root: document.body, tick: () => { sound.start(); sound.click(); buzz(6); }, on: { go: id => setOut(id), resume: run => goOn(run), unpause: () => unhalt(), leave: over => leave(over), rise: how => rise(how), wear: v => wear(v), changed: k => apply(k), test: () => self.valleyTest?.() } });
 
 // ---- the run and the reason, should the game be stopped from outside ----------------------------------------------------------
 const keeper = createKeeper({
   build: phone.facts.version ? `${phone.facts.version}.${phone.facts.build}` : /index-([\w-]+)\.js/.exec(import.meta.url)?.[1] ?? 'dev',
-  state: () => !play || (mode !== 'view' && mode !== 'halt') ? undefined : play.fate.over ? null : { way: way.id, x: play.magusAt.x, z: play.magusAt.z, yaw: play.cam.a, clock: hours.clock, life: play.fate.life, cap: play.fate.cap, time: play.fate.time, power: play.powers.power.id, size: play.powers.size, dead: play.horde.tally, rounds: rounds.keep() },
+  state: () => !play || (mode !== 'view' && mode !== 'halt') ? undefined : play.fate.over && run.risen ? null : { ...run, used: { ...play.powers.used }, hard: Math.round(play.horde.t), fallen: play.fate.over, cause: play.fate.cause, way: way.id, x: play.magusAt.x, z: play.magusAt.z, yaw: play.cam.a, clock: hours.clock, life: play.fate.life, cap: play.fate.cap, time: play.fate.time, power: play.powers.power.id, size: play.powers.size, dead: play.horde.tally, rounds: rounds.keep() },
   yields: async () => { if (g?.over) return; keeper.bye('gave way to another copy'); g?.end(); mode = 'away'; sound.quiet(true); stopped('The valley is open somewhere else. Only one can run at a time.', 'Play here instead', phone.again); },
 });
 /** nothing more is drawn: one line, and one button */
@@ -109,12 +113,12 @@ async function boot() {
   if (g.gpu) { const d = g.renderer.backend.device; d.lost.then(fallen); d.addEventListener('uncapturederror', e => note(e.error.message)); } else canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); fallen({ reason: 'context lost' }); });
   keeper.step('valley'); sky = await createSky(g, scene); light = await createLight(g, sky); sky.u.sunDir.value = light.dir; marks = createMarks(g); change = createChange(g); gusts = createGusts(); weather = createWeather(); ground = await createGround(g, scene, sky, light, marks, change); change.of(ground); ground.change = change; things = await createThings(g, scene, sky, light, ground, gusts, weather); water = await createWater(g, scene, sky, light, ground, LEVEL, weather); mirror = createMirror(g, ground, things, LEVEL, water.mirror); 
   keeper.step('people'); view = things.place.view; film = createFilm(g, scene, camera, sky, light, ground, gusts, weather); hours = createHours({ sky, light, film }); hours.set(q.has('time') ? +q.get('time') : 0); magus = await createMagus(g, scene, sky, light, ground, film, LEVEL); const acts = await createActs(g, magus, ground, water, LEVEL), skins = await createSkins(g, scene, sky, light, ground, gusts, weather, magus.weave, KINDS), lib = await loadClips(g, 'assets/dead/motion'); powder = createPowder(scene, sky, light, ground, film, gusts); air = createAir(g, scene, sky, light, things, things.texOf.leaf[0], film, ground, gusts, weather); hours.also = t => { things.u.bare.value = .3 + .56 * t; things.u.pale.value = t; air.u.flake.value = 1 + .45 * t; }; hours.also(hours.t); const fx = createEffects({ scene, sky, light, ground, film, gusts, weather }), [sigils, emblems] = await Promise.all([createSigils({ g, light, ground, film }), loadEmblems(g)]); const strands = createStrands({ scene, sky, light, ground, film, gusts, things }), [blade, wyrm] = await Promise.all([createBlade({ g, scene, sky, light, ground, gusts }), createWyrm({ g, scene, sky, light, gusts, film })]); flames = createFlames({ scene, sky, light, ground, film, gusts, weather }); blaze = createBlaze({ ground, things, change, flames, light, weather, water, LEVEL }); const solids = light.lamps.solids = createSolids(things, ground); loose = createLoose({ things, ground, solids, scene, light, flames, skins, sound, water, LEVEL }); discs = createDiscs({ scene, gusts }); change.on(solids, LEVEL); gravityFx = createWeight({ scene, sky, light, ground, film, gusts, camera }); for (const [x, z] of things.dress.fires) blaze.hearth(x, ground.height(x, z) + .16, z); blaze.onsteam = (x, z, k) => { const c = camera.matrixWorld.elements, dx = x - camera.position.x, dz = z - camera.position.z, d = Math.sqrt(dx * dx + dz * dz) || 1; sound.sizzle(k, d, (dx * c[0] + dz * c[2]) / d); }; governor = createGovernor({ g, film, things }); governor.onset = i => keeper.note('picture ' + i); governor.top = keeper.top; satchel = createSatchel({ scene, light, ground, gusts }); play = createPlay({ root: $('pad'), camera, light, ground, things, magus, solids, gusts, powder, marks, sound, film, view, weather, water, hours, fx, sigils, strands, blade, wyrm, emblems, change, flames, blaze, loose, gravityFx, discs, acts, LEVEL, skins, lib, scene, sky, onend: ended }); beasts = play.beasts = await createBeasts({ g, scene, sky, light, skins, play, things, ground, weather, gusts, loose, powder, water, sound, camera, hours, blaze, time, marks, flames, LEVEL }); size(); play.home(); setView();
-  rounds = createRounds({ things, ground, solids: play.solids, satchel, sound, buzz, fate: play.fate, horde: play.horde, hours }); rounds.event = told; lessons = createLessons({ hud, play, target: () => rounds.target }); deeds = createDeeds({ play, rounds, hours, felled: play.powers.felled });
+  rounds = createRounds({ things, ground, solids: play.solids, satchel, sound, buzz, fate: play.fate, horde: play.horde, hours }); rounds.event = told; play.horde.refuge = rounds.refuge; play.horde.homeAt = rounds.homeAt; lessons = createLessons({ hud, play, target: () => rounds.target }); deeds = createDeeds({ play, rounds, hours, felled: play.powers.felled });
   governor.choose(kept.set.picture, keeper.pace(kept.set.picture)); governor.limit(phone.heat(), phone.saver());
   if (q.has('scale')) { film.scale = +q.get('scale'); things.u.lod = +(q.get('lod') ?? 1); film.outScale = +(q.get('out') ?? 1); governor.step = () => {}; }
   facts = await g.facts(); film.follow(film.overlay); keeper.step('first picture'); apply('all'); draw(); if (!q.has('skip')) await prepare();
   loadSeconds = (performance.now() - began) / 1000; g.loaded(); if (__TOOLS__) await tools(); rounds.rest(); ready = true; keeper.step('ready'); requestAnimationFrame(tick); mode = 'home';
-  if (keeper.straight) { goOn(kept.run); halt(); } else menu.home(); $('still').classList.add('gone'); setTimeout(() => { if ($('still').classList.contains('gone')) $('still').hidden = true; }, 1400);
+  if (keeper.straight) { goOn(kept.run); halt(); } else menu.home(); shop.refresh(); $('still').classList.add('gone'); setTimeout(() => { if ($('still').classList.contains('gone')) $('still').hidden = true; }, 1400);
 }
 /** for the builder's tests, never part of the released app: numbers on the glass, and the valley in the console's hands */
 async function tools() {
@@ -126,7 +130,7 @@ async function tools() {
 // ---- the beat ---------------------------------------------------------------------------------------------------------------------
 let was = 0, keptAt = 0, opened = 0, doing = '';
 const tick = now => {
-  requestAnimationFrame(tick); if (self.pause || g.over || (mode !== 'view' && mode !== 'home' && mode !== 'end') || document.hidden || !governor.due(now)) return;
+  requestAnimationFrame(tick); if (self.pause || g.over || (mode !== 'view' && mode !== 'home' && mode !== 'end') || document.hidden || (mode === 'end' && play.fate.t > 6) || !governor.due(now)) return;      // when he has lain there for a while the picture stands still, and so does everything in it
   const dt = Math.min(.05, (now - was) / 1000), a = performance.now(); was = now; step(dt); g.renderer.info.reset(); draw(); governor.sent(performance.now() - a); if (mode !== 'home' || menu.shown === 'home') governor.step(); hud.frame(now); beats.n++; if (now - beats.at > 2000) { beats.now = Math.round(beats.n * 1000 / (now - beats.at)); beats.at = now; beats.n = 0; }
   if (mode === 'view') { const m = play.moves.name && play.moves.part, d = m ? play.powers.power.id + ' ' + m : ''; if (d !== doing) { doing = d; if (d) keeper.note(d); } if (now - keptAt > 5000) { keptAt = now; if (now - opened > 120e3) keeper.me.falls = 0; if (now - opened > 45e3) keeper.settle(governor.mode, governor.rung); keeper.write(); } }
 };
@@ -140,7 +144,7 @@ function step(dt) {
 const NUMBER = ['No doses', 'One dose', 'Two doses', 'Three doses'];
 const told = (what, d) => {
   if (what === 'given') { deeds.given(d); kept.given++; const n = rounds.doses; hud.say(`${d.name[0].toUpperCase() + d.name.slice(1)} is lit again.${n && rounds.doors.some(x => x.state === 'waits') ? ` ${NUMBER[n] ?? n + ' doses'} left.` : ''}`); }
-  if (what === 'silent') hud.say(`${d.name[0].toUpperCase() + d.name.slice(1)} has gone silent.`); if (what === 'fading') hud.say(`They can't wait much longer in ${d.name}.`);
+  if (what === 'silent') hud.say(`${d.name[0].toUpperCase() + d.name.slice(1)} has gone silent.`); if (what === 'burns') hud.say('The lamps are burning down. They won’t hold much longer.'); if (what === 'fading') hud.say(`They can't wait much longer in ${d.name}.`);
   if (what === 'empty') hud.say(`The case is empty. Another courier was lost ${d.place}. Find what they carried.`, 8); if (what === 'found') { deeds.found(); hud.say('A full case. The fever is back, and the windows are dark again.', 7); }
   if (what === 'alone') hud.say('No one is left to carry it to. Stay alive as long as you can.', 8); keeper.write();
 };
@@ -148,29 +152,46 @@ const told = (what, d) => {
 // ---- setting out, stopping, coming back ----------------------------------------------------------------------------------------------
 /** what the player has set takes hold */
 function apply(k) {
+  if ((k === 'all' || k === 'robe' || k === 'aura') && play) dress();
   const S = kept.set, all = k === 'all', c = document.documentElement; if (all || k === 'sound') sound.volume = S.sound; if (all || k === 'bright') c.style.setProperty('--bright', S.bright); if (all || k === 'buttons') c.style.setProperty('--big', S.buttons); if (all || k === 'left') document.body.classList.toggle('left', S.left);
   if (k === 'picture' && governor) governor.choose(S.picture, keeper.pace(S.picture)); if (k === 'feel' && S.feel) buzz([20, 40, 30]);
 }
 function begin() { $('still').hidden = true; menu.hide(); hud.show(true); play.on = true; mode = 'view'; opened = performance.now(); was = opened; governor.quiet(); awake(true); sound.quiet(false); sound.start(); lessons.clear(); keeper.back(); keeper.step('play'); }
+/** his coat and the colour of his magic. What came with Premium goes when Premium goes (a purchase that was given back) */
+function dress() { const S = kept.set, r = lookOf(ROBES, S.robe), a = lookOf(AURAS, S.aura); magus.dress(has(r, kept, shop.premium) ? r : ROBES[0]); play.powers.aura = has(a, kept, shop.premium) && a.tint ? a : null; }
+/** he turns round and stands in the lamplight, so that the robe can be seen */
+function wear(on) { if (mode !== 'home') return; if (on) { hours.set(.72); play.on = false; play.place(61.6, 43.2, 1.9); play.cam.a = 1.9 + Math.PI + .5; play.cam.pose = { side: -1.45, far: 3.1 }; } else { play.cam.pose = null; play.home(); hours.set(0); setView(); } governor.quiet(); }
 /** a new run. id: the way he chose, or null for the one he walked last */
 function setOut(id) {
-  way = wayOf(id ?? kept.lastWay); kept.lastWay = way.id; kept.run = null; kept.runs++; play.home(); weather.set(null); rules(); hours.set(null); hours.restart(); if (way.night) hours.clock = 245; rounds.start(); rounds.on = true; deeds.start(); begin();
-  hud.say('Four houses wait for the medicine you carry. Follow the path down to them.', 7);
+  way = wayOf(id ?? kept.lastWay); kept.lastWay = way.id; kept.run = null; kept.runs++; run = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), risen: false, told: [0, 0, 0] }; for (const k in play.powers.used) delete play.powers.used[k]; play.home(); rules(); hours.set(null); hours.restart(way.night ? 245 : 48); rounds.start(); rounds.on = true; deeds.start(); begin();
+  if (kept.runs < 4) hud.say('Survive as long as you can. The lit doors of the valley hold them off for a while.', 7);
 }
-/** the run he left */
+/** the run he left. One in which he fell opens where he lies, and he can still choose */
 function goOn(r) {
-  if (!r) return setOut(null); way = wayOf(r.way); play.home(); weather.set(null); rules(); hours.set(null); play.place(r.x, r.z, r.yaw); hours.clock = r.clock; Object.assign(play.fate, { life: Math.max(.35, r.life), cap: Math.max(.35, r.cap), time: r.time, grace: 6 }); play.powers.pick(r.power); play.powers.setSize(r.size); play.horde.tally = r.dead ?? 0; rounds.take(r.rounds); rounds.on = true; deeds.start(); begin();
+  if (!r) return setOut(null); way = wayOf(r.way); run = { id: r.id ?? '', risen: !!r.risen, told: r.told ?? [0, 0, 0], cast: r.cast ?? {} }; play.home(); rules(); hours.set(null); play.place(r.x, r.z, r.yaw); hours.clock = r.clock; Object.assign(play.powers.used, r.used ?? {}); Object.assign(play.fate, { life: Math.max(.35, r.life), cap: Math.max(.35, r.cap), time: r.time, grace: 6 }); play.powers.pick(r.power); play.powers.setSize(r.size); play.horde.tally = r.dead ?? 0; play.horde.t = r.hard ?? r.time; rounds.take(r.rounds); rounds.on = true; deeds.start(); begin();
+  if (r.fallen) { play.fate.lie(r.cause); ended(); }
 }
-const rules = () => { play.fate.hard = way.hurt; play.powers.noise.ears = way.ears; };
+const rules = () => { play.fate.hard = way.hurt; play.powers.noise.ears = way.ears; play.horde.hard = way.hard; weather.set(null); weather.always = way.storm ? { mist: .34, strength: .55 } : null; };
 /** time stands still. Nothing is drawn, so the phone cools down */
-function halt() { if (mode !== 'view' || play.fate.over) return; keeper.write(); mode = 'halt'; play.drop(); play.on = false; hud.show(false); sound.quiet(true); awake(false); keeper.step('halt'); menu.halt({ time: play.fate.time, doses: rounds.given, night: hours.t < .3 && hours.nights === 1 ? 'not yet' : ['first', 'second', 'third', 'fourth', 'fifth', 'sixth'][hours.nights - 1] ?? hours.nights, homes: rounds.doors.map(d => [d.name, d.state]) }); }
+function halt() { if (mode !== 'view' || play.fate.over) return; keeper.write(); mode = 'halt'; play.drop(); play.on = false; hud.show(false); sound.quiet(true); awake(false); keeper.step('halt'); menu.halt({ time: play.fate.time, dead: play.horde.tally, best: kept.best[way.id]?.time ?? 0, night: hours.t < .3 && hours.past === 0 ? 'not yet' : ['first', 'second', 'third', 'fourth', 'fifth', 'sixth'][hours.nights - 1] ?? hours.nights, homes: rounds.doors.map(d => [d.name, d.state]) }); }
 function unhalt() { if (mode === 'halt') begin(); }
 /** back to the painting. over: the run has ended */
-function leave(over) { if (mode === 'halt') keeper.write(); mode = 'home'; play.on = false; play.home(); setView(); rounds.rest(); hours.set(0); hud.show(false); awake(false); governor.quiet(); was = performance.now(); keeper.step('menu'); if (over) kept.run = null; save(); menu.home(); }
-/** he died */
+function leave(over) { if (mode === 'halt') keeper.write(); mode = 'home'; play.on = false; play.home(); weather.always = null; setView(); rounds.rest(); hours.set(0); hud.show(false); awake(false); governor.quiet(); was = performance.now(); keeper.step('menu'); if (over) kept.run = null; save(); menu.home(); }
+/** Writes into the records what this run has added since the last time. Safe to call again and again: told says what is in there already. */
+function book() { const f = play.fate, now = [Math.round(f.time), play.horde.tally, hours.past], b = kept.best[way.id]; kept.total.time += now[0] - run.told[0]; kept.total.dead += now[1] - run.told[1]; kept.total.nights += now[2] - run.told[2]; run.told = now; kept.best[way.id] = { time: Math.max(b?.time ?? 0, now[0]), dead: Math.max(b?.dead ?? 0, now[1]), nights: Math.max(b?.nights ?? 0, now[2]), doses: Math.max(b?.doses ?? 0, rounds.given) }; for (const [id, n] of Object.entries(play.powers.used)) { const was = run.cast?.[id] ?? 0; kept.used[id] = (kept.used[id] ?? 0) + n - was; } run.cast = { ...play.powers.used }; }
+/** He fell. The first time he may still stand up: until he has chosen, the run is kept as it is, even if the phone closes the game. */
 function ended() {
-  if (mode !== 'view') return; mode = 'end'; hud.show(false); play.on = false; awake(false); const f = play.fate, b = kept.best[way.id]; kept.run = null;
-  menu.end({ time: f.time, doses: rounds.given, lost: rounds.lost, dead: play.horde.tally, night: hours.nights, way, before: b, feats: deeds.fresh }); kept.best[way.id] = { time: Math.max(b?.time ?? 0, Math.round(f.time)), doses: Math.max(b?.doses ?? 0, rounds.given), nights: Math.max(b?.nights ?? 0, hours.nights) }; keeper.step('end'); save();
+  if (mode !== 'view') return; const f = play.fate, best = kept.best[way.id]?.time ?? 0, used = Object.entries(play.powers.used).sort((a, b) => b[1] - a[1])[0]?.[0]; book(); keeper.write(); mode = 'end'; hud.show(false); play.on = false; awake(false); if (run.risen) kept.run = null;
+  const way2 = run.risen ? null : shop.premium ? 'premium' : phone.earned() && phone.earned() === run.id ? 'earned' : shop.ads ? 'ad' : null; if (!way2) kept.run = null;
+  menu.end({ time: f.time, dead: play.horde.tally, nights: hours.past, best, record: Math.floor(f.time) > best && best > 0, cause: f.cause, power: used, way, feats: deeds.fresh, rise: way2, second: run.risen }); keeper.step('end'); save(); if (way2 === 'ad') shop.ready();
+}
+/** Standing up again: once in a run. That it is used up is written down before he stands, so nothing that happens in between can give it to him twice. */
+function stand() { if (mode !== 'end' || run.risen || !play.fate.over) return false; run.risen = true; kept.total.risen++; phone.spent(run.id); if (kept.run) kept.run.risen = true; save(); begin(); play.rise(); hud.say('Five seconds. Nothing can touch you.', 4); keeper.write(); return true; }
+let asking = false;
+async function rise(how) {
+  if (mode !== 'end' || run.risen || asking) return; if (how === 'premium') return shop.premium ? stand() : undefined; if (how === 'earned') return phone.earned() === run.id ? stand() : undefined;
+  asking = true; const id = run.id; menu.waiting('One moment. The ad is on its way.', 'Never mind'); sound.quiet(true); const got = await shop.watch(id); asking = false; if (mode !== 'end' || run.id !== id) return; sound.quiet(false); governor.quiet();
+  if (got === 'earned') return stand(); menu.waiting({ left: 'The ad was not watched to its end, so you stay down. You can try again.', none: 'There is no ad to show right now. You can try again in a moment.', offline: 'An ad needs the internet. Without it, only a new run is possible.', declined: 'Without your choice about ads, no ad can be shown.' }[got] ?? 'That did not work. You can try again.'); shop.ready();
 }
 let wake = null; const awake = async on => { if (phone.app) return phone.awake(on); try { if (on) wake ??= await navigator.wakeLock?.request('screen'); else { wake?.release?.(); wake = null; } } catch { /* not here */ } };
 

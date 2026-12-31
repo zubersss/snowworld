@@ -112,6 +112,7 @@ export function createSound() {
     },
     /** something out there, at a place, that tells him where they will come from */
     omen(name, v, x, z, o = {}) { const [d, s] = side(x, z); play(name, v, { far: d * .75, pan: s, wet: .55, rate: A2(.9, 1.08), ...o }); },
+    awe() { play('slam', .9, { rate: .62, wet: .7 }); play('bowed', .5, { rate: .7, at: .05, wet: .7 }); },
     /** him */
     hurt(how, life) { play('hit', .9); if (how !== 'bite' || R() < .6) play('grunt', .8 + .3 * (1 - life), { at: .03 }); }, strain() { if (R() < .55) play('strain', .75); }, die() { play('dying', 1); play('bowed', 1, { rate: .6, wet: .6 }); },
     heart(k, dt) { if (k < .06) { beat = 0; return; } beat -= dt * (1 + .9 * k); if (beat < 0) { beat = 1.05; play('heart', .14 + .36 * k, { rate: .95 }); } },

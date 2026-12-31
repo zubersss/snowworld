@@ -13,10 +13,12 @@ export function createHours({ sky, light, film }) {
   };
   const H = { also: null,
     get t() { return t; }, get clock() { return clock; }, set clock(v) { clock = v; this.update(0); if (held === null) { apply(true); film.cut(); } }, get nights() { return clock < START ? 1 : Math.floor((clock - START) / ROUND) + 1; },
+    /** how many nights he has lived through: counted when the light comes back */
+    get past() { const c = clock - START - FALL - NIGHT_LONG; return c < 0 ? 0 : Math.floor(c / ROUND) + 1; },
     /** Holds the hour (0 evening, 1 night), or null to let the night come by itself. */
     set(v) { held = v; if (v !== null) { t = v; apply(true); film.cut(); } },
     /** A new run starts in the evening again. */
-    restart() { clock = 0; if (held === null && t !== 0) { t = 0; apply(true); film.cut(); } },
+    restart(at = 0) { clock = at; if (held === null && t !== 0) { t = 0; apply(true); film.cut(); } },
     update(dt) { light.step(); if (held !== null) return; clock += dt; const c = clock - START, p = c < 0 ? 0 : c % ROUND, x = c < 0 ? 0 : p < FALL ? p / FALL : p < FALL + NIGHT_LONG ? 1 : p < FALL + NIGHT_LONG + DAWN ? 1 - (p - FALL - NIGHT_LONG) / DAWN : 0; t = x * x * (3 - 2 * x); if (Math.abs(t - shown) >= STEP || (t !== shown && (t === 0 || t === 1))) apply(false); },
     apply,
   };

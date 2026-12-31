@@ -11,7 +11,7 @@ export function createDirector({ S, make, hear, spotNear, dry, tree, ground, wat
   const H = ground.height, D = { mood: 'lull', owed: 0, felt: 0, stay: 0, last: [], count: {}, met: {}, now: null, log: [], hush: 0, packs: [], still: 0, seenAt: [0, 0], hurtAt: -99, life: 1, calls: 0 }, due = [];
   const put = (wait, f) => due.push([S.t + wait, f]);
   /** how many he can be given at this hour, all together */
-  const strength = c => { const m = c.m, v = 3.2 + m * .95 + Math.max(0, m - 10) * .55 + (c.nights - 1) * 3; return v * (.55 + .55 * c.night) * (.55 + .45 * c.life) * S.hard; };
+  const strength = c => { const m = c.m, v = 4.5 + m * 1.35 + Math.max(0, m - 10) * .6 + (c.nights - 1) * 4; return v * (.55 + .5 * c.night) * (.55 + .45 * c.life) * S.hard; };
   const look = s => { const m = S.t / 60, night = hours.t; let woods = 0; for (let i = 0; i < 6; i++) { const a = i * 1.047; if (tree(s.x + Math.sin(a) * 11, s.z + Math.cos(a) * 11)) woods++; }
     return { m, night, day: S.day > .08, nights: hours.nights ?? 1, mist: weather.u.mist.value, storm: weather.u.strength.value, river: ground.riverDist(s.x, s.z), woods: woods / 6, life: S.fate?.life ?? 1, loud: Math.min(1, noise.level), still: D.still, home: S.homeAt?.(s.x, s.z) ?? 99, room: S.room() - S.list.length }; };
   const ahead = s => len(s.vx, s.vz) > .4 ? Math.atan2(s.vx, s.vz) : (() => { const m = camera.matrixWorld.elements; return Math.atan2(-m[8], -m[10]); })();
@@ -71,7 +71,7 @@ export function createDirector({ S, make, hear, spotNear, dry, tree, ground, wat
       const few = c.day ? 2 : 1 + Math.round(1.2 * c.night + Math.min(3, c.m * .15)), up = S.list.filter(b => b.state !== 'broken' && b.state !== 'buried' && b.state !== 'wet').length; D.hush -= dt;
       if (D.mood === 'press') { const over = !due.length && (left < Math.max(1, D.now.n * .25) || D.stay > (D.now.k === 'march' || D.now.k === 'sleepers' ? 70 : 110)); if (over) { D.mood = 'ease'; D.stay = 0; D.long = (D.now.k === 'tide' ? 55 : 22) + 26 * D.felt + 30 * (1 - life); S.onease?.(D.now.k); D.now = null; } }
       else if (D.mood === 'ease') { if (D.stay > D.long && D.felt < .45) { D.mood = 'lull'; D.stay = 0; D.owed = Math.max(D.owed, 0); } }
-      else if (S.quiet <= 0) { D.owed += dt * (.014 + .0011 * Math.min(20, c.m) + .012 * c.night + .030 * c.loud + .02 * S.alarm + .0006 * Math.min(40, D.still)) * (1 - .8 * D.felt) * (.45 + .55 * life) * (c.day ? .6 : 1) * S.hard; if (D.owed >= 1 && c.room > 2) { if (!choose(c, s)) D.owed = .7; } }
+      else if (S.quiet <= 0) { D.owed += dt * (.020 + .0013 * Math.min(20, c.m) + .012 * c.night + .030 * c.loud + .02 * S.alarm + .0006 * Math.min(40, D.still)) * (1 - .8 * D.felt) * (.45 + .55 * life) * (c.day ? .6 : 1) * S.hard; if (D.owed >= 1 && c.room > 2) { if (!choose(c, s)) D.owed = .7; } }
       if (D.hush < 0 && D.mood !== 'ease' && up < few && c.room > 4) { D.hush = range(5, 11); stray(c, s); }
       if (D.hush < 0 && D.mood === 'lull' && R() < .02 && !c.day) { D.hush = 6; S.bring(c.river < 17 && R() < .6 ? 'river' : 'snow', s); }
     },
