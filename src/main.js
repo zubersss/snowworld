@@ -124,7 +124,7 @@ async function boot() {
 async function tools() {
   const { createTests } = await import('./test/tests.js');
   bench = createTests({ g, film, things, governor, camera, draw, play, magus, hours, weather, mirror, facts, errors, q, canvas, loadSeconds, setMode: v => { mode = v; }, home: () => { play.home(); setView(); mode = 'home'; menu.home(); }, hide: () => { menu.hide(); hud.show(false); }, resize: n => { const v = n ?? 1080; if (v !== lines && !q.has('lines')) { lines = v; size(); } } });
-  Object.assign(self, { dbg: { g, scene, camera, sky, light, ground, things, air, film, magus, governor, play, gusts, powder, marks, change, flames, blaze, loose, gravityFx, discs, beasts, sound, water, mirror, weather, hours, satchel, rounds, lessons, deeds, menu, hud, kept, keeper, phone, THREE, errors, frame: draw, setView, go: setOut, goOn, halt, unhalt, leave, get mode() { return mode; } } });
+  Object.assign(self, { dbg: { shop, get run() { return run; }, g, scene, camera, sky, light, ground, things, air, film, magus, governor, play, gusts, powder, marks, change, flames, blaze, loose, gravityFx, discs, beasts, sound, water, mirror, weather, hours, satchel, rounds, lessons, deeds, menu, hud, kept, keeper, phone, THREE, errors, frame: draw, setView, go: setOut, goOn, halt, unhalt, leave, get mode() { return mode; } } });
 }
 
 // ---- the beat ---------------------------------------------------------------------------------------------------------------------

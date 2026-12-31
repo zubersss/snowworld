@@ -22,7 +22,12 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         guard let scene = scene as? UIWindowScene else { return }
         let window = UIWindow(windowScene: scene)
         window.backgroundColor = GameViewController.ink
+        #if DEBUG
+        // The shop's tests run inside the app and need no valley.
+        window.rootViewController = NSClassFromString("XCTestCase") == nil ? GameViewController() : UIViewController()
+        #else
         window.rootViewController = GameViewController()
+        #endif
         window.makeKeyAndVisible()
         self.window = window
     }

@@ -1,0 +1,21 @@
+{
+  "appPolicies" : { "eula" : "", "policies" : [ { "locale" : "en_US", "policyText" : "", "policyURL" : "" } ] },
+  "identifier" : "4D564C59",
+  "nonRenewingSubscriptions" : [],
+  "products" : [
+    {
+      "displayPrice" : "2.99",
+      "familyShareable" : false,
+      "internalID" : "6760000001",
+      "localizations" : [
+        { "description" : "No ads, one instant revive a run, robes and colors of magic.", "displayName" : "Magus Valley Premium", "locale" : "en_US" }
+      ],
+      "productID" : "com.zubersss.magusvalley.premium",
+      "referenceName" : "Premium",
+      "type" : "NonConsumable"
+    }
+  ],
+  "settings" : { "_failTransactionsEnabled" : false, "_locale" : "en_US", "_storefront" : "USA", "_storeKitErrors" : [] },
+  "subscriptionGroups" : [],
+  "version" : { "major" : 4, "minor" : 0 }
+}

@@ -7,7 +7,7 @@ while [ $(( $(date +%s) - T0 )) -lt $LONG ]; do
   sleep 5; R="$(xcrun simctl get_app_container $U $ID data)/Documents/report.json"; EL=$(( $(date +%s) - T0 ))
   NOW=$(python3 -c "import json,sys; r=json.load(open(sys.argv[1])); print(r.get('mode'), r.get('step'), r.get('loaded'), 'fps', r.get('fps'), 'rung', r.get('rung'), 'mb', r.get('mb'), r.get('errors'), r.get('open'), r.get('answers'))" "$R" 2>/dev/null)
   [ "$NOW" != "$LAST" ] && echo "$EL s: $NOW" >> out/watch.txt; LAST="$NOW"
-  if [ $((EL / 30)) -gt $N ] ; then N=$((EL / 30)); timeout 25 xcrun simctl io $U screenshot --type=png out/shot-$N.png > /dev/null 2>&1 || echo "$EL s: no picture" >> out/watch.txt; fi
+  if [ $((EL / 30)) -gt $N ] ; then N=$((EL / 30)); xcrun simctl io $U screenshot --type=png out/shot-$N.png > shot.txt 2>&1 || echo "$EL s: no picture: $(tail -1 shot.txt)" >> out/watch.txt; fi
   xcrun simctl spawn $U launchctl list 2>/dev/null | grep -q $ID || { echo "$EL s: the app is gone" >> out/watch.txt; break; }
 done
 ps -axo rss,pcpu,comm | grep -iE 'WebKit|MagusValley' | grep -v grep | awk '{print int($1/1024)" MB "$2"% "$3}' >> out/watch.txt; cp "$R" out/report.json 2>/dev/null

@@ -29,6 +29,9 @@ export async function createGfx(canvas, { webgl = false } = {}) {
   /** What f draws goes to the chip in one hand-over, not one for each picture. Only for passes that share no changing values: those would all see the last ones. */
   g0.together = f => { if (!gpu) return f(); const q = renderer.backend.device.queue, L = []; q.submit = a => { for (const c of a) L.push(c); }; try { f(); } finally { delete q.submit; if (L.length) q.submit(L); } };
 
+  // The unpacker comes through the same door as everything else (read, below). Three's own loader reads a file bit by bit, which the app's file server need not do.
+  const unpacker = async () => { const [a, b] = await Promise.all([read('lib/basis_transcoder.js'), read('lib/basis_transcoder.wasm')]); THREE.Cache.enabled = true; THREE.Cache.add('file:' + url('lib/basis_transcoder.js'), new TextDecoder().decode(a)); THREE.Cache.add('file:' + url('lib/basis_transcoder.wasm'), b); try { await ktx2.init(); } finally { THREE.Cache.clear(); THREE.Cache.enabled = false; } };
+  let unpack = null;
   const files = new Map(); let got = 0, want = 0;
   const g = Object.assign(g0, { renderer, gpu, onprogress: null });
   const open = g.open = new Set(), track = (p, name) => { want++; open.add(name); return p.then(v => { got++; open.delete(name); g.onprogress?.(got / want); return v; }); };
@@ -39,7 +42,7 @@ export async function createGfx(canvas, { webgl = false } = {}) {
     const s = atob((await t.json()).base64), b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); return b.buffer;
   };
   g.tex = (name, { srgb = false, repeat = true, aniso = 4 } = {}) => {
-    if (!files.has(name)) files.set(name, track(read(`assets/tex/${name}.ktx2`).then(b => new Promise((ok, no) => ktx2.parse(b, ok, no))).then(t => {
+    if (!files.has(name)) files.set(name, track(Promise.all([read(`assets/tex/${name}.ktx2`), unpack ??= unpacker()]).then(([b]) => new Promise((ok, no) => ktx2.parse(b, ok, no))).then(t => {
       t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
       t.wrapS = t.wrapT = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
       t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = aniso; t.needsUpdate = true; t.name = name; t.onUpdate = spent; return t;

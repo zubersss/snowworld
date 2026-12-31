@@ -24,7 +24,7 @@ final class Haptics {
     /// beats: rows of [start in seconds, length in seconds (0 is a tap), strength 0...1, sharpness 0...1]
     func play(_ beats: [[Double]]) {
         guard can, !beats.isEmpty else { return }
-        let now = ProcessInfo.processInfo.systemUptime
+        let now = Date().timeIntervalSinceReferenceDate
         guard now - last > 0.03 else { return }
         last = now
         prepare()

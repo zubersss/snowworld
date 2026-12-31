@@ -4,7 +4,7 @@ import * as phone from './phone.js';
 
 export const shop = {
   /** has he bought Premium? The app asks Apple; the page never decides it by itself */
-  premium: !!phone.facts.premium, price: phone.facts.price ?? null, state: 'idle', word: '', sells: !!phone.facts.sells, ads: !!phone.facts.ads, ad: 'none',
+  premium: !!phone.facts.premium, price: phone.facts.price || null, state: 'idle', word: '', sells: !!phone.facts.sells, ads: !!phone.facts.ads, ad: 'none',
   onchange: null,
   buy() { if (shop.premium || shop.state === 'busy') return; set({ state: 'busy', word: '' }); phone.shop('buy'); },
   restore() { if (shop.state === 'busy') return; set({ state: 'busy', word: '' }); phone.shop('restore'); },

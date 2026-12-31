@@ -7,6 +7,8 @@ final class GameViewController: UIViewController {
 
     private let saves = SaveStore()
     private let haptics = Haptics()
+    private let shop = Shop()
+    private let ads = Ads()
     private var web: WKWebView?
     private var ears: [NSObjectProtocol] = []
     private var active = true
@@ -28,6 +30,7 @@ final class GameViewController: UIViewController {
         view.backgroundColor = Self.ink
         view.isMultipleTouchEnabled = true
         listen()
+        trade()
         open()
     }
 
@@ -79,6 +82,12 @@ final class GameViewController: UIViewController {
             "saver": ProcessInfo.processInfo.isLowPowerModeEnabled,
             "falls": falls.count,
             "arguments": debugArguments(),
+            "premium": shop.premium,
+            "price": shop.price ?? "",
+            "sells": true,
+            "ads": true,
+            "earned": ads.earned ?? "",
+            "pages": page("ValleySupportPage") != nil && page("ValleyPrivacyPage") != nil,
         ]
         let json = (try? JSONSerialization.data(withJSONObject: facts)).flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
         // JSON is JavaScript, apart from two line separators that a script may not hold.
@@ -92,6 +101,25 @@ final class GameViewController: UIViewController {
         #else
         return ""
         #endif
+    }
+
+    // MARK: Premium, and the one ad
+
+    private func trade() {
+        shop.onChange = { [weak self] in
+            guard let self else { return }
+            self.tell("shop", ["premium": self.shop.premium, "price": self.shop.price ?? "", "state": self.shop.state.rawValue, "word": self.shop.word])
+        }
+        ads.allowed = { [weak self] in self?.shop.premium == false }
+        ads.onState = { [weak self] in self?.tell("ad", ["state": $0]) }
+        ads.onEnd = { [weak self] in self?.tell("ad", ["token": $0, "state": $1]) }
+        shop.start()
+    }
+
+    /// The game's own pages outside the app. Their addresses are set in Config/App.xcconfig once they exist.
+    private func page(_ key: String) -> URL? {
+        guard let text = Bundle.main.object(forInfoDictionaryKey: key) as? String, let url = URL(string: text), url.scheme == "https" else { return nil }
+        return url
     }
 
     // MARK: what the phone tells
@@ -151,6 +179,24 @@ final class GameViewController: UIViewController {
         case "awake":
             awake = body["on"] as? Bool ?? false
             UIApplication.shared.isIdleTimerDisabled = active && awake
+        case "shop":
+            switch body["do"] as? String {
+            case "buy": Task { await shop.buy(over: self) }
+            case "restore": Task { await shop.restore() }
+            default: Task { await shop.refresh(); await shop.fetch() }
+            }
+        case "ad":
+            let token = body["token"] as? String ?? ""
+            switch body["do"] as? String {
+            case "load": ads.ready()
+            case "show": ads.show(token, over: self)
+            case "stop": ads.stop(token)
+            case "consent": Task { tell("choices", await ads.choices(over: self)) }
+            default: break
+            }
+        case "spent": ads.spend(body["token"] as? String ?? "")
+        case "open":
+            if let url = page(body["page"] as? String == "privacy" ? "ValleyPrivacyPage" : "ValleySupportPage") { UIApplication.shared.open(url) }
         case "again": web?.load(URLRequest(url: BundleSchemeHandler.start))
         #if DEBUG
         case "report":

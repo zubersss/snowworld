@@ -30,14 +30,18 @@ jobs:
           xcodebuild build -project ios/MagusValley.xcodeproj -scheme MagusValley -configuration Release -destination 'generic/platform=iOS' \
             -derivedDataPath ios/build/device CODE_SIGNING_ALLOWED=NO > release-log.txt 2>&1 || { grep -E 'error:|warning:' release-log.txt | sort -u > e.txt; tail -20 release-log.txt >> e.txt; python3 tools/ios/say.py error release e.txt; exit 1; }
           { grep -E 'warning:' release-log.txt | sort -u; du -sh ios/build/device/Build/Products/Release-iphoneos/MagusValley.app; } > e.txt; python3 tools/ios/say.py notice release e.txt
+      - name: The shop and the ad, against test stores
+        continue-on-error: true
+        run: |
+          UDID=$(python3 tools/ios/phone.py)
+          xcrun simctl boot $UDID; xcrun simctl bootstatus $UDID -b > /dev/null
+          xcodebuild test -project ios/MagusValley.xcodeproj -scheme MagusValley -only-testing:ShopTests -destination "id=$UDID" -derivedDataPath ios/build/derived > unit-log.txt 2>&1 && OK=0 || OK=1
+          { grep -E "error:|Test Case .*(passed|failed)|Executed" unit-log.txt | sed 's/.*ShopTests\.//' | sort -u | cut -c1-300; [ $OK = 0 ] || tail -5 unit-log.txt; } > e.txt; python3 tools/ios/say.py notice shop e.txt 6000 || true
+          python3 tools/ios/say.py notice packages ios/MagusValley.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved 3000; exit $OK
       - name: Open it in the simulator
         run: |
           VALLEY_TOOLS=1 npm run build:ios > /dev/null
-          UDID=$(xcrun simctl list devices available -j | python3 -c "
-          import json, sys
-          d = [(rt, x) for rt, l in json.load(sys.stdin)['devices'].items() if 'iOS' in rt for x in l]
-          order = ['iPhone 15', 'iPhone 16', 'iPhone 17', 'iPhone 16e', 'iPhone 17 Pro']
-          d.sort(key=lambda p: (order.index(p[1]['name']) if p[1]['name'] in order else 99, p[0])); print(d[-1 if len(d) < 2 else 0][1]['udid'])")
+          UDID=$(python3 tools/ios/phone.py)
           xcodebuild build -project ios/MagusValley.xcodeproj -scheme MagusValley -configuration Debug -destination "id=$UDID" -derivedDataPath ios/build/derived CODE_SIGNING_ALLOWED=NO > debug-log.txt 2>&1 || { grep error: debug-log.txt | sort -u > e.txt; python3 tools/ios/say.py error debug e.txt; exit 1; }
           QUERY="$(cat tools/ios/query.txt 2>/dev/null)" bash tools/ios/watch.sh $UDID ios/build/derived/Build/Products/Debug-iphonesimulator/MagusValley.app ${{ inputs.seconds || 240 }}
           python3 tools/ios/say.py notice watch out/watch.txt 6000; python3 tools/ios/say.py notice webkit out/webkit.txt 6000; [ -f out/report.json ] && python3 tools/ios/say.py notice report out/report.json 6000

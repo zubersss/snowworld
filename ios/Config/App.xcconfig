@@ -1,4 +1,16 @@
-// The three things you may want to change. The app's identifier can never be changed again once the app is in App Store Connect.
+// What you may want to change. The app's identifier can never be changed again once the app is in App Store Connect.
 PRODUCT_BUNDLE_IDENTIFIER = com.zubersss.magusvalley
 MARKETING_VERSION = 1.0
 CURRENT_PROJECT_VERSION = 1
+
+PREMIUM_PRODUCT_ID = com.zubersss.magusvalley.premium
+
+// Ads. These two are Google's public test numbers (developers.google.com/admob/ios/test-ads): they show test ads and earn nothing.
+// The real ones never go into this file. The release build gets them from Codemagic (see docs/release/ADS.md), and refuses to be made without them.
+ADMOB_APP_ID = ca-app-pub-3940256099942544~1458002511
+SLASH = /
+ADMOB_REWARDED_UNIT = ca-app-pub-3940256099942544$(SLASH)1712485313
+
+// The pages outside the app, once they exist. $(SLASH) stands for / because two of them in a row begin a remark here: https:$(SLASH)$(SLASH)example.com/privacy
+SUPPORT_PAGE =
+PRIVACY_PAGE =

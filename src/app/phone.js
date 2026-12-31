@@ -21,7 +21,7 @@ export const shop = what => send({ what: 'shop', do: what });
 /** what: load, show, stop */
 export const ad = (what, token = '') => send({ what: 'ad', do: what, token });
 /** what the app keeps so that a revival that was earned is not lost when the phone closes the game at that very moment */
-export const earned = () => told.earned ?? null, spent = token => { if (told.earned === token) told.earned = null; send({ what: 'spent', token }); };
+export const earned = () => told.earned || null, spent = token => { if (told.earned === token) told.earned = null; send({ what: 'spent', token }); };
 /** opens one of the game's own pages in Safari: help, privacy */
 export const open = page => { if (host) send({ what: 'open', page }); };
 /** opens the page afresh */
