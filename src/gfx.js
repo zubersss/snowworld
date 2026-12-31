@@ -6,7 +6,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 const url = p => new URL(p, document.baseURI).href;
 
-export async function createGfx(canvas, { webgl = false } = {}) {
+export async function createGfx(canvas, { webgl = false, tiny = 0 } = {}) {
   const g0 = {};
   const renderer = new THREE.WebGPURenderer({ canvas, antialias: false, trackTimestamp: !webgl, forceWebGL: webgl, powerPreference: 'high-performance' });
   await renderer.init(); g0.timed = v => { renderer.backend.trackTimestamp = v && can; }; const can = renderer.backend.trackTimestamp; g0.timed(false);      // timing the chip costs a little itself, so it is done in the speed test only
@@ -45,6 +45,7 @@ export async function createGfx(canvas, { webgl = false } = {}) {
   };
   g.tex = (name, { srgb = false, repeat = true, aniso = 4 } = {}) => {
     if (!files.has(name)) files.set(name, track(Promise.all([read(`assets/tex/${name}.ktx2`), unpack ??= unpacker()]).then(([b]) => new Promise((ok, no) => ktx2.parse(b, ok, no))).then(t => {
+      if (__TOOLS__ && tiny) { while (t.mipmaps.length > 1 && t.mipmaps[0].width > tiny) t.mipmaps.shift(); t.image = { width: t.mipmaps[0].width, height: t.mipmaps[0].height }; }      // a build machine's pretended chip has no room for more
       t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
       t.wrapS = t.wrapT = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
       t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = aniso; t.needsUpdate = true; t.name = name; t.onUpdate = spent; return t;

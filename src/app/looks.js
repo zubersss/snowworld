@@ -1,4 +1,4 @@
-// What he can wear. None of it changes what he can do. dye: the colour the coat's own wool is mixed with; tone: a wool of another colour altogether (r, g, b, how much of it);
+// What he can wear. None of it changes what he can do. dye: the color the coat's own wool is mixed with; tone: a wool of another color altogether (r, g, b, how much of it);
 // trim: the thread along the hems; shine: what the thread glows with while he casts; sew: how much of the coat is stitched with small lights.
 // from: what brings it (a deed in the journal), or 'premium'.
 const own = { dye: [.66, .56, .62], tone: [0, 0, 0, 0], trim: [.40, .27, .10], shine: [.35, 1, .62], sew: 0 };
@@ -13,9 +13,9 @@ export const ROBES = [
   { id: 'emberweave', name: 'Emberweave', say: 'Black wool with coals in the thread', from: 'premium', ...own, tone: [1.15, .42, .34, .96], trim: [.55, .19, .05], shine: [1, .36, .08], sew: .8 },
   { id: 'verglas', name: 'Verglas', say: 'White wool under a skin of ice', from: 'premium', ...own, tone: [6.4, 7.8, 9.0, .95], trim: [.36, .48, .56], shine: [.35, .85, 1], sew: .7 },
 ];
-/** The colour of his signs, his hands and the ring that goes out from a cast. null: each power has its own. */
+/** The color of his signs, his hands and the ring that goes out from a cast. null: each power has its own. */
 export const AURAS = [
-  { id: 'own', name: 'Each its own', say: 'Every power in its own colour', tint: null },
+  { id: 'own', name: 'Each its own', say: 'Every power in its own color', tint: null },
   { id: 'gold', name: 'Lamplight', say: 'Use all twelve powers in one run', from: 'all', tint: [2.0, 1.15, .32] },
   { id: 'moon', name: 'Moonlight', say: 'Three minutes of night without a cast', from: 'quiet', tint: [1.05, 1.25, 1.55] },
   { id: 'aurora', name: 'Aurora', say: 'Green that runs over into violet', from: 'premium', tint: [.35, 1.9, .95], to: [1.35, .45, 1.95] },

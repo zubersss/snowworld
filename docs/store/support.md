@@ -2,7 +2,7 @@
 
 *To be put on a web page of its own. Apple asks for its address. The place in [brackets] is for the owner.*
 
-**The picture stutters or the phone gets warm.** Settings, Picture: "Smooth" keeps the movement even and makes the picture simpler. "Leave it to the phone" lets the game choose. Low Power Mode makes every game slower.
+**The picture stutters or the phone gets warm.** Settings, Picture: "Smooth" keeps the movement even and makes the picture simpler, "By itself" lets the game choose for your iPhone. Low Power Mode makes every game slower.
 
 **I bought Premium and it is not there.** Premium, Restore purchases. Use the same Apple Account you bought it with. A purchase that waits for a parent's approval arrives by itself once it is approved.
 

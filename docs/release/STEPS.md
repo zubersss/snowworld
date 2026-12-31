@@ -28,7 +28,7 @@ Everything below is done in a browser or in an app on the iPhone. Costs were rea
 ## 4. Play it on your iPhone 15
 1. App Store Connect, your app, **TestFlight**, **Internal testing**, **+**, add yourself. No review is needed for that.
 2. Get Apple's **TestFlight** app on the iPhone and install Magus Valley from it.
-3. In the game: **Settings**, **Speed test**. It takes about three minutes. Send the text it shows. These are the first true numbers for your phone.
+3. In the game: **Settings**, **Speed test**. It takes about eight minutes; keep the game open and the phone out of its charger. Send the text it shows. These are the first true numbers for your phone.
 4. Work through "Only on your iPhone" in `docs/release/CHECKLIST.md`. Purchases in TestFlight are free, and the ads are Google's test ads.
 
 ## 5. The ad that earns money (when the test build is good)
