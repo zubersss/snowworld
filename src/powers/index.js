@@ -58,7 +58,7 @@ export function createPowers(o) {
     /** the power before or after this one */
     next(d) { const i = list.indexOf(now); pick(list[(i + d + list.length) % list.length].id); sound.take(now.id); chosen?.(now.id); },
     /** Button n (0, 1, 2) goes down. Gives back how hard it struck, 0 if it only begins to gather. */
-    press(n, s, yaw) { if (held) cancel(); aim(s, yaw); const key = look()[n]; held = { n, key, t: 0, yaw }; charge = 0; const p = key.down?.(a) ?? 0; tire(key.cost ?? .07); return p; },
+    press(n, s, yaw) { noise.casts = (noise.casts ?? 0) + 1; if (held) cancel(); aim(s, yaw); const key = look()[n]; held = { n, key, t: 0, yaw }; charge = 0; const p = key.down?.(a) ?? 0; tire(key.cost ?? .07); return p; },
     /** it is let go: what was gathered is sent */
     let() { if (!held) return 0; const { key, t, yaw } = held, c = charge; held = null; charge = 0; if (!key.bare && (key.up || t < .3)) { const g = put(key, c, yaw); sigils.put(now.id, { ...g, tint: now.tint, c: 1, k: .9 }).out(key.stay ?? 3.2); sigils.aim.k = sigils.aim.want = 0; } if (key.up) tire((key.send ?? .06) * c); const p = key.up?.(c, a, t) ?? 0; return p; },
     /** casting without a pause wears him out: each cast is smaller, until he has caught his breath */

@@ -1,5 +1,7 @@
 node_modules/
 dist/
+out/
+*-log.txt
 # Raw downloads and Blender working files: rebuilt by tools/, never committed.
 assets/raw/
 assets/work/
@@ -15,3 +17,4 @@ ios/build/
 *.cer
 *.mobileprovision
 *.certSigningRequest
+dist-ios/

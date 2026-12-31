@@ -26,14 +26,14 @@ export function createFelled({ things, ground, solids, scene, skins, flames, loo
   };
   const back = q => { things.move(q.i, ...q.at.slice(0, 5)); solids.plant(q.solid, q.at, q.at); };
   const S = {
-    get list() { return down; }, crowd: null,
+    get list() { return down; }, crowd: null, count: 0,
     /** a cut comes by at x, z, so wide, running along dx, dz: does a tree stand in it? */
     find(x, z, wide, dx, dz) { let best = null, d0 = 1.7; for (const L of lists) for (let i = L.from; i < L.from + L.n; i++) { const j = i * 6, X = spots[j] - x, Z = spots[j + 2] - z; if (Math.abs(X) > 5 || Math.abs(Z) > 5 || spots[j + 1] < -100) continue; const s = Math.abs(X * dx + Z * dz), o = Math.abs(X * dz - Z * dx); if (s < d0 && o < wide * .75) { d0 = s; best = [L, i]; } } return best; },
     fell([L, i], dx, dz) {
       const j = i * 6, p = spots.subarray(j, j + 6), q0 = [...p], s = q0[4], a = q0[3], h = (CUT + L.k.sink * s), [mx, mz] = middle(L, h / s), k = Math.atan2(dx, dz) + range(-.22, .22), tall = HIGH[L.kind] * s;
       const q = { L, i, at: q0, floor: H(q0[0], q0[2]), h, mx: mx * s, mz: mz * s, dx: Math.sin(k), dz: Math.cos(k), tall, yaw: [0, Math.sin(a / 2), 0, Math.cos(a / 2)], q: [0, 0, 0, 1], a: .04, w: .17, t: 0, lies: false, sunk: 0, solid: solids.pull(i) };
       const X = q0[0] + q.dx * tall * .55, Z = q0[2] + q.dz * tall * .55; q.most = Math.max(1.15, Math.min(1.95, Math.PI / 2 + Math.atan2(q.floor + CUT - H(X, Z), tall * .55) - (L.kind.startsWith('fir') ? .10 : .20))); things.move(i, q0[0], -900, q0[2], a, s); down.push(q); if (down.length > MOST) down.find(o => !o.going).going = true;
-      flames.cloud(1, q0[0], q0[2], .7, 6, 2.2, .8, 1.1, .8); loose.chunks('snow', q0[0], q0[2], .8, 4, 2.4, 1.4, .10); sound.clack('wood', 1.6, 2, 0); sound.grind(.6); noise.add(.5, q0[0], q0[2]); shake(.15); return q;
+      S.count++; flames.cloud(1, q0[0], q0[2], .7, 6, 2.2, .8, 1.1, .8); loose.chunks('snow', q0[0], q0[2], .8, 4, 2.4, 1.4, .10); sound.clack('wood', 1.6, 2, 0); sound.grind(.6); noise.add(.5, q0[0], q0[2]); shake(.15); return q;
     },
     /** trees that fell in a round place stand up again */
     mend(x, z, r) { for (let i = down.length - 1; i >= 0; i--) if (len(down[i].at[0] - x, down[i].at[2] - z) < r) { back(down[i]); down.splice(i, 1); } draw(); },
