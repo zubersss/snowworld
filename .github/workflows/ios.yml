@@ -9,6 +9,7 @@ on:
       seconds: { description: 'How long the game is watched', default: '240' }
 permissions:
   contents: read
+  checks: write          # the pictures of the run are kept with it
 concurrency:
   group: ios-${{ github.ref }}
   cancel-in-progress: true
@@ -45,7 +46,7 @@ jobs:
           xcodebuild build -project ios/MagusValley.xcodeproj -scheme MagusValley -configuration Debug -destination "id=$UDID" -derivedDataPath ios/build/derived CODE_SIGNING_ALLOWED=NO > debug-log.txt 2>&1 || { grep error: debug-log.txt | sort -u > e.txt; python3 tools/ios/say.py error debug e.txt; exit 1; }
           QUERY="$(cat tools/ios/query.txt 2>/dev/null)" bash tools/ios/watch.sh $UDID ios/build/derived/Build/Products/Debug-iphonesimulator/MagusValley.app ${{ inputs.seconds || 240 }}
           python3 tools/ios/say.py notice watch out/watch.txt 6000; python3 tools/ios/say.py notice webkit out/webkit.txt 6000; [ -f out/report.json ] && python3 tools/ios/say.py notice report out/report.json 6000
-          n=0; for f in out/shot-*.png; do [ $n -lt 6 ] && sips -s format jpeg -s formatOptions 45 --resampleWidth 700 "$f" --out "${f%.png}.jpg" > /dev/null && python3 tools/ios/say.py picture "$(basename ${f%.png})" "${f%.png}.jpg"; n=$((n+1)); done; true
+          for f in out/shot-*.png; do sips -s format jpeg -s formatOptions 60 --resampleWidth 1100 "$f" --out "${f%.png}.jpg" > /dev/null; done; GH_TOKEN=${{ github.token }} python3 tools/ios/pictures.py out/*.jpg; true
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: simulator, path: out }

@@ -87,11 +87,14 @@ const setView = () => { const [x, z] = view.eye; camera.position.set(x, view.y, 
 let lines = +(q.get('lines') ?? 1080); const size = () => { const w = innerWidth, h = innerHeight; if (!w || !h) return; g.renderer.setPixelRatio(Math.min(devicePixelRatio * (q.has('ss') ? +q.get('ss') : 1), lines / Math.min(w, h))); g.renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w > h ? view.fov : 58; camera.updateProjectionMatrix(); film.cut(); };
 const D = new THREE.Vector3(), P = new THREE.Vector3();
 let burned = 0; const him = { r: .26 };
-function draw() {
-  change.draw();
+/** first: everything there is gets drawn, seen or not, so that the chip learns it now and not in the middle of a fight */
+function draw(first = false) {
+  change.draw(); const hidden = [];
   { const now = performance.now(), L = light.lamps, w = play.magusAt, B = L.bodies; B.length = 0; him.x = w.x; him.z = w.z; him.top = ground.height(w.x, w.z) + 1.75; B.push(him); for (const b of play.horde.shown) B.push(b); L.update(Math.min(.05, (now - burned) / 1000) * play.powers.world.pace, camera.position, hours.t); things.u.lamps.value = .45 + .55 * L.level; burned = now; }
   camera.getWorldDirection(D); D.y = 0; D.normalize(); const { x, z } = camera.position, fresh = light.shadow.follow(P.set(x, ground.height(x, z), z), D);
-  things.choose(camera); ground.choose(camera); air.follow(camera); if (fresh) things.chooseCasters(camera.position); light.shadow.step(); beasts.draw(); play.horde.draw(); magus.draw(camera); mirror.draw(camera, film.size); film.render();
+  things.choose(camera); ground.choose(camera); air.follow(camera); if (fresh) things.chooseCasters(camera.position); beasts.draw(); play.horde.draw(); magus.draw(camera);
+  if (first) scene.traverse(o => { if (o.isLight) return; const e = o.geometry, none = e?.instanceCount === 0; hidden.push([o, o.visible, o.frustumCulled, none]); o.visible = true; o.frustumCulled = false; if (none) e.instanceCount = 1; });
+  light.shadow.step(); mirror.draw(camera, film.size); film.render(); for (const [o, v, c, none] of hidden) { o.visible = v; o.frustumCulled = c; if (none) o.geometry.instanceCount = 0; }
 }
 
 // everything the game can show is drawn once behind the loading screen, or its first showing would make the phone stutter
@@ -102,7 +105,7 @@ async function prepare() {
   await look(114, 44, -1.9, () => P.kit.show(108, 42), 0); P.kit.clear();
   for (const at of [[4, 4, 4, 4, 11, 11, 11, 11], [25, 25, 25, 25, 45, 45, 45, 45]]) { await look(114, 44, -1.9, () => { play.horde.clear(); play.horde.ring(114, 44, -1.9, at); }, 2); } play.horde.clear(); play.horde.want = undefined;
   // fire, weight and light: one of each shape and glow, a dug place, and a place with another hour
-  await look(114, 44, -1.9, () => { change.dig('warm', 106, 41, 2, 1); for (const k of [.1, -.1]) change.stamp(106, 41, 1, { melt: k }); P.pick('light'); play.tap(2); }, 4); const [x, , z] = camera.position.toArray(); flames.show(); P.strands.show(106, 42); P.by.water.ready(105, 42); P.blade.show(106, 1.4, 42); P.felled.show(); P.sigils.show?.(106, 42); beasts.show(106, 0, 42); loose.show(x - 6, z - 2); gravityFx.show(); discs.show(); satchel.show(107, 43); light.shadow.version++; draw(); loose.lay(camera.position); gravityFx.hide(); P.blade.hide(); P.felled.hide(); P.strands.clear(); P.by.water.unready(); satchel.away();
+  await look(114, 44, -1.9, () => { change.dig('warm', 106, 41, 2, 1); for (const k of [.1, -.1]) change.stamp(106, 41, 1, { melt: k }); P.pick('light'); play.tap(2); }, 4); const [x, , z] = camera.position.toArray(); flames.show(); P.strands.show(106, 42); P.by.water.ready(105, 42); P.blade.show(106, 1.4, 42); P.felled.show(); P.sigils.show?.(106, 42); beasts.show(106, 0, 42); loose.show(x - 6, z - 2); gravityFx.show(); discs.show(); satchel.show(107, 43); light.shadow.version++; draw(true); light.shadow.version++; hours.set(1); draw(true); hours.set(0); loose.lay(camera.position); gravityFx.hide(); P.blade.hide(); P.felled.hide(); P.strands.clear(); P.by.water.unready(); satchel.away();
   P.pick('wind'); await look(16, 37.5, .35, () => play.tap(0)); await look(-60, 30, 2.2); P.pick(was); play.home(); setView(); mirror.cut(); draw(); if (g.gpu) await g.renderer.backend.device.queue.onSubmittedWorkDone();
 }
 async function boot() {
