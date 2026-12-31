@@ -11,6 +11,7 @@ Four kinds of lines. **Checked** says how it was checked. **Built, not proven** 
 | Every screen, a run, a pause, a fall and the page after it work in Apple's own web view, with no error | the same simulator walks through them by itself and is photographed. That Mac has no graphics chip strong enough, so the valley's picture was left out there; the picture itself was drawn and looked at on another machine |
 | Price, buying, buying twice, restoring, nothing to restore, refund, waiting for a parent, failed payment, no App Store | 9 tests against Apple's StoreKit test store, on GitHub's Mac |
 | Google's test ad arrives over the real network; Premium never asks for one | 2 tests, same place |
+| The whole way with an ad: fall, press Watch ad, watch Google's real test ad to "Reward granted", close it, and stand up in the same run | done by a test with a thumb on the glass of the simulated iPhone, in the app itself |
 | Revive: once in a run, not by a double tap, a late or a foreign answer, a reload or a closed app; 60 % health; five seconds of shelter; hour, crowd and danger unchanged; every kind of ad failure leaves a way on; second fall ends the run | 32 checks in the running game |
 | All 36 casts and all ten encounters run without an error | played by script |
 | 36 minutes of fighting without a pause: no error, memory as high at the end as at the start | played by script, all powers, up to 34 bodies |
